@@ -1,4 +1,5 @@
-import { useCallback, useMemo } from 'react'
+import { useCallback, useMemo, useState } from 'react'
+import { ChevronRight } from 'lucide-react'
 import { reverseRecordsDiff, squashRecordDiffs } from 'tldraw'
 import { AgentIcon, AgentIconType } from '../../../shared/icons/AgentIcon'
 import { ChatHistoryActionItem } from '../../../shared/types/ChatHistoryItem'
@@ -7,13 +8,14 @@ import { ChatHistoryGroup } from './ChatHistoryGroup'
 import { getActionInfo } from './getActionInfo'
 import { TldrawDiffViewer } from './TldrawDiffViewer'
 import { Button } from '../ui/button'
-import { Card, CardContent, CardHeader, CardTitle } from '../ui/card'
+import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '../ui/collapsible'
 
 export function ChatHistoryGroupWithDiff({ group }: { group: ChatHistoryGroup }) {
 	const agent = useAgent()
 	const { items } = group
 	const { editor } = agent
-	const diff = useMemo(() => squashRecordDiffs(items.map((item) => item.diff)), [items])
+	const [open, setOpen] = useState(false)
+	const diff = useMemo(() => open ? squashRecordDiffs(items.map((item) => item.diff)) : null, [items, open])
 
 	// Accept all changes from this group
 	const handleAccept = useCallback(() => {
@@ -79,19 +81,32 @@ export function ChatHistoryGroupWithDiff({ group }: { group: ChatHistoryGroup })
 	)
 
 	return (
-		<Card className="gap-3 py-4">
-			<CardHeader className="flex flex-row flex-wrap items-center justify-between gap-2 space-y-0 px-4"><CardTitle className="text-sm">Board changes</CardTitle><div className="flex gap-2">
-				<Button size="sm" variant="outline" onClick={handleReject} disabled={acceptance === 'rejected'}>
-					{acceptance === 'rejected' ? 'Rejected' : 'Reject'}
+		<Collapsible open={open} onOpenChange={setOpen} className="min-w-0">
+			<CollapsibleTrigger asChild>
+				<Button variant="ghost" size="sm" className="chat-disclosure-trigger text-muted-foreground">
+					<ChevronRight aria-hidden="true" className={`size-4 shrink-0 transition-transform motion-reduce:transition-none ${open ? 'rotate-90' : ''}`} />
+					<span>Board changes</span>
+					<span className="font-normal">· {items.length} {items.length === 1 ? 'change' : 'changes'}</span>
+					{acceptance !== 'pending' && <span className="font-normal">· {acceptance === 'accepted' ? 'Accepted' : 'Rejected'}</span>}
 				</Button>
-				<Button size="sm" onClick={handleAccept} disabled={acceptance === 'accepted'}>
-					{acceptance === 'accepted' ? 'Accepted' : 'Accept'}
-				</Button>
-			</div></CardHeader>
-			<CardContent className="space-y-3 px-4"><DiffSteps steps={steps} />
-			<TldrawDiffViewer diff={diff} /></CardContent>
-		</Card>
+			</CollapsibleTrigger>
+			<CollapsibleContent>
+				<div className="ml-2 space-y-3 border-l pl-4 pt-2">
+					<div className="flex flex-wrap items-center gap-1.5">
+						<Button size="xs" variant="outline" onClick={handleReject} disabled={acceptance === 'rejected'}>
+							{acceptance === 'rejected' ? 'Rejected' : 'Reject'}
+						</Button>
+						<Button size="xs" onClick={handleAccept} disabled={acceptance === 'accepted'}>
+							{acceptance === 'accepted' ? 'Accepted' : 'Accept'}
+						</Button>
+					</div>
+					<DiffSteps steps={steps} />
+					{open && diff && <div className="overflow-hidden rounded-lg border"><TldrawDiffViewer diff={diff} /></div>}
+				</div>
+			</CollapsibleContent>
+		</Collapsible>
 	)
+
 }
 
 interface DiffStep {
@@ -102,7 +117,7 @@ interface DiffStep {
 function DiffSteps({ steps }: { steps: DiffStep[] }) {
 	let previousDescription = ''
 	return (
-		<div className="max-h-36 space-y-2 overflow-y-auto text-xs text-muted-foreground">
+		<div className="chat-text-detail max-h-36 space-y-2 overflow-y-auto">
 			{steps.map((step, i) => {
 				if (!step.description) return null
 
@@ -111,7 +126,7 @@ function DiffSteps({ steps }: { steps: DiffStep[] }) {
 				return (
 					<div className="flex items-start gap-2" key={'intent-' + i}>
 						{step.icon && (
-							<span className="mt-0.5 shrink-0 [&_svg]:size-3">
+							<span className="chat-action-icon shrink-0 [&_svg]:size-3">
 								<AgentIcon type={step.icon} />
 							</span>
 						)}

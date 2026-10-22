@@ -22,7 +22,7 @@ export function ChatHistoryPrompt({
 
 	return (
 		<div className="flex justify-end">
-			<div className={`max-w-full space-y-2 rounded-lg bg-muted px-3 py-2.5 text-sm ${sourceClass}`}>
+			<div className={`max-w-full space-y-2 rounded-lg bg-muted px-3 py-2.5 chat-text-body ${sourceClass}`}>
 				{showTags && (
 					<div className="prompt-tags">
 						{selectedShapes.length > 0 && <SelectionTag />}

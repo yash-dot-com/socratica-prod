@@ -35,14 +35,12 @@ export function ChatHistory({ agent }: { agent: TldrawAgent }) {
 	const sections = getAgentHistorySections(historyItems)
 	const historyRef = useRef<HTMLDivElement>(null)
 	const contentRef = useRef<HTMLDivElement>(null)
-	const [scrollEdges, setScrollEdges] = useState({ top: false, bottom: false })
+	const [hasScrolled, setHasScrolled] = useState(false)
 	const previousScrollDistanceFromBottomRef = useRef(0)
-	const updateScrollEdges = useCallback(() => {
+	const updateScrollFade = useCallback(() => {
 		const history = historyRef.current
 		if (!history) return
-		const top = history.scrollTop > 1
-		const bottom = history.scrollHeight - history.scrollTop - history.clientHeight > 1
-		setScrollEdges((previous) => previous.top === top && previous.bottom === bottom ? previous : { top, bottom })
+		setHasScrolled(history.scrollTop > 1)
 	}, [])
 
 	useEffect(() => {
@@ -50,12 +48,12 @@ export function ChatHistory({ agent }: { agent: TldrawAgent }) {
 		const content = contentRef.current
 		if (!history || !content) return
 		// Cover viewport resizing, streaming content and expanding board-change cards.
-		const observer = new ResizeObserver(updateScrollEdges)
+		const observer = new ResizeObserver(updateScrollFade)
 		observer.observe(history)
 		observer.observe(content)
-		updateScrollEdges()
+		updateScrollFade()
 		return () => observer.disconnect()
-	}, [updateScrollEdges])
+	}, [updateScrollFade])
 
 	useEffect(() => {
 		if (!historyRef.current) return
@@ -91,16 +89,16 @@ export function ChatHistory({ agent }: { agent: TldrawAgent }) {
 			historyRef.current.clientHeight
 
 		previousScrollDistanceFromBottomRef.current = scrollDistanceFromBottom
-		updateScrollEdges()
+		updateScrollFade()
 	}
 
 	const isGenerating = useValue('isGenerating', () => agent.requests.isGenerating(), [agent])
 
 	return (
-		<div className="chat-history-viewport" data-scroll-top={scrollEdges.top} data-scroll-bottom={scrollEdges.bottom}>
-		<div className="chat-history flex min-h-0 flex-1 flex-col overflow-y-auto px-4 py-5" role="log" aria-label="Conversation" ref={historyRef} onScroll={handleScroll}>
+		<div className="chat-history-viewport" data-scroll-top={hasScrolled}>
+		<div className="chat-history flex min-h-0 flex-1 flex-col overflow-y-auto px-4 pb-2 pt-5" role="log" aria-label="Conversation" ref={historyRef} onScroll={handleScroll}>
 			<div ref={contentRef} className="flex min-h-0 grow shrink-0 flex-col gap-6">
-			{!sections.length && <div className="flex flex-1 flex-col items-center justify-center gap-2 py-12 text-center"><p className="text-sm font-medium">Start with a question</p><p className="max-w-60 text-xs leading-relaxed text-muted-foreground">Ask Socratica to explain an idea or work through it on the board.</p></div>}
+			{!sections.length && <div className="flex flex-1 flex-col items-center justify-center gap-2 py-12 text-center"><p className="chat-text-body font-medium">Start with a question</p><p className="chat-text-detail max-w-60">Ask Socratica to explain an idea or work through it on the board.</p></div>}
 			{sections.map((section, i) => {
 				return (
 					<ChatHistorySection

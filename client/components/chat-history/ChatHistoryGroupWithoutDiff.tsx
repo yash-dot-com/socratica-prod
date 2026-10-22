@@ -1,8 +1,7 @@
 import { useMemo, useState } from 'react'
 import Markdown from 'react-markdown'
 import { AgentIcon } from '../../../shared/icons/AgentIcon'
-import { ChevronDownIcon } from '../../../shared/icons/ChevronDownIcon'
-import { ChevronRightIcon } from '../../../shared/icons/ChevronRightIcon'
+import { ChevronRight } from 'lucide-react'
 import { AgentAction } from '../../../shared/types/AgentAction'
 import { ChatHistoryActionItem } from '../../../shared/types/ChatHistoryItem'
 import { Streaming } from '../../../shared/types/Streaming'
@@ -55,8 +54,8 @@ export function ChatHistoryGroupWithoutDiff({ group }: { group: ChatHistoryGroup
 	return (
 		<Collapsible open={showContent} onOpenChange={value => setCollapsed(!value)} className="flex flex-col gap-3">
 			{complete && (
-				<CollapsibleTrigger asChild><Button variant="ghost" size="sm" className="h-auto justify-start whitespace-normal px-0 text-xs text-muted-foreground">
-					<span>{showContent ? <ChevronDownIcon /> : <ChevronRightIcon />}</span>
+				<CollapsibleTrigger asChild><Button variant="ghost" size="sm" className="chat-disclosure-trigger text-muted-foreground">
+					<ChevronRight aria-hidden="true" className={`size-4 shrink-0 transition-transform motion-reduce:transition-none ${showContent ? 'rotate-90' : ''}`} />
 					{summary}
 				</Button></CollapsibleTrigger>
 			)}
@@ -81,8 +80,8 @@ function ChatHistoryItem({ item }: { item: ChatHistoryActionItem }) {
 	return (
 		<Collapsible open={!collapsed || !action.complete} onOpenChange={value => setCollapsed(!value)} className="flex min-w-0 flex-col gap-3">
 			{action.complete && collapsible && (
-				<CollapsibleTrigger asChild><Button variant="ghost" size="sm" className="h-auto justify-start whitespace-normal px-0 text-xs text-muted-foreground">
-					<span>{collapsed ? <ChevronRightIcon /> : <ChevronDownIcon />}</span>
+				<CollapsibleTrigger asChild><Button variant="ghost" size="sm" className="chat-disclosure-trigger text-muted-foreground">
+					<ChevronRight aria-hidden="true" className={`size-4 shrink-0 transition-transform motion-reduce:transition-none ${collapsed ? '' : 'rotate-90'}`} />
 					{summary}
 				</Button></CollapsibleTrigger>
 			)}
@@ -97,9 +96,9 @@ function ChatHistoryItemExpanded({ action }: { action: Streaming<AgentAction> })
 	const { icon, description } = getActionInfo(action, agent)
 
 	return (
-		<div className={`flex min-w-0 items-start gap-2 text-sm ${action._type === 'message' ? 'text-foreground' : 'text-muted-foreground'}`}>
+		<div className={`flex min-w-0 items-start gap-2 ${action._type === 'message' ? 'chat-text-body' : 'chat-text-detail'}`}>
 			{icon && (
-				<span className="mt-1 shrink-0 [&_svg]:size-3">
+				<span className="chat-action-icon shrink-0 [&_svg]:size-3">
 					<AgentIcon type={icon} />
 				</span>
 			)}
