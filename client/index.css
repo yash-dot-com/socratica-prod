@@ -13,8 +13,18 @@ body { margin: 0; font-family: Inter, system-ui, sans-serif; }
 .tldraw-agent-container[data-resizing], .tldraw-agent-container[data-resizing] * { cursor: col-resize !important; user-select: none !important; }
 .tldraw-canvas { grid-area: canvas; min-width: 0; min-height: 0; position: relative; }
 .chat-history { scrollbar-width: thin; scrollbar-color: var(--border) transparent; }
+.chat-history-viewport { position: relative; display: flex; flex: 1; min-height: 0; overflow: hidden; isolation: isolate; }
+.chat-history-viewport::before, .chat-history-viewport::after { content: ''; position: absolute; left: 0; right: 8px; z-index: 2; pointer-events: none; opacity: 0; transition: opacity 140ms ease; -webkit-backdrop-filter: blur(8px); backdrop-filter: blur(8px); }
+.chat-history-viewport::before { top: 0; height: 112px; background: linear-gradient(to bottom, color-mix(in srgb, var(--background) 45%, transparent), transparent); -webkit-mask-image: linear-gradient(to bottom, black, rgb(0 0 0 / 80%) 30%, rgb(0 0 0 / 35%) 70%, transparent); mask-image: linear-gradient(to bottom, black, rgb(0 0 0 / 80%) 30%, rgb(0 0 0 / 35%) 70%, transparent); }
+.chat-history-viewport::after { bottom: 0; height: 48px; background: linear-gradient(to top, color-mix(in srgb, var(--background) 45%, transparent), transparent); -webkit-mask-image: linear-gradient(to top, black, transparent); mask-image: linear-gradient(to top, black, transparent); }
+.chat-history-viewport[data-scroll-top=true]::before, .chat-history-viewport[data-scroll-bottom=true]::after { opacity: 1; }
+
 .prompt-tags { display: flex; align-items: center; flex-wrap: wrap; gap: 6px; }
 .prompt-tag svg { width: 13px; height: 13px; flex-shrink: 0; }
+.prompt-tag-remove { display: inline-flex; flex-shrink: 0; margin-left: 2px; opacity: 0; pointer-events: none; transition: opacity 120ms ease; }
+.prompt-tag:hover .prompt-tag-remove, .prompt-tag:focus-visible .prompt-tag-remove { opacity: 1; }
+@media (hover: none) { .prompt-tag-remove { opacity: 1; } }
+
 .agent-action-description { min-width: 0; overflow-wrap: anywhere; line-height: 1.7; }
 .agent-action-description :where(p,ul,ol,pre,blockquote,h1,h2,h3) + :where(p,ul,ol,pre,blockquote,h1,h2,h3) { margin-top: .75em; }
 .agent-action-description ul { list-style: disc; padding-inline-start: 1.5em; }
@@ -72,6 +82,24 @@ body { margin: 0; font-family: Inter, system-ui, sans-serif; }
 /* Notebook navigation sits beside, never over, the editor. */
 .notebook-workspace { position: fixed; inset: 0; overflow: hidden; }
 .notebook-stage { position: relative; flex: 1; min-width: 0; height: 100%; container: notebook / inline-size; }
-.notebook-navigation-toggle { position: absolute; top: 8px; left: 8px; z-index: 40; padding: 2px; border-radius: 6px; background: var(--background); }
-.notebook-stage:has(.notebook-navigation-toggle) .chat-history { padding-top: 48px; }
+.notebook-navigation-toggle { position: fixed; top: 16px; left: 16px; z-index: 40; width: 36px; height: 36px; border-radius: 999px; background: var(--background); box-shadow: 0 1px 3px rgb(24 24 27 / 8%), 0 3px 8px rgb(24 24 27 / 4%); transition: left 220ms cubic-bezier(.2, 0, 0, 1); }
+.notebook-navigation-toggle [data-sidebar=trigger] { width: 36px; height: 36px; }
+.notebook-navigation-toggle [data-sidebar=trigger] svg { width: 18px; height: 18px; }
+.notebook-navigation-toggle[data-sidebar-open=true] { left: calc(var(--sidebar-width) - 52px); background: var(--sidebar); }
+.notebook-workspace [data-slot=sidebar-gap], .notebook-workspace [data-slot=sidebar-container] { transition-duration: 220ms; transition-timing-function: cubic-bezier(.2, 0, 0, 1); }
+.notebook-stage .chat-history { padding-top: 48px; }
+@media (prefers-reduced-motion: reduce) {
+ .notebook-navigation-toggle, .notebook-workspace [data-slot=sidebar-gap], .notebook-workspace [data-slot=sidebar-container] { transition-duration: 0ms; }
+}
 .notebook-storage-error { position: absolute; inset: 8px 16px auto; z-index: 60; }
+
+/* One navigation grid: 16px outer gutters, 36px rows and centred 28px actions. */
+.notebook-sidebar-header > [data-slot=button] { padding-inline: 7px; gap: 8px; }
+.notebook-sidebar .notebook-section-trigger { height: 32px; padding: 0 8px; line-height: 16px; }
+.notebook-sidebar .notebook-row-button { height: 36px; padding: 0 36px 0 8px; gap: 8px; line-height: 20px; }
+.notebook-sidebar .notebook-row-expandable { padding-left: 32px; }
+.notebook-sidebar .notebook-row-disclosure { top: 4px; left: 2px; width: 28px; height: 28px; padding: 0; }
+.notebook-sidebar .notebook-row-action, .notebook-sidebar .notebook-page-action { top: 4px; right: 2px; width: 28px; height: 28px; padding: 0; }
+.notebook-sidebar .notebook-pages { margin: 4px 0 0 16px; padding: 0 0 0 15px; gap: 4px; translate: none; transform: none; }
+.notebook-sidebar .notebook-page-button { height: 36px; padding: 0 36px 0 0; gap: 8px; line-height: 20px; translate: none; transform: none; }
+.notebook-sidebar :is(.notebook-row-button, .notebook-row-action, .notebook-row-disclosure, .notebook-page-button, .notebook-page-action) svg { width: 16px; height: 16px; }

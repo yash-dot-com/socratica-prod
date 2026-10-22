@@ -105,14 +105,14 @@ export function NotebookWorkspace({ editor: Editor }: { editor: ComponentType<No
 	const notebookRow = (item: Notebook, children?: React.ReactNode, expandable = false) => {
 		const row = <SidebarMenuItem key={item.id}>
 			{expandable && <CollapsibleTrigger asChild>
-				<Button variant="ghost" size="icon" className="absolute left-0.5 top-0.5 z-10 size-7" disabled={!app} aria-label={`${expandedNotebook === item.id ? 'Hide' : 'Show'} pages in ${item.title}`}>
+				<Button variant="ghost" size="icon" className="notebook-row-disclosure absolute z-10 size-7" disabled={!app} aria-label={`${expandedNotebook === item.id ? 'Hide' : 'Show'} pages in ${item.title}`}>
 					<ChevronDown className={`size-4 transition-transform ${expandedNotebook === item.id ? '' : '-rotate-90'}`} />
 				</Button>
 			</CollapsibleTrigger>}
-			<SidebarMenuButton className={expandable ? 'pl-8' : undefined} isActive={active === item.id} onClick={() => selectNotebook(item.id)} disabled={!app} title={item.title}>
+			<SidebarMenuButton className={expandable ? 'notebook-row-button notebook-row-expandable' : 'notebook-row-button'} isActive={active === item.id} onClick={() => selectNotebook(item.id)} disabled={!app} title={item.title}>
 				{!expandable && <BookOpen />}<span>{item.title}</span>
 			</SidebarMenuButton>
-			<DropdownMenu><DropdownMenuTrigger asChild><SidebarMenuAction aria-label={`Options for ${item.title}`}><MoreHorizontal /></SidebarMenuAction></DropdownMenuTrigger>
+			<DropdownMenu><DropdownMenuTrigger asChild><SidebarMenuAction className="notebook-row-action" aria-label={`Options for ${item.title}`}><MoreHorizontal /></SidebarMenuAction></DropdownMenuTrigger>
 				<DropdownMenuContent className="app-ui" align="start">
 					<DropdownMenuItem onSelect={() => openName({ type: 'notebook', id: item.id }, item.title)}>Rename</DropdownMenuItem>
 					<DropdownMenuItem onSelect={() => attempt(() => setLibrary(updateLibrary(localStorage, (items) => items.map((n) => n.id === item.id ? { ...n, pinned: !n.pinned } : n))))}>{item.pinned ? 'Unpin chat' : 'Pin chat'}</DropdownMenuItem>
@@ -124,48 +124,52 @@ export function NotebookWorkspace({ editor: Editor }: { editor: ComponentType<No
 	}
 
 	return <SidebarProvider className="notebook-workspace" style={{ '--sidebar-width': '15rem' } as React.CSSProperties}>
-		<Sidebar className="app-ui" aria-label="Notebook navigation">
-			<SidebarHeader className="gap-4 p-4">
-				<div className="flex items-center justify-between"><span className="text-xl font-semibold tracking-tight">Socratica<span className="text-blue-600">.</span></span><SidebarTrigger /></div>
-				<Button variant="outline" className="justify-start" disabled={!app} onClick={() => openName({ type: 'create' })}><Plus />New notebook</Button>
+		<Sidebar className="app-ui notebook-sidebar" aria-label="Notebook navigation">
+			<SidebarHeader className="notebook-sidebar-header gap-4 p-4">
+				<div className="flex h-9 min-w-0 items-center justify-between"><span className="text-xl font-semibold tracking-tight">Socratica<span className="text-blue-600">.</span></span><SidebarTrigger className="size-9 md:hidden" /></div>
+				<Button variant="outline" className="h-10 justify-start" disabled={!app} onClick={() => openName({ type: 'create' })}><Plus />New notebook</Button>
 			</SidebarHeader>
-			<SidebarContent>
-				<SidebarGroup><Collapsible defaultOpen className="group/pinned">
-					<CollapsibleTrigger asChild><Button variant="ghost" className="mb-1 w-full justify-start text-xs text-muted-foreground">Pinned chats<ChevronDown className="ml-auto size-4 transition-transform group-data-[state=closed]/pinned:-rotate-90" /></Button></CollapsibleTrigger>
+			<SidebarContent className="gap-4 px-4 py-2">
+				<SidebarGroup className="p-0"><Collapsible defaultOpen className="group/pinned">
+					<CollapsibleTrigger asChild><Button variant="ghost" className="notebook-section-trigger mb-1 w-full justify-start text-xs text-muted-foreground">Pinned chats<ChevronDown className="ml-auto size-4 transition-transform group-data-[state=closed]/pinned:-rotate-90" /></Button></CollapsibleTrigger>
 					<CollapsibleContent><SidebarMenu>{library?.notebooks.filter((n) => n.pinned).map((item) => notebookRow(item))}</SidebarMenu>
-						{!library?.notebooks.some((n) => n.pinned) && <p className="px-3 py-2 text-xs text-muted-foreground">No pinned chats</p>}
+						{!library?.notebooks.some((n) => n.pinned) && <p className="px-2 py-2 text-xs text-muted-foreground">No pinned chats</p>}
 					</CollapsibleContent>
 				</Collapsible></SidebarGroup>
-				<SidebarGroup><Collapsible defaultOpen className="group/notebooks">
-					<CollapsibleTrigger asChild><Button variant="ghost" className="mb-1 w-full justify-start text-xs text-muted-foreground">Notebooks<ChevronDown className="ml-auto size-4 transition-transform group-data-[state=closed]/notebooks:-rotate-90" /></Button></CollapsibleTrigger>
+				<SidebarGroup className="p-0"><Collapsible defaultOpen className="group/notebooks">
+					<CollapsibleTrigger asChild><Button variant="ghost" className="notebook-section-trigger mb-1 w-full justify-start text-xs text-muted-foreground">Notebooks<ChevronDown className="ml-auto size-4 transition-transform group-data-[state=closed]/notebooks:-rotate-90" /></Button></CollapsibleTrigger>
 					<CollapsibleContent><SidebarMenu>{library?.notebooks.map((item) => notebookRow(item,
-						active === item.id && app ? <SidebarMenuSub>
+						active === item.id && app ? <SidebarMenuSub className="notebook-pages">
 							{pages.map((page) => <SidebarMenuSubItem key={page.id} className="group/page relative">
-								<SidebarMenuSubButton asChild isActive={currentPage === page.id} className="pr-8"><button type="button" onClick={() => attempt(() => { checkpoint(); app.editor.setCurrentPage(page.id) })}><File className="size-3" /><span>{page.name}</span></button></SidebarMenuSubButton>
-								<Button variant="ghost" size="icon" className="absolute right-0 top-0 size-7" aria-label={`Rename ${page.name}`} onClick={() => openName({ type: 'page', id: page.id }, page.name)}><MoreHorizontal className="size-3" /></Button>
+								<SidebarMenuSubButton asChild isActive={currentPage === page.id} className="notebook-page-button"><button type="button" onClick={() => attempt(() => { checkpoint(); app.editor.setCurrentPage(page.id) })}><File className="size-4" /><span>{page.name}</span></button></SidebarMenuSubButton>
+								<Button variant="ghost" size="icon" className="notebook-page-action absolute size-7" aria-label={`Rename ${page.name}`} onClick={() => openName({ type: 'page', id: page.id }, page.name)}><MoreHorizontal className="size-4" /></Button>
 							</SidebarMenuSubItem>)}
-							<SidebarMenuSubItem><SidebarMenuSubButton asChild><button type="button" onClick={addPage}><Plus className="size-3" /><span>New page</span></button></SidebarMenuSubButton></SidebarMenuSubItem>
+							<SidebarMenuSubItem><SidebarMenuSubButton asChild className="notebook-page-button"><button type="button" onClick={addPage}><Plus className="size-4" /><span>New page</span></button></SidebarMenuSubButton></SidebarMenuSubItem>
 						</SidebarMenuSub> : null, true
 					))}</SidebarMenu></CollapsibleContent>
 				</Collapsible></SidebarGroup>
 			</SidebarContent>
 			<SidebarFooter className="p-4 text-xs text-muted-foreground">Saved on this device</SidebarFooter>
 		</Sidebar>
+		<NavigationToggle />
 		<main className="notebook-stage">
-			<NavigationToggle />
 			{error && <div className="app-ui notebook-storage-error"><Alert variant="destructive"><AlertDescription>{error}</AlertDescription></Alert></div>}
 			{notebook && <Editor key={notebook.id} notebook={notebook} onReady={onReady} onNewNotebook={() => openName({ type: 'create' })} />}
 		</main>
 		<Dialog open={dialog !== null} onOpenChange={(open) => { if (!open) setDialog(null) }}>
-			<DialogContent className="app-ui sm:max-w-sm"><form onSubmit={saveName} className="space-y-5">
+			<DialogContent className="app-ui sm:max-w-md"><form onSubmit={saveName} className="space-y-6">
 				<DialogHeader><DialogTitle>{dialog?.type === 'create' ? 'New notebook' : dialog?.type === 'page' ? 'Rename page' : 'Rename notebook'}</DialogTitle><DialogDescription>{dialog?.type === 'page' ? 'Give this page a name.' : 'Keep related work in one notebook.'}</DialogDescription></DialogHeader>
-				<Input aria-label="Name" autoFocus value={name} maxLength={100} placeholder={dialog?.type === 'page' ? 'Page name' : 'Notebook name'} onChange={(event) => setName(event.target.value)} />
+				<div className="space-y-2"><label htmlFor="notebook-name" className="block text-sm font-medium">Name</label>
+				<Input id="notebook-name" aria-label="Name" autoFocus value={name} maxLength={100} placeholder={dialog?.type === 'page' ? 'Page name' : 'Notebook name'} onChange={(event) => setName(event.target.value)} /></div>
 				<DialogFooter><Button type="button" variant="outline" onClick={() => setDialog(null)}>Cancel</Button><Button type="submit" disabled={!name.trim()}>{dialog?.type === 'create' ? 'Create notebook' : 'Save'}</Button></DialogFooter>
 			</form></DialogContent>
 		</Dialog>
 	</SidebarProvider>
 }
 function NavigationToggle() {
-	const { state, isMobile } = useSidebar()
-	return state === 'collapsed' || isMobile ? <div className="app-ui notebook-navigation-toggle"><SidebarTrigger /></div> : null
+	const { state, isMobile, openMobile } = useSidebar()
+	// Keep the desktop control mounted so its position animates with the sidebar.
+	// The mobile sheet has its own trigger inside the modal's focus scope.
+	if (isMobile && openMobile) return null
+	return <div className="app-ui notebook-navigation-toggle" data-sidebar-open={!isMobile && state === 'expanded'}><SidebarTrigger /></div>
 }

@@ -79,7 +79,7 @@ export function ChatHistoryGroupWithDiff({ group }: { group: ChatHistoryGroup })
 	)
 
 	return (
-		<Card className="gap-3 py-4 shadow-none">
+		<Card className="gap-3 py-4">
 			<CardHeader className="flex flex-row flex-wrap items-center justify-between gap-2 space-y-0 px-4"><CardTitle className="text-sm">Board changes</CardTitle><div className="flex gap-2">
 				<Button size="sm" variant="outline" onClick={handleReject} disabled={acceptance === 'rejected'}>
 					{acceptance === 'rejected' ? 'Rejected' : 'Reject'}

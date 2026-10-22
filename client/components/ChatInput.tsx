@@ -27,22 +27,22 @@ export function ChatInput({ handleSubmit, inputRef, onNewChat, newChatLabel = 'N
  const modelName = useValue('modelName', () => agent.modelName.getModelName(), [agent])
  const stop = isGenerating && inputValue === ''
  const pick = (tool: string) => { editor.setCurrentTool(tool); editor.focus() }
- return <Card className="gap-0 py-0 shadow-sm"><CardContent className="p-3">
+ return <Card className="chat-composer gap-0 py-0 shadow-[var(--shadow-composer)] focus-within:shadow-[var(--shadow-composer-focus)]"><CardContent className="p-4">
   <form onSubmit={event => { handleSubmit(event); setInputValue('') }}>
    {(selectedShapes.length > 0 || contextItems.length > 0) && <div className="prompt-tags mb-2">
     {selectedShapes.length > 0 && <SelectionTag onClick={() => editor.selectNone()} />}
     {contextItems.map((item,index) => <ContextItemTag editor={editor} item={item} key={index} onClick={() => agent.context.remove(item)} />)}
    </div>}
    <Textarea ref={inputRef} name="input" aria-label="Message Socratica" placeholder="Ask, learn, brainstorm, draw" autoComplete="off" value={inputValue} onChange={event => setInputValue(event.target.value)}
-    className="min-h-24 resize-y border-0 p-0 shadow-none focus-visible:ring-0"
+    className="min-h-28 resize-y rounded-none border-0 px-1 py-1.5 leading-6 shadow-none focus-visible:ring-0"
     onKeyDown={event => { if (event.key === 'Enter' && !event.shiftKey && !event.nativeEvent.isComposing) { event.preventDefault(); event.currentTarget.form?.requestSubmit() } }} />
-   <div className="mt-3 flex items-center justify-between gap-2">
-    <div className="flex min-w-0 items-center gap-1">
+   <div className="mt-4 flex items-center justify-between gap-3">
+    <div className="flex min-w-0 flex-1 items-center gap-1">
      {onNewChat && <Tooltip><TooltipTrigger asChild><Button type="button" variant="ghost" size="icon" aria-label={newChatLabel} onClick={onNewChat}><Plus /></Button></TooltipTrigger><TooltipContent className="app-ui">{newChatLabel}</TooltipContent></Tooltip>}
      <DropdownMenu><Tooltip><TooltipTrigger asChild><DropdownMenuTrigger asChild><Button type="button" variant={isContextToolActive ? 'secondary' : 'ghost'} size="icon" aria-label="Add board context"><AtSign /></Button></DropdownMenuTrigger></TooltipTrigger><TooltipContent className="app-ui">Add board context</TooltipContent></Tooltip>
       <DropdownMenuContent className="app-ui" align="start"><DropdownMenuLabel>Board context</DropdownMenuLabel><DropdownMenuItem onSelect={() => pick('target-shape')}><MousePointer2 />Pick shapes</DropdownMenuItem><DropdownMenuItem onSelect={() => pick('target-area')}><Scan />Pick area</DropdownMenuItem>{isContextToolActive && <><DropdownMenuSeparator /><DropdownMenuItem onSelect={() => pick('select')}>Cancel selection</DropdownMenuItem></>}</DropdownMenuContent>
      </DropdownMenu>
-     <DropdownMenu><DropdownMenuTrigger asChild><Button type="button" variant="ghost" size="sm" className="min-w-0 gap-1.5 px-2 text-xs" aria-label="Choose model"><Brain /><span className="truncate">{modelName}</span><ChevronDown /></Button></DropdownMenuTrigger>
+     <DropdownMenu><DropdownMenuTrigger asChild><Button type="button" variant="ghost" size="sm" className="h-9 min-w-0 shrink gap-1.5 px-2 text-xs" aria-label="Choose model"><Brain /><span className="truncate">{modelName}</span><ChevronDown /></Button></DropdownMenuTrigger>
       <DropdownMenuContent className="app-ui max-h-80 overflow-y-auto" align="start"><DropdownMenuLabel>Model</DropdownMenuLabel><DropdownMenuRadioGroup value={modelName} onValueChange={value => agent.modelName.setModelName(value as AgentModelName)}>{Object.values(AGENT_MODEL_DEFINITIONS).map(model => <DropdownMenuRadioItem key={model.name} value={model.name}>{model.name}</DropdownMenuRadioItem>)}</DropdownMenuRadioGroup></DropdownMenuContent>
      </DropdownMenu>
     </div>

@@ -8,7 +8,7 @@ import { Card, CardContent } from './ui/card'
 export function TodoList({ agent }: { agent: TldrawAgent }) {
  const items = useValue('todoList', () => agent.todos.getTodos(), [agent])
  if (!items.length) return null
- return <Card className="gap-0 py-0 shadow-none"><CardContent className="max-h-36 space-y-1 overflow-y-auto p-3"><p className="mb-2 text-xs font-medium">Plan</p>{items.map(item => <TodoListItem key={item.id} item={item} agent={agent} />)}</CardContent></Card>
+ return <Card className="gap-0 py-0"><CardContent className="max-h-36 space-y-1 overflow-y-auto p-3"><p className="mb-2 text-xs font-medium">Plan</p>{items.map(item => <TodoListItem key={item.id} item={item} agent={agent} />)}</CardContent></Card>
 }
 function TodoListItem({ item, agent }: { item: TodoItem; agent: TldrawAgent }) {
  return <div className="flex items-start gap-2 text-xs">

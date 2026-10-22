@@ -20,3 +20,11 @@ The left sidebar uses the stock shadcn Sidebar, Collapsible, Dialog and Dropdown
 Storage is local to this browser and origin. Cloudflare account-based persistence and cross-device sync are not implemented yet. Keep local data until that migration is ready. Conversations opened in multiple tabs are not collaboratively synchronized.
 
 Run catalog regression tests with `node --test tests/notebook-*.test.mjs` (Node 24), and run the normal typecheck/build after persistence changes.
+
+## Surface and control styling
+
+`client/shadcn.css` defines shared surface, primary-blue gradient and elevation tokens. Cards use a 24px radius; labeled buttons and icon buttons have fully rounded edges. Primary actions use a blue fill with a lighter top edge and a darker lower edge. White controls use a restrained gradient and layered shadows, with subtle hover shading and inset pressed feedback. Buttons stay in the same position and keep the same size in every interaction state. Ghost buttons stay flat until hover. Focus rings and disabled states remain in the shared shadcn primitives. The composer has a slightly stronger surface shadow.
+
+Chat scroll edges use an 8px blur over 112px at the top and 48px at the bottom, with a gradual top-edge falloff, shown only while messages extend beyond that edge. These styles apply to the app shell and shadcn controls; tldraw retains its native canvas styling.
+
+Composer content has a 16px inset, a further 4px text inset and a 16px gap above its toolbar. Model labels shrink within narrow panels. Dialogs share the 24px surface radius, 24–28px padding, 44px fields and actions, and the dialog elevation token. Dialog and sheet overlays dim the workspace by 20% with a 6px backdrop blur; foreground surfaces stay sharp.
