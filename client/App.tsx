@@ -13,6 +13,7 @@ import {
 	TldrawAgentAppProvider,
 } from './agent/TldrawAgentAppProvider'
 import { ChatPanel } from './components/ChatPanel'
+import { NotebookSplitLayout } from './components/NotebookSplitLayout'
 import { ChatPanelFallback } from './components/ChatPanelFallback'
 import { NotebookWorkspace, NotebookEditorProps } from './components/NotebookWorkspace'
 import { boardKey, conversationKey } from './notebooks/library'
@@ -79,7 +80,7 @@ function NotebookEditor({ notebook, onReady, onNewNotebook }: NotebookEditorProp
 
 	return (
 		<TldrawUiToastsProvider>
-			<div className="tldraw-agent-container">
+			<NotebookSplitLayout>
 				<div className="tldraw-canvas">
 					<Tldraw
 						persistenceKey={boardKey(notebook.id)}
@@ -98,7 +99,7 @@ function NotebookEditor({ notebook, onReady, onNewNotebook }: NotebookEditorProp
 						</TldrawAgentAppContextProvider>
 					)}
 				</ErrorBoundary>
-			</div>
+			</NotebookSplitLayout>
 		</TldrawUiToastsProvider>
 	)
 }

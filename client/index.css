@@ -3,8 +3,14 @@
 @import './shadcn.css';
 
 body { margin: 0; font-family: Inter, system-ui, sans-serif; }
-.tldraw-agent-container { position: absolute; inset: 0; display: grid; grid-template-columns: clamp(280px, 36%, 380px) minmax(0,1fr); grid-template-areas: "chat canvas"; }
-.chat-panel { grid-area: chat; }
+.tldraw-agent-container { position: absolute; inset: 0; display: grid; --chat-column-width: clamp(280px, var(--chat-panel-width, min(36%, 380px)), calc(100% - 320px)); grid-template-columns: var(--chat-column-width) minmax(0,1fr); grid-template-areas: "chat canvas"; }
+.chat-panel { grid-area: chat; min-width: 0; }
+.chat-panel-resizer { position: absolute; top: 0; bottom: 0; left: var(--chat-column-width); width: 12px; transform: translateX(-50%); z-index: 35; cursor: col-resize; touch-action: none; outline: none; }
+.chat-panel-resize-knob { position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%); width: 3px; height: 28px; border-radius: 999px; background: var(--muted-foreground); opacity: 0; transition: opacity 120ms ease; pointer-events: none; }
+.chat-panel-resizer:hover .chat-panel-resize-knob,
+.chat-panel-resizer:focus-visible .chat-panel-resize-knob,
+.tldraw-agent-container[data-resizing] .chat-panel-resize-knob { opacity: 1; }
+.tldraw-agent-container[data-resizing], .tldraw-agent-container[data-resizing] * { cursor: col-resize !important; user-select: none !important; }
 .tldraw-canvas { grid-area: canvas; min-width: 0; min-height: 0; position: relative; }
 .chat-history { scrollbar-width: thin; scrollbar-color: var(--border) transparent; }
 .prompt-tags { display: flex; align-items: center; flex-wrap: wrap; gap: 6px; }
@@ -21,6 +27,7 @@ body { margin: 0; font-family: Inter, system-ui, sans-serif; }
 @container notebook (max-width: 650px) {
  .tldraw-agent-container { grid-template-columns: minmax(0,1fr); grid-template-rows: minmax(0,1fr) minmax(0,1fr); grid-template-areas: "canvas" "chat"; }
  .chat-panel { border-right: 0; border-top: 1px solid var(--border); }
+ .chat-panel-resizer { display: none; }
 }
 /* Diff viewer */
 

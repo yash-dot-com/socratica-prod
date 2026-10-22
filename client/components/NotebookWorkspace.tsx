@@ -1,5 +1,5 @@
 import { ComponentType, FormEvent, useCallback, useEffect, useRef, useState } from 'react'
-import { BookOpen, ChevronDown, File, MoreHorizontal, Pin, Plus } from 'lucide-react'
+import { BookOpen, ChevronDown, File, MoreHorizontal, Plus } from 'lucide-react'
 import { PageRecordType, TLPageId, useValue } from 'tldraw'
 import { TldrawAgentApp } from '../agent/TldrawAgentApp'
 import { ACTIVE_KEY, LIBRARY_KEY, Notebook, NotebookLibrary, readLibrary, updateLibrary } from '../notebooks/library'
@@ -28,6 +28,7 @@ export function NotebookWorkspace({ editor: Editor }: { editor: ComponentType<No
 	})
 	const [library, setLibrary] = useState<NotebookLibrary | null>(initial.library)
 	const [active, setActive] = useState(initial.active?.id ?? '')
+	const [expandedNotebook, setExpandedNotebook] = useState<string | null>(null)
 	const [app, setApp] = useState<TldrawAgentApp | null>(null)
 	const appRef = useRef<TldrawAgentApp | null>(null)
 	const [error, setError] = useState(initial.error)
@@ -52,13 +53,15 @@ export function NotebookWorkspace({ editor: Editor }: { editor: ComponentType<No
 		for (const agent of current.agents.getAgents()) agent.cancel()
 		current.persistence.flush()
 	}
-	const selectNotebook = (id: string) => attempt(() => {
-		if (id === active) return
+	const selectNotebook = (id: string, onSelected?: () => void) => attempt(() => {
+		if (id === active) { onSelected?.(); return }
 		checkpoint()
 		localStorage.setItem(ACTIVE_KEY, id)
 		setApp(null)
 		appRef.current = null
 		setActive(id)
+		setExpandedNotebook(null)
+		onSelected?.()
 	})
 	const openName = (target: NameDialog, title = '') => { setName(title); setDialog(target) }
 	const saveName = (event: FormEvent) => {
@@ -99,18 +102,26 @@ export function NotebookWorkspace({ editor: Editor }: { editor: ComponentType<No
 		return () => window.removeEventListener('storage', refresh)
 	}, [])
 
-	const notebookRow = (item: Notebook, children?: React.ReactNode) => <SidebarMenuItem key={item.id}>
-		<SidebarMenuButton isActive={active === item.id} onClick={() => selectNotebook(item.id)} disabled={!app} title={item.title}>
-			<BookOpen /><span>{item.title}</span>
-		</SidebarMenuButton>
-		<DropdownMenu><DropdownMenuTrigger asChild><SidebarMenuAction aria-label={`Options for ${item.title}`}><MoreHorizontal /></SidebarMenuAction></DropdownMenuTrigger>
-			<DropdownMenuContent className="app-ui" align="start">
-				<DropdownMenuItem onSelect={() => openName({ type: 'notebook', id: item.id }, item.title)}>Rename</DropdownMenuItem>
-				<DropdownMenuItem onSelect={() => attempt(() => setLibrary(updateLibrary(localStorage, (items) => items.map((n) => n.id === item.id ? { ...n, pinned: !n.pinned } : n))))}>{item.pinned ? 'Unpin chat' : 'Pin chat'}</DropdownMenuItem>
-			</DropdownMenuContent>
-		</DropdownMenu>
-		{children}
-	</SidebarMenuItem>
+	const notebookRow = (item: Notebook, children?: React.ReactNode, expandable = false) => {
+		const row = <SidebarMenuItem key={item.id}>
+			{expandable && <CollapsibleTrigger asChild>
+				<Button variant="ghost" size="icon" className="absolute left-0.5 top-0.5 z-10 size-7" disabled={!app} aria-label={`${expandedNotebook === item.id ? 'Hide' : 'Show'} pages in ${item.title}`}>
+					<ChevronDown className={`size-4 transition-transform ${expandedNotebook === item.id ? '' : '-rotate-90'}`} />
+				</Button>
+			</CollapsibleTrigger>}
+			<SidebarMenuButton className={expandable ? 'pl-8' : undefined} isActive={active === item.id} onClick={() => selectNotebook(item.id)} disabled={!app} title={item.title}>
+				{!expandable && <BookOpen />}<span>{item.title}</span>
+			</SidebarMenuButton>
+			<DropdownMenu><DropdownMenuTrigger asChild><SidebarMenuAction aria-label={`Options for ${item.title}`}><MoreHorizontal /></SidebarMenuAction></DropdownMenuTrigger>
+				<DropdownMenuContent className="app-ui" align="start">
+					<DropdownMenuItem onSelect={() => openName({ type: 'notebook', id: item.id }, item.title)}>Rename</DropdownMenuItem>
+					<DropdownMenuItem onSelect={() => attempt(() => setLibrary(updateLibrary(localStorage, (items) => items.map((n) => n.id === item.id ? { ...n, pinned: !n.pinned } : n))))}>{item.pinned ? 'Unpin chat' : 'Pin chat'}</DropdownMenuItem>
+				</DropdownMenuContent>
+			</DropdownMenu>
+			{expandable ? <CollapsibleContent>{children}</CollapsibleContent> : children}
+		</SidebarMenuItem>
+		return expandable ? <Collapsible key={item.id} asChild open={expandedNotebook === item.id} onOpenChange={(open) => selectNotebook(item.id, () => setExpandedNotebook(open ? item.id : null))}>{row}</Collapsible> : row
+	}
 
 	return <SidebarProvider className="notebook-workspace" style={{ '--sidebar-width': '15rem' } as React.CSSProperties}>
 		<Sidebar className="app-ui" aria-label="Notebook navigation">
@@ -120,13 +131,13 @@ export function NotebookWorkspace({ editor: Editor }: { editor: ComponentType<No
 			</SidebarHeader>
 			<SidebarContent>
 				<SidebarGroup><Collapsible defaultOpen className="group/pinned">
-					<CollapsibleTrigger asChild><Button variant="ghost" className="mb-1 w-full justify-start text-xs text-muted-foreground"><Pin className="size-4" />Pinned chats<ChevronDown className="ml-auto size-4 transition-transform group-data-[state=closed]/pinned:-rotate-90" /></Button></CollapsibleTrigger>
+					<CollapsibleTrigger asChild><Button variant="ghost" className="mb-1 w-full justify-start text-xs text-muted-foreground">Pinned chats<ChevronDown className="ml-auto size-4 transition-transform group-data-[state=closed]/pinned:-rotate-90" /></Button></CollapsibleTrigger>
 					<CollapsibleContent><SidebarMenu>{library?.notebooks.filter((n) => n.pinned).map((item) => notebookRow(item))}</SidebarMenu>
 						{!library?.notebooks.some((n) => n.pinned) && <p className="px-3 py-2 text-xs text-muted-foreground">No pinned chats</p>}
 					</CollapsibleContent>
 				</Collapsible></SidebarGroup>
 				<SidebarGroup><Collapsible defaultOpen className="group/notebooks">
-					<CollapsibleTrigger asChild><Button variant="ghost" className="mb-1 w-full justify-start text-xs text-muted-foreground"><BookOpen className="size-4" />Notebooks<ChevronDown className="ml-auto size-4 transition-transform group-data-[state=closed]/notebooks:-rotate-90" /></Button></CollapsibleTrigger>
+					<CollapsibleTrigger asChild><Button variant="ghost" className="mb-1 w-full justify-start text-xs text-muted-foreground">Notebooks<ChevronDown className="ml-auto size-4 transition-transform group-data-[state=closed]/notebooks:-rotate-90" /></Button></CollapsibleTrigger>
 					<CollapsibleContent><SidebarMenu>{library?.notebooks.map((item) => notebookRow(item,
 						active === item.id && app ? <SidebarMenuSub>
 							{pages.map((page) => <SidebarMenuSubItem key={page.id} className="group/page relative">
@@ -134,7 +145,7 @@ export function NotebookWorkspace({ editor: Editor }: { editor: ComponentType<No
 								<Button variant="ghost" size="icon" className="absolute right-0 top-0 size-7" aria-label={`Rename ${page.name}`} onClick={() => openName({ type: 'page', id: page.id }, page.name)}><MoreHorizontal className="size-3" /></Button>
 							</SidebarMenuSubItem>)}
 							<SidebarMenuSubItem><SidebarMenuSubButton asChild><button type="button" onClick={addPage}><Plus className="size-3" /><span>New page</span></button></SidebarMenuSubButton></SidebarMenuSubItem>
-						</SidebarMenuSub> : null
+						</SidebarMenuSub> : null, true
 					))}</SidebarMenu></CollapsibleContent>
 				</Collapsible></SidebarGroup>
 			</SidebarContent>
