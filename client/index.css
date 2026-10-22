@@ -3,8 +3,9 @@
 @import './shadcn.css';
 
 body { margin: 0; font-family: Inter, system-ui, sans-serif; }
-.tldraw-agent-container { position: fixed; inset: 0; display: grid; grid-template-columns: minmax(0,1fr) 380px; }
-.tldraw-canvas { min-width: 0; min-height: 0; position: relative; }
+.tldraw-agent-container { position: fixed; inset: 0; display: grid; grid-template-columns: 380px minmax(0,1fr); grid-template-areas: "chat canvas"; }
+.chat-panel { grid-area: chat; }
+.tldraw-canvas { grid-area: canvas; min-width: 0; min-height: 0; position: relative; }
 .chat-history { scrollbar-width: thin; scrollbar-color: var(--border) transparent; }
 .prompt-tags { display: flex; align-items: center; flex-wrap: wrap; gap: 6px; }
 .prompt-tag svg { width: 13px; height: 13px; flex-shrink: 0; }
@@ -18,8 +19,8 @@ body { margin: 0; font-family: Inter, system-ui, sans-serif; }
 .agent-action-description :where(h1,h2,h3) { font-size: 1em; font-weight: 600; }
 .agent-action-description a { text-decoration: underline; text-underline-offset: 3px; }
 @media (max-width: 768px) {
- .tldraw-agent-container { grid-template-columns: minmax(0,1fr); grid-template-rows: minmax(0,1fr) minmax(0,1fr); }
- .chat-panel { border-left: 0; border-top: 1px solid var(--border); }
+ .tldraw-agent-container { grid-template-columns: minmax(0,1fr); grid-template-rows: minmax(0,1fr) minmax(0,1fr); grid-template-areas: "canvas" "chat"; }
+ .chat-panel { border-right: 0; border-top: 1px solid var(--border); }
 }
 /* Diff viewer */
 

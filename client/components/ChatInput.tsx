@@ -1,5 +1,5 @@
 import { FormEventHandler, useState } from 'react'
-import { ArrowUp, AtSign, Brain, ChevronDown, MousePointer2, Scan, Square } from 'lucide-react'
+import { ArrowUp, AtSign, Brain, ChevronDown, MousePointer2, Plus, Scan, Square } from 'lucide-react'
 import { useValue } from 'tldraw'
 import { AGENT_MODEL_DEFINITIONS, AgentModelName } from '../../shared/models'
 import { useAgent } from '../agent/TldrawAgentAppProvider'
@@ -11,7 +11,8 @@ import { Textarea } from './ui/textarea'
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuRadioGroup, DropdownMenuRadioItem, DropdownMenuSeparator, DropdownMenuTrigger } from './ui/dropdown-menu'
 import { Tooltip, TooltipContent, TooltipTrigger } from './ui/tooltip'
 
-export function ChatInput({ handleSubmit, inputRef }: {
+export function ChatInput({ handleSubmit, inputRef, onNewChat }: {
+ onNewChat?: () => void
  handleSubmit: FormEventHandler<HTMLFormElement>
  inputRef: React.RefObject<HTMLTextAreaElement | null>
 }) {
@@ -36,6 +37,7 @@ export function ChatInput({ handleSubmit, inputRef }: {
     onKeyDown={event => { if (event.key === 'Enter' && !event.shiftKey && !event.nativeEvent.isComposing) { event.preventDefault(); event.currentTarget.form?.requestSubmit() } }} />
    <div className="mt-3 flex items-center justify-between gap-2">
     <div className="flex min-w-0 items-center gap-1">
+     {onNewChat && <Tooltip><TooltipTrigger asChild><Button type="button" variant="ghost" size="icon" aria-label="New conversation" onClick={onNewChat}><Plus /></Button></TooltipTrigger><TooltipContent className="app-ui">New conversation</TooltipContent></Tooltip>}
      <DropdownMenu><Tooltip><TooltipTrigger asChild><DropdownMenuTrigger asChild><Button type="button" variant={isContextToolActive ? 'secondary' : 'ghost'} size="icon" aria-label="Add board context"><AtSign /></Button></DropdownMenuTrigger></TooltipTrigger><TooltipContent className="app-ui">Add board context</TooltipContent></Tooltip>
       <DropdownMenuContent className="app-ui" align="start"><DropdownMenuLabel>Board context</DropdownMenuLabel><DropdownMenuItem onSelect={() => pick('target-shape')}><MousePointer2 />Pick shapes</DropdownMenuItem><DropdownMenuItem onSelect={() => pick('target-area')}><Scan />Pick area</DropdownMenuItem>{isContextToolActive && <><DropdownMenuSeparator /><DropdownMenuItem onSelect={() => pick('select')}>Cancel selection</DropdownMenuItem></>}</DropdownMenuContent>
      </DropdownMenu>

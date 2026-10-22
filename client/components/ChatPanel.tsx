@@ -3,10 +3,7 @@ import { useAgent } from '../agent/TldrawAgentAppProvider'
 import { ChatHistory } from './chat-history/ChatHistory'
 import { ChatInput } from './ChatInput'
 import { TodoList } from './TodoList'
-import { Plus } from 'lucide-react'
-import { Button } from './ui/button'
-import { Separator } from './ui/separator'
-import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from './ui/tooltip'
+import { TooltipProvider } from './ui/tooltip'
 
 export function ChatPanel() {
 	const agent = useAgent()
@@ -47,16 +44,11 @@ export function ChatPanel() {
 
 	return (
 		<TooltipProvider>
-			<aside className="app-ui chat-panel flex min-h-0 flex-col border-l bg-background text-foreground" aria-label="Socratica chat">
-				<header className="flex h-14 shrink-0 items-center justify-between px-4">
-					<h1 className="text-sm font-semibold">Socratica</h1>
-					<Tooltip><TooltipTrigger asChild><Button variant="ghost" size="icon" aria-label="New conversation" onClick={handleNewChat}><Plus /></Button></TooltipTrigger><TooltipContent className="app-ui">New conversation</TooltipContent></Tooltip>
-				</header>
-				<Separator />
+			<aside className="app-ui chat-panel flex min-h-0 flex-col border-r bg-background text-foreground" aria-label="Socratica chat">
 				<ChatHistory agent={agent} />
 				<div className="shrink-0 space-y-3 p-4">
 					<TodoList agent={agent} />
-					<ChatInput handleSubmit={handleSubmit} inputRef={inputRef} />
+					<ChatInput handleSubmit={handleSubmit} inputRef={inputRef} onNewChat={handleNewChat} />
 				</div>
 			</aside>
 		</TooltipProvider>
