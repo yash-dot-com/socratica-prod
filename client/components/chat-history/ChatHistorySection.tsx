@@ -1,4 +1,4 @@
-import { SmallSpinner } from '../../../shared/icons/SmallSpinner'
+import { LoaderCircle } from 'lucide-react'
 import {
 	ChatHistoryActionItem,
 	ChatHistoryContinuationItem,
@@ -25,12 +25,12 @@ export function ChatHistorySection({
 	const actions = section.items.filter((item) => item.type === 'action')
 	const groups = getActionHistoryGroups(actions, agent)
 	return (
-		<div className="chat-history-section">
+		<div className="flex shrink-0 flex-col gap-4">
 			<ChatHistoryPrompt item={section.prompt} editor={agent.editor} />
 			{groups.map((group, i) => {
 				return <ChatHistoryGroup key={'chat-history-group-' + i} group={group} />
 			})}
-			{loading && <SmallSpinner />}
+			{loading && <div role="status" className="flex items-center gap-2 text-xs text-muted-foreground"><LoaderCircle className="size-3 animate-spin motion-reduce:animate-none" />Working on your board…</div>}
 		</div>
 	)
 }

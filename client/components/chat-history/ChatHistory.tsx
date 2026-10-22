@@ -75,7 +75,8 @@ export function ChatHistory({ agent }: { agent: TldrawAgent }) {
 	const isGenerating = useValue('isGenerating', () => agent.requests.isGenerating(), [agent])
 
 	return (
-		<div className="chat-history" ref={historyRef} onScroll={handleScroll}>
+		<div className="chat-history flex min-h-0 flex-1 flex-col gap-6 overflow-y-auto px-4 py-5" role="log" aria-label="Conversation" ref={historyRef} onScroll={handleScroll}>
+			{!sections.length && <div className="flex flex-1 flex-col items-center justify-center gap-2 py-12 text-center"><p className="text-sm font-medium">Start with a question</p><p className="max-w-60 text-xs leading-relaxed text-muted-foreground">Ask Socratica to explain an idea or work through it on the board.</p></div>}
 			{sections.map((section, i) => {
 				return (
 					<ChatHistorySection

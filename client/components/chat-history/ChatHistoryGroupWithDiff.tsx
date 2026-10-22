@@ -6,6 +6,8 @@ import { useAgent } from '../../agent/TldrawAgentAppProvider'
 import { ChatHistoryGroup } from './ChatHistoryGroup'
 import { getActionInfo } from './getActionInfo'
 import { TldrawDiffViewer } from './TldrawDiffViewer'
+import { Button } from '../ui/button'
+import { Card, CardContent, CardHeader, CardTitle } from '../ui/card'
 
 export function ChatHistoryGroupWithDiff({ group }: { group: ChatHistoryGroup }) {
 	const agent = useAgent()
@@ -77,18 +79,18 @@ export function ChatHistoryGroupWithDiff({ group }: { group: ChatHistoryGroup })
 	)
 
 	return (
-		<div className="chat-history-change">
-			<div className="chat-history-change-acceptance">
-				<button onClick={handleReject} disabled={acceptance === 'rejected'}>
+		<Card className="gap-3 py-4 shadow-none">
+			<CardHeader className="flex flex-row flex-wrap items-center justify-between gap-2 space-y-0 px-4"><CardTitle className="text-sm">Board changes</CardTitle><div className="flex gap-2">
+				<Button size="sm" variant="outline" onClick={handleReject} disabled={acceptance === 'rejected'}>
 					{acceptance === 'rejected' ? 'Rejected' : 'Reject'}
-				</button>
-				<button onClick={handleAccept} disabled={acceptance === 'accepted'}>
+				</Button>
+				<Button size="sm" onClick={handleAccept} disabled={acceptance === 'accepted'}>
 					{acceptance === 'accepted' ? 'Accepted' : 'Accept'}
-				</button>
-			</div>
-			<DiffSteps steps={steps} />
-			<TldrawDiffViewer diff={diff} />
-		</div>
+				</Button>
+			</div></CardHeader>
+			<CardContent className="space-y-3 px-4"><DiffSteps steps={steps} />
+			<TldrawDiffViewer diff={diff} /></CardContent>
+		</Card>
 	)
 }
 
@@ -100,16 +102,16 @@ interface DiffStep {
 function DiffSteps({ steps }: { steps: DiffStep[] }) {
 	let previousDescription = ''
 	return (
-		<div className="agent-changes">
+		<div className="max-h-36 space-y-2 overflow-y-auto text-xs text-muted-foreground">
 			{steps.map((step, i) => {
 				if (!step.description) return null
 
 				if (step.description === previousDescription) return null
 				previousDescription = step.description
 				return (
-					<div className="agent-change" key={'intent-' + i}>
+					<div className="flex items-start gap-2" key={'intent-' + i}>
 						{step.icon && (
-							<span className="agent-change-icon">
+							<span className="mt-0.5 shrink-0 [&_svg]:size-3">
 								<AgentIcon type={step.icon} />
 							</span>
 						)}

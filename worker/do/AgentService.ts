@@ -80,15 +80,13 @@ export class AgentService {
 					anthropic: { cacheControl: { type: 'ephemeral' } },
 				},
 			})
-		} else {
-			messages.push({
-				role: 'system',
-				content: systemPrompt,
-			})
 		}
 
 		// Add prompt messages
 		const promptMessages = buildMessages(prompt)
+		if (promptMessages.some(message => message.role === 'system')) {
+			throw new Error('Conversation messages must not contain system instructions')
+		}
 		messages.push(...promptMessages)
 
 		// Check for debug flags and log if enabled
@@ -115,6 +113,10 @@ export class AgentService {
 		try {
 			const { textStream } = streamText({
 				model,
+				system: provider === 'anthropic.messages' ? undefined : systemPrompt,
+				// SDK v5 only accepts a string in system; preserve Anthropic's cache metadata
+				// on our server-built system message. Conversation messages are checked above.
+				allowSystemInMessages: provider === 'anthropic.messages',
 				messages,
 				maxOutputTokens: 8192,
 				// Opus 4.7+ removed `temperature` (and top_p/top_k); sending it returns a 400.

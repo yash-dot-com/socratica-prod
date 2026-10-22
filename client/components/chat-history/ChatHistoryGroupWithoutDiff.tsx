@@ -9,6 +9,8 @@ import { Streaming } from '../../../shared/types/Streaming'
 import { useAgent } from '../../agent/TldrawAgentAppProvider'
 import { ChatHistoryGroup } from './ChatHistoryGroup'
 import { getActionInfo } from './getActionInfo'
+import { Button } from '../ui/button'
+import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '../ui/collapsible'
 
 export function ChatHistoryGroupWithoutDiff({ group }: { group: ChatHistoryGroup }) {
 	const agent = useAgent()
@@ -40,7 +42,7 @@ export function ChatHistoryGroupWithoutDiff({ group }: { group: ChatHistoryGroup
 
 	if (nonEmptyItems.length < 2) {
 		return (
-			<div className="chat-history-group">
+			<div className="flex flex-col gap-3">
 				{nonEmptyItems.map((item, i) => {
 					return <ChatHistoryItem item={item} key={'action-' + i} />
 				})}
@@ -51,21 +53,19 @@ export function ChatHistoryGroupWithoutDiff({ group }: { group: ChatHistoryGroup
 	const showContent = !collapsed || !complete
 
 	return (
-		<div className="chat-history-group">
+		<Collapsible open={showContent} onOpenChange={value => setCollapsed(!value)} className="flex flex-col gap-3">
 			{complete && (
-				<button onClick={() => setCollapsed((v) => !v)}>
+				<CollapsibleTrigger asChild><Button variant="ghost" size="sm" className="h-auto justify-start whitespace-normal px-0 text-xs text-muted-foreground">
 					<span>{showContent ? <ChevronDownIcon /> : <ChevronRightIcon />}</span>
 					{summary}
-				</button>
+				</Button></CollapsibleTrigger>
 			)}
-			{showContent && (
-				<div className="agent-actions-container">
+			<CollapsibleContent className="space-y-3">
 					{nonEmptyItems.map((item, i) => {
 						return <ChatHistoryItemExpanded action={item.action} key={'action-' + i} />
 					})}
-				</div>
-			)}
-		</div>
+			</CollapsibleContent>
+		</Collapsible>
 	)
 }
 
@@ -79,16 +79,16 @@ function ChatHistoryItem({ item }: { item: ChatHistoryActionItem }) {
 	if (!description) return null
 
 	return (
-		<div className="agent-actions-container">
+		<Collapsible open={!collapsed || !action.complete} onOpenChange={value => setCollapsed(!value)} className="flex min-w-0 flex-col gap-3">
 			{action.complete && collapsible && (
-				<button onClick={() => setCollapsed((v) => !v)}>
+				<CollapsibleTrigger asChild><Button variant="ghost" size="sm" className="h-auto justify-start whitespace-normal px-0 text-xs text-muted-foreground">
 					<span>{collapsed ? <ChevronRightIcon /> : <ChevronDownIcon />}</span>
 					{summary}
-				</button>
+				</Button></CollapsibleTrigger>
 			)}
 
-			{(!collapsed || !action.complete) && <ChatHistoryItemExpanded action={action} />}
-		</div>
+			<CollapsibleContent><ChatHistoryItemExpanded action={action} /></CollapsibleContent>
+		</Collapsible>
 	)
 }
 
@@ -97,15 +97,15 @@ function ChatHistoryItemExpanded({ action }: { action: Streaming<AgentAction> })
 	const { icon, description } = getActionInfo(action, agent)
 
 	return (
-		<div className={`agent-action agent-action-type-${action._type}`}>
+		<div className={`flex min-w-0 items-start gap-2 text-sm ${action._type === 'message' ? 'text-foreground' : 'text-muted-foreground'}`}>
 			{icon && (
-				<span>
+				<span className="mt-1 shrink-0 [&_svg]:size-3">
 					<AgentIcon type={icon} />
 				</span>
 			)}
-			<span className="agent-action-description">
+			<div className="agent-action-description">
 				<Markdown>{description}</Markdown>
-			</span>
+			</div>
 		</div>
 	)
 }

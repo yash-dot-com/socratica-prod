@@ -34,7 +34,13 @@
 		"strictFunctionTypes": true,
 		"strictNullChecks": true,
 		"useDefineForClassFields": true,
-		"noImplicitOverride": true
+		"noImplicitOverride": true,
+		"baseUrl": ".",
+		"paths": {
+			"@/*": [
+				"./client/*"
+			]
+		}
 	},
 	"exclude": [
 		"node_modules"

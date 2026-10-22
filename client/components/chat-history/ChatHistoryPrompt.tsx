@@ -21,8 +21,8 @@ export function ChatHistoryPrompt({
 	const sourceClass = `chat-history-prompt-${promptSource}`
 
 	return (
-		<div className="chat-history-prompt-container">
-			<div className={`chat-history-prompt ${sourceClass}`}>
+		<div className="flex justify-end">
+			<div className={`max-w-full space-y-2 rounded-lg bg-muted px-3 py-2.5 text-sm ${sourceClass}`}>
 				{showTags && (
 					<div className="prompt-tags">
 						{selectedShapes.length > 0 && <SelectionTag />}
@@ -31,7 +31,7 @@ export function ChatHistoryPrompt({
 						))}
 					</div>
 				)}
-				<span className="chat-history-prompt-content">{displayMessage}</span>
+				<span className="block whitespace-pre-wrap break-words">{displayMessage}</span>
 			</div>
 		</div>
 	)
