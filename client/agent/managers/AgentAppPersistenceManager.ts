@@ -27,6 +27,8 @@ export class AgentAppPersistenceManager extends BaseAgentAppManager {
 	 * Whether we're currently loading state to prevent premature saves.
 	 */
 	private isLoadingState = false
+	private loadError: unknown = null
+	private saveErrorReported = false
 
 	/**
 	 * Cleanup function for the agents list watcher.
@@ -91,7 +93,8 @@ export class AgentAppPersistenceManager extends BaseAgentAppManager {
 				}
 			})
 		} catch (e) {
-			console.error('Failed to load app state:', e)
+			this.loadError = e
+			this.app.options.onError(new Error('Could not load the saved conversation. Its stored data has been preserved.'))
 		} finally {
 			this.isLoadingState = false
 		}
@@ -103,6 +106,14 @@ export class AgentAppPersistenceManager extends BaseAgentAppManager {
 	 * Reactively watches the agents list and all agent state.
 	 */
 	startAutoSave() {
+		const flush = () => this.saveState()
+		window.addEventListener('pagehide', flush)
+		const onVisibility = () => { if (document.visibilityState === 'hidden') flush() }
+		document.addEventListener('visibilitychange', onVisibility)
+		this.disposables.add(() => {
+			window.removeEventListener('pagehide', flush)
+			document.removeEventListener('visibilitychange', onVisibility)
+		})
 		// Watch for changes to the agents list and set up per-agent watchers
 		this.agentsListCleanup = react('agents list', () => {
 			const agents = this.app.agents.getAgents()
@@ -157,14 +168,22 @@ export class AgentAppPersistenceManager extends BaseAgentAppManager {
 	/**
 	 * Save the current app state to localStorage.
 	 */
+	/** Save synchronously before navigating away. Failures must block navigation. */
+	flush() {
+		if (this.loadError) throw new Error('The saved conversation could not be loaded. Reload before switching notebooks.')
+		if (this.isLoadingState || this.app.agents.getAgents().length === 0) return
+		this.saveValue('state', this.serializeState())
+	}
+
 	private saveState() {
-		const agents = this.app.agents.getAgents()
-		// Don't save if no agents exist (e.g., during dispose)
-		if (agents.length === 0) {
-			return
+		if (this.loadError) return
+		try {
+			this.flush()
+			this.saveErrorReported = false
+		} catch (error) {
+			if (!this.saveErrorReported) this.app.options.onError(new Error('Could not save this conversation. Browser storage may be full or unavailable.'))
+			this.saveErrorReported = true
 		}
-		const appState = this.serializeState()
-		this.saveValue('state', appState)
 	}
 
 	/**
@@ -193,6 +212,7 @@ export class AgentAppPersistenceManager extends BaseAgentAppManager {
 	 * Dispose of the persistence manager.
 	 */
 	override dispose() {
+		this.saveState()
 		this.stopAutoSave()
 		super.dispose()
 	}
@@ -203,34 +223,18 @@ export class AgentAppPersistenceManager extends BaseAgentAppManager {
 	 * Load a value from localStorage.
 	 */
 	private loadValue<T>(key: string): T | null {
-		const localStorage = globalThis.localStorage
-		if (!localStorage) return null
-
-		try {
-			const fullKey = `${STORAGE_PREFIX}:${key}`
-			const stored = localStorage.getItem(fullKey)
-			if (stored) {
-				return JSON.parse(stored) as T
-			}
-		} catch {
-			console.warn(`Couldn't load ${key} from localStorage`)
+		const fullKey = `${this.app.options.persistenceKey ?? STORAGE_PREFIX}:${key}`
+		const stored = globalThis.localStorage.getItem(fullKey)
+		if (stored === null) return null
+		const value = JSON.parse(stored)
+		if (!value || typeof value.agents !== 'object' || !value.agents || Array.isArray(value.agents)) {
+			throw new Error('Invalid saved conversation')
 		}
-
-		return null
+		return value as T
 	}
 
-	/**
-	 * Save a value to localStorage.
-	 */
 	private saveValue<T>(key: string, value: T): void {
-		const localStorage = globalThis.localStorage
-		if (!localStorage) return
-
-		try {
-			const fullKey = `${STORAGE_PREFIX}:${key}`
-			localStorage.setItem(fullKey, JSON.stringify(value))
-		} catch {
-			console.warn(`Couldn't save ${key} to localStorage`)
-		}
+		const fullKey = `${this.app.options.persistenceKey ?? STORAGE_PREFIX}:${key}`
+		globalThis.localStorage.setItem(fullKey, JSON.stringify(value))
 	}
 }

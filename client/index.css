@@ -3,7 +3,7 @@
 @import './shadcn.css';
 
 body { margin: 0; font-family: Inter, system-ui, sans-serif; }
-.tldraw-agent-container { position: fixed; inset: 0; display: grid; grid-template-columns: 380px minmax(0,1fr); grid-template-areas: "chat canvas"; }
+.tldraw-agent-container { position: absolute; inset: 0; display: grid; grid-template-columns: clamp(280px, 36%, 380px) minmax(0,1fr); grid-template-areas: "chat canvas"; }
 .chat-panel { grid-area: chat; }
 .tldraw-canvas { grid-area: canvas; min-width: 0; min-height: 0; position: relative; }
 .chat-history { scrollbar-width: thin; scrollbar-color: var(--border) transparent; }
@@ -18,7 +18,7 @@ body { margin: 0; font-family: Inter, system-ui, sans-serif; }
 .agent-action-description blockquote { padding-inline-start: 12px; border-inline-start: 2px solid var(--border); }
 .agent-action-description :where(h1,h2,h3) { font-size: 1em; font-weight: 600; }
 .agent-action-description a { text-decoration: underline; text-underline-offset: 3px; }
-@media (max-width: 768px) {
+@container notebook (max-width: 650px) {
  .tldraw-agent-container { grid-template-columns: minmax(0,1fr); grid-template-rows: minmax(0,1fr) minmax(0,1fr); grid-template-areas: "canvas" "chat"; }
  .chat-panel { border-right: 0; border-top: 1px solid var(--border); }
 }
@@ -61,3 +61,10 @@ body { margin: 0; font-family: Inter, system-ui, sans-serif; }
 		drop-shadow(calc(var(--tl-scale) * 1px) calc(var(--tl-scale) * -1px) 0px rgba(0, 100, 255, 50%))
 		drop-shadow(calc(var(--tl-scale) * -1px) calc(var(--tl-scale) * 1px) 0px rgba(0, 100, 255, 50%));
 }
+
+/* Notebook navigation sits beside, never over, the editor. */
+.notebook-workspace { position: fixed; inset: 0; overflow: hidden; }
+.notebook-stage { position: relative; flex: 1; min-width: 0; height: 100%; container: notebook / inline-size; }
+.notebook-navigation-toggle { position: absolute; top: 8px; left: 8px; z-index: 40; padding: 2px; border-radius: 6px; background: var(--background); }
+.notebook-stage:has(.notebook-navigation-toggle) .chat-history { padding-top: 48px; }
+.notebook-storage-error { position: absolute; inset: 8px 16px auto; z-index: 60; }

@@ -5,7 +5,7 @@ import { ChatInput } from './ChatInput'
 import { TodoList } from './TodoList'
 import { TooltipProvider } from './ui/tooltip'
 
-export function ChatPanel() {
+export function ChatPanel({ onNewNotebook }: { onNewNotebook?: () => void }) {
 	const agent = useAgent()
 	const inputRef = useRef<HTMLTextAreaElement>(null)
 
@@ -39,8 +39,9 @@ export function ChatPanel() {
 	)
 
 	const handleNewChat = useCallback(() => {
-		agent.reset()
-	}, [agent])
+		if (onNewNotebook) onNewNotebook()
+		else agent.reset()
+	}, [agent, onNewNotebook])
 
 	return (
 		<TooltipProvider>
@@ -48,7 +49,7 @@ export function ChatPanel() {
 				<ChatHistory agent={agent} />
 				<div className="shrink-0 space-y-3 p-4">
 					<TodoList agent={agent} />
-					<ChatInput handleSubmit={handleSubmit} inputRef={inputRef} onNewChat={handleNewChat} />
+					<ChatInput handleSubmit={handleSubmit} inputRef={inputRef} onNewChat={handleNewChat} newChatLabel={onNewNotebook ? 'New notebook' : 'New conversation'} />
 				</div>
 			</aside>
 		</TooltipProvider>

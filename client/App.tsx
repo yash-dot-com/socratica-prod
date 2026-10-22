@@ -14,6 +14,8 @@ import {
 } from './agent/TldrawAgentAppProvider'
 import { ChatPanel } from './components/ChatPanel'
 import { ChatPanelFallback } from './components/ChatPanelFallback'
+import { NotebookWorkspace, NotebookEditorProps } from './components/NotebookWorkspace'
+import { boardKey, conversationKey } from './notebooks/library'
 import { CustomHelperButtons } from './components/CustomHelperButtons'
 import { AgentHighlightOverlayUtil } from './overlays/AgentHighlightOverlayUtil'
 import { TargetAreaTool } from './tools/TargetAreaTool'
@@ -51,12 +53,17 @@ const overrides: TLUiOverrides = {
 	},
 }
 
-function App() {
+function NotebookEditor({ notebook, onReady, onNewNotebook }: NotebookEditorProps) {
 	const [app, setApp] = useState<TldrawAgentApp | null>(null)
 
+	const handleMount = useCallback((instance: TldrawAgentApp) => {
+		setApp(instance)
+		onReady(instance)
+	}, [onReady])
 	const handleUnmount = useCallback(() => {
 		setApp(null)
-	}, [])
+		onReady(null)
+	}, [onReady])
 
 	// Custom components that need the agent app's React context
 	const components: TLComponents = useMemo(() => {
@@ -75,25 +82,29 @@ function App() {
 			<div className="tldraw-agent-container">
 				<div className="tldraw-canvas">
 					<Tldraw
-						persistenceKey="tldraw-agent-demo"
+						persistenceKey={boardKey(notebook.id)}
 						tools={tools}
 						overlayUtils={overlayUtils}
 						overrides={overrides}
 						components={components}
 					>
-						<TldrawAgentAppProvider onMount={setApp} onUnmount={handleUnmount} />
+						<TldrawAgentAppProvider persistenceKey={conversationKey(notebook.id)} onMount={handleMount} onUnmount={handleUnmount} />
 					</Tldraw>
 				</div>
 				<ErrorBoundary fallback={ChatPanelFallback}>
 					{app && (
 						<TldrawAgentAppContextProvider app={app}>
-							<ChatPanel />
+							<ChatPanel onNewNotebook={onNewNotebook} />
 						</TldrawAgentAppContextProvider>
 					)}
 				</ErrorBoundary>
 			</div>
 		</TldrawUiToastsProvider>
 	)
+}
+
+function App() {
+	return <NotebookWorkspace editor={NotebookEditor} />
 }
 
 export default App

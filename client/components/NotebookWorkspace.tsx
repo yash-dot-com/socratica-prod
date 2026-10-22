@@ -1,0 +1,160 @@
+import { ComponentType, FormEvent, useCallback, useEffect, useRef, useState } from 'react'
+import { BookOpen, ChevronDown, File, MoreHorizontal, Pin, Plus } from 'lucide-react'
+import { PageRecordType, TLPageId, useValue } from 'tldraw'
+import { TldrawAgentApp } from '../agent/TldrawAgentApp'
+import { ACTIVE_KEY, LIBRARY_KEY, Notebook, NotebookLibrary, readLibrary, updateLibrary } from '../notebooks/library'
+import { Alert, AlertDescription } from './ui/alert'
+import { Button } from './ui/button'
+import { Collapsible, CollapsibleContent, CollapsibleTrigger } from './ui/collapsible'
+import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from './ui/dialog'
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from './ui/dropdown-menu'
+import { Input } from './ui/input'
+import { Sidebar, SidebarContent, SidebarFooter, SidebarGroup, SidebarHeader, SidebarMenu, SidebarMenuAction, SidebarMenuButton, SidebarMenuItem, SidebarMenuSub, SidebarMenuSubButton, SidebarMenuSubItem, SidebarProvider, SidebarTrigger, useSidebar } from './ui/sidebar'
+
+export interface NotebookEditorProps {
+	notebook: Notebook
+	onReady: (app: TldrawAgentApp | null) => void
+	onNewNotebook: () => void
+}
+type NameDialog = { type: 'create' } | { type: 'notebook'; id: string } | { type: 'page'; id: TLPageId }
+
+export function NotebookWorkspace({ editor: Editor }: { editor: ComponentType<NotebookEditorProps> }) {
+	const [initial] = useState(() => {
+		try {
+			const library = readLibrary(localStorage)
+			const active = library.notebooks.find((n) => n.id === localStorage.getItem(ACTIVE_KEY)) ?? library.notebooks[0]
+			return { library, active, error: '' }
+		} catch (error) { return { library: null, active: null, error: String(error) } }
+	})
+	const [library, setLibrary] = useState<NotebookLibrary | null>(initial.library)
+	const [active, setActive] = useState(initial.active?.id ?? '')
+	const [app, setApp] = useState<TldrawAgentApp | null>(null)
+	const appRef = useRef<TldrawAgentApp | null>(null)
+	const [error, setError] = useState(initial.error)
+	const [dialog, setDialog] = useState<NameDialog | null>(null)
+	const [name, setName] = useState('')
+	const onReady = useCallback((instance: TldrawAgentApp | null) => {
+		appRef.current = instance
+		setApp(instance)
+	}, [])
+	const pages = useValue('notebook pages', () => app?.editor.getPages() ?? [], [app])
+	const currentPage = useValue('notebook page', () => app?.editor.getCurrentPageId(), [app])
+	const notebook = library?.notebooks.find((n) => n.id === active)
+
+	const attempt = (action: () => void) => {
+		try { action(); setError('') } catch (error) {
+			setError(error instanceof Error ? error.message : 'Could not save changes. Check your browser storage.')
+		}
+	}
+	const checkpoint = () => {
+		const current = appRef.current
+		if (!current) throw new Error('Please wait for the notebook to finish loading.')
+		for (const agent of current.agents.getAgents()) agent.cancel()
+		current.persistence.flush()
+	}
+	const selectNotebook = (id: string) => attempt(() => {
+		if (id === active) return
+		checkpoint()
+		localStorage.setItem(ACTIVE_KEY, id)
+		setApp(null)
+		appRef.current = null
+		setActive(id)
+	})
+	const openName = (target: NameDialog, title = '') => { setName(title); setDialog(target) }
+	const saveName = (event: FormEvent) => {
+		event.preventDefault()
+		const title = name.trim().slice(0, 100)
+		if (!title || !dialog) return
+		attempt(() => {
+			if (dialog.type === 'page') {
+				appRef.current?.editor.updatePage({ id: dialog.id, name: title })
+			} else if (dialog.type === 'create') {
+				checkpoint()
+				const created: Notebook = { id: crypto.randomUUID(), title, pinned: false, createdAt: Date.now() }
+				// Save the catalog first: board/chat keys are derived from this stable ID.
+				const next = updateLibrary(localStorage, (items) => [created, ...items])
+				setLibrary(next)
+				localStorage.setItem(ACTIVE_KEY, created.id)
+				setApp(null); appRef.current = null; setActive(created.id)
+			} else {
+				setLibrary(updateLibrary(localStorage, (items) => items.map((n) => n.id === dialog.id ? { ...n, title } : n)))
+			}
+			setDialog(null)
+		})
+	}
+	const addPage = () => attempt(() => {
+		checkpoint()
+		const editor = appRef.current!.editor
+		if (editor.getPages().length >= editor.options.maxPages) throw new Error('This notebook has reached its page limit.')
+		const id = PageRecordType.createId()
+		editor.createPage({ id, name: `Page ${editor.getPages().length + 1}` })
+		editor.setCurrentPage(id)
+	})
+	useEffect(() => {
+		const refresh = (event: StorageEvent) => {
+			if (event.key !== LIBRARY_KEY && event.key !== null) return
+			try { setLibrary(readLibrary(localStorage)) } catch (error) { setError(String(error)) }
+		}
+		window.addEventListener('storage', refresh)
+		return () => window.removeEventListener('storage', refresh)
+	}, [])
+
+	const notebookRow = (item: Notebook, children?: React.ReactNode) => <SidebarMenuItem key={item.id}>
+		<SidebarMenuButton isActive={active === item.id} onClick={() => selectNotebook(item.id)} disabled={!app} title={item.title}>
+			<BookOpen /><span>{item.title}</span>
+		</SidebarMenuButton>
+		<DropdownMenu><DropdownMenuTrigger asChild><SidebarMenuAction aria-label={`Options for ${item.title}`}><MoreHorizontal /></SidebarMenuAction></DropdownMenuTrigger>
+			<DropdownMenuContent className="app-ui" align="start">
+				<DropdownMenuItem onSelect={() => openName({ type: 'notebook', id: item.id }, item.title)}>Rename</DropdownMenuItem>
+				<DropdownMenuItem onSelect={() => attempt(() => setLibrary(updateLibrary(localStorage, (items) => items.map((n) => n.id === item.id ? { ...n, pinned: !n.pinned } : n))))}>{item.pinned ? 'Unpin chat' : 'Pin chat'}</DropdownMenuItem>
+			</DropdownMenuContent>
+		</DropdownMenu>
+		{children}
+	</SidebarMenuItem>
+
+	return <SidebarProvider className="notebook-workspace" style={{ '--sidebar-width': '15rem' } as React.CSSProperties}>
+		<Sidebar className="app-ui" aria-label="Notebook navigation">
+			<SidebarHeader className="gap-4 p-4">
+				<div className="flex items-center justify-between"><span className="text-xl font-semibold tracking-tight">Socratica<span className="text-blue-600">.</span></span><SidebarTrigger /></div>
+				<Button variant="outline" className="justify-start" disabled={!app} onClick={() => openName({ type: 'create' })}><Plus />New notebook</Button>
+			</SidebarHeader>
+			<SidebarContent>
+				<SidebarGroup><Collapsible defaultOpen className="group/pinned">
+					<CollapsibleTrigger asChild><Button variant="ghost" className="mb-1 w-full justify-start text-xs text-muted-foreground"><Pin className="size-4" />Pinned chats<ChevronDown className="ml-auto size-4 transition-transform group-data-[state=closed]/pinned:-rotate-90" /></Button></CollapsibleTrigger>
+					<CollapsibleContent><SidebarMenu>{library?.notebooks.filter((n) => n.pinned).map((item) => notebookRow(item))}</SidebarMenu>
+						{!library?.notebooks.some((n) => n.pinned) && <p className="px-3 py-2 text-xs text-muted-foreground">No pinned chats</p>}
+					</CollapsibleContent>
+				</Collapsible></SidebarGroup>
+				<SidebarGroup><Collapsible defaultOpen className="group/notebooks">
+					<CollapsibleTrigger asChild><Button variant="ghost" className="mb-1 w-full justify-start text-xs text-muted-foreground"><BookOpen className="size-4" />Notebooks<ChevronDown className="ml-auto size-4 transition-transform group-data-[state=closed]/notebooks:-rotate-90" /></Button></CollapsibleTrigger>
+					<CollapsibleContent><SidebarMenu>{library?.notebooks.map((item) => notebookRow(item,
+						active === item.id && app ? <SidebarMenuSub>
+							{pages.map((page) => <SidebarMenuSubItem key={page.id} className="group/page relative">
+								<SidebarMenuSubButton asChild isActive={currentPage === page.id} className="pr-8"><button type="button" onClick={() => attempt(() => { checkpoint(); app.editor.setCurrentPage(page.id) })}><File className="size-3" /><span>{page.name}</span></button></SidebarMenuSubButton>
+								<Button variant="ghost" size="icon" className="absolute right-0 top-0 size-7" aria-label={`Rename ${page.name}`} onClick={() => openName({ type: 'page', id: page.id }, page.name)}><MoreHorizontal className="size-3" /></Button>
+							</SidebarMenuSubItem>)}
+							<SidebarMenuSubItem><SidebarMenuSubButton asChild><button type="button" onClick={addPage}><Plus className="size-3" /><span>New page</span></button></SidebarMenuSubButton></SidebarMenuSubItem>
+						</SidebarMenuSub> : null
+					))}</SidebarMenu></CollapsibleContent>
+				</Collapsible></SidebarGroup>
+			</SidebarContent>
+			<SidebarFooter className="p-4 text-xs text-muted-foreground">Saved on this device</SidebarFooter>
+		</Sidebar>
+		<main className="notebook-stage">
+			<NavigationToggle />
+			{error && <div className="app-ui notebook-storage-error"><Alert variant="destructive"><AlertDescription>{error}</AlertDescription></Alert></div>}
+			{notebook && <Editor key={notebook.id} notebook={notebook} onReady={onReady} onNewNotebook={() => openName({ type: 'create' })} />}
+		</main>
+		<Dialog open={dialog !== null} onOpenChange={(open) => { if (!open) setDialog(null) }}>
+			<DialogContent className="app-ui sm:max-w-sm"><form onSubmit={saveName} className="space-y-5">
+				<DialogHeader><DialogTitle>{dialog?.type === 'create' ? 'New notebook' : dialog?.type === 'page' ? 'Rename page' : 'Rename notebook'}</DialogTitle><DialogDescription>{dialog?.type === 'page' ? 'Give this page a name.' : 'Keep related work in one notebook.'}</DialogDescription></DialogHeader>
+				<Input aria-label="Name" autoFocus value={name} maxLength={100} placeholder={dialog?.type === 'page' ? 'Page name' : 'Notebook name'} onChange={(event) => setName(event.target.value)} />
+				<DialogFooter><Button type="button" variant="outline" onClick={() => setDialog(null)}>Cancel</Button><Button type="submit" disabled={!name.trim()}>{dialog?.type === 'create' ? 'Create notebook' : 'Save'}</Button></DialogFooter>
+			</form></DialogContent>
+		</Dialog>
+	</SidebarProvider>
+}
+function NavigationToggle() {
+	const { state, isMobile } = useSidebar()
+	return state === 'collapsed' || isMobile ? <div className="app-ui notebook-navigation-toggle"><SidebarTrigger /></div> : null
+}

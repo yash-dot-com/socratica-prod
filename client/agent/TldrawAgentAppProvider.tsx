@@ -7,6 +7,7 @@ const TldrawAgentAppContext = createContext<TldrawAgentApp | null>(null)
 
 export interface TldrawAgentAppProviderProps {
 	children?: ReactNode
+	persistenceKey?: string
 	/**
 	 * Callback fired when the app is created. Use this to pass the app
 	 * to components outside the Tldraw component via TldrawAgentAppContextProvider.
@@ -53,6 +54,7 @@ export interface TldrawAgentAppProviderProps {
  */
 export const TldrawAgentAppProvider = memo(function TldrawAgentAppProvider({
 	children,
+	persistenceKey,
 	onMount,
 	onUnmount,
 }: TldrawAgentAppProviderProps) {
@@ -76,7 +78,7 @@ export const TldrawAgentAppProvider = memo(function TldrawAgentAppProvider({
 
 	// Create the TldrawAgentApp instance
 	useEffect(() => {
-		const instance = new TldrawAgentApp(editor, { onError: handleError })
+		const instance = new TldrawAgentApp(editor, { onError: handleError, persistenceKey })
 
 		// Load persisted state first (this will create agents from persisted data)
 		instance.persistence.loadState()
@@ -105,7 +107,7 @@ export const TldrawAgentAppProvider = memo(function TldrawAgentAppProvider({
 			delete (window as any).agent
 			delete (window as any).editor
 		}
-	}, [editor, handleError, onMount, onUnmount])
+	}, [editor, handleError, persistenceKey, onMount, onUnmount])
 
 	// Don't render children until app exists
 	if (!app) {
