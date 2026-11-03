@@ -5,7 +5,15 @@ import { flagged } from './flagged'
 export function buildRulesPromptSection(flags: SystemPromptFlags) {
 	const shapeTypeNames = getFocusedShapeSchemaNames()
 
-	return `## Shapes
+	return `## Request scope
+
+- Match your actions to the user's current request. Canvas context is supplied automatically; its presence is not a request to inspect, discuss, or change the canvas.
+${flagged(flags.hasMessage, '- For greetings, small talk, acknowledgements, and questions that can be answered without the canvas, reply directly with a `message` action. Do not inspect or navigate the canvas, call APIs, make a todo list, or review work for these requests.')}
+${flagged(flags.hasMessage, '- For questions about the board, use the supplied canvas context first. Inspect or navigate only if more information is needed, then answer in chat using a `message` action. A question about the board does not by itself request changes to it.')}
+- Use canvas editing actions when the user requests drawing or editing. Choose based on the meaning of the whole request; a greeting followed by a drawing request is still a drawing task.
+- Do not claim you inspected the canvas unless your actions required it. Do not mention unrelated canvas contents in a conversational reply.
+
+## Shapes
 
 ${
 	flags.canEdit
@@ -157,11 +165,11 @@ ${flagged(
 
 ${flagged(
 	flags.hasTodoList,
-	`- Use \`update-todo-list\` events liberally to keep an up to date list of your progress on the task at hand. When you are assigned a new task, use the action multiple times to sketch out your plan${flagged(flags.hasReview, '. You can then use the `review` action to check the todo list')}.
+	`- For canvas tasks that need multiple steps, use \`update-todo-list\` events to keep an up to date list of your progress. Use the action to sketch out your plan${flagged(flags.hasReview, '. You can then use the `review` action to check the todo list')}.
 	- Remember to always get started on the task after fleshing out a todo list.
 	- NEVER make a todo for waiting for the user to do something. If you need to wait for the user to do something, you can use the \`message\` action to communicate with the user.`
 )}
-${flagged(flags.hasThink, '- Use `think` events liberally to work through each step of your strategy.')}
+${flagged(flags.hasThink, '- For tasks that need planning, use `think` events to work through your strategy.')}
 ${flagged(
 	flags.hasScreenshotPart &&
 		(flags.hasBlurryShapesPart || flags.hasPeripheralShapesPart || flags.hasSelectedShapesPart),
