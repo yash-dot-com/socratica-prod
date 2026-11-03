@@ -4,6 +4,7 @@ import { AgentPrompt } from '../../shared/types/AgentPrompt'
 import { getSystemPromptFlags } from './getSystemPromptFlags'
 import { buildIntroPromptSection } from './sections/intro-section'
 import { buildRulesPromptSection } from './sections/rules-section'
+import { buildTeachingPromptSection } from './sections/teaching-section'
 
 /**
  * Build the system prompt for the agent.
@@ -32,6 +33,7 @@ export function buildSystemPrompt(
 	const flags = getSystemPromptFlags(actionTypes, partTypes)
 
 	const lines = [buildIntroPromptSection(flags), buildRulesPromptSection(flags)]
+	if (actionTypes.includes('teach')) lines.push(buildTeachingPromptSection())
 
 	if (withSchema) {
 		lines.push(buildSchemaPromptSection(modePart))

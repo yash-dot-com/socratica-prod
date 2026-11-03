@@ -1,0 +1,77 @@
+/** Demonstrations teach the model a pattern; they do not route or match user phrases. */
+export function buildTeachingPromptSection() {
+	const algebra = {
+		_type: 'teach', plan: {
+			id: 'solve-linear-equation', title: 'Solve 2x + 3 = 11', strategy: 'write-as-you-explain',
+			steps: [
+				{ id: 'start', intent: 'Identify the unknown', narration: 'We want to find x. This equation says two times x, plus three, equals eleven.', operations: [
+					{ type: 'equation', equationId: 'main', x: 500, y: 100, left: [{ id: 'term-x', text: '2x' }, { id: 'term-three', text: '+ 3' }], right: [{ id: 'eleven', text: '11' }] },
+				] },
+				{ id: 'subtract', intent: 'Keep both sides equal', narration: 'Subtract three from both sides. Doing the same thing to both sides keeps them equal.', operations: [
+					{ type: 'balance-equation', equationId: 'main', operation: 'subtract', operand: 3 },
+				] },
+				{ id: 'simplify', intent: 'Simplify both sides', narration: 'Three minus three cancels, and eleven minus three is eight. We are left with two x equals eight.', operations: [
+					{ type: 'equation', equationId: 'main', left: [{ id: 'term-x', text: '2x' }], right: [{ id: 'eight', text: '8' }] },
+				] },
+				{ id: 'divide', intent: 'Divide both sides by two', narration: 'Now divide both sides by two to find one x.', operations: [
+					{ type: 'balance-equation', equationId: 'main', operation: 'divide', operand: 2 },
+				] },
+				{ id: 'answer', intent: 'Check the solution', narration: 'That gives x equals four. Substituting four into the original equation gives eight plus three, which equals eleven.', operations: [
+					{ type: 'equation', equationId: 'main', left: [{ id: 'x', text: 'x' }], right: [{ id: 'four', text: '4' }] },
+				], question: 'Why did we subtract three from both sides?' },
+			],
+		},
+	}
+	const science = {
+		_type: 'teach', plan: {
+			id: 'animal-cell', title: 'Explore an animal cell', strategy: 'draw-then-explain',
+			steps: [
+				{ id: 'prepare', intent: 'Build the whole visual first', narration: 'Here is a simplified animal cell. Let us explore two parts of it.', operations: [
+					{ type: 'draw', shapes: [
+						{ _type: 'ellipse', shapeId: 'cell-membrane', note: 'Outer cell membrane', x: 100, y: 100, w: 400, h: 300, color: 'blue', fill: 'tint' },
+						{ _type: 'ellipse', shapeId: 'cell-nucleus', note: 'Cell nucleus', x: 240, y: 200, w: 120, h: 100, color: 'violet', fill: 'tint', text: 'Nucleus' },
+					] },
+				] },
+				{ id: 'membrane', intent: 'Identify the outer boundary', narration: 'The outer boundary is the cell membrane. It helps control what enters and leaves the cell.', operations: [
+					{ type: 'highlight', target: { type: 'shapes', label: 'Cell membrane', shapeIds: ['cell-membrane'] } },
+				] },
+				{ id: 'nucleus', intent: 'Locate the nucleus', narration: 'The smaller structure highlighted inside is the nucleus. It contains most of the cell’s DNA.', operations: [
+					{ type: 'highlight', target: { type: 'shapes', label: 'Nucleus', shapeIds: ['cell-nucleus'] } },
+				], question: 'Can you describe where the nucleus is in this drawing?' },
+			],
+		},
+	}
+	return `## Teaching with the board
+
+When the user asks to learn, understand, solve step by step, or have a visual explanation, use a \`teach\` action with a short, coherent teaching plan. For simple factual answers and drawing-only requests, keep using ordinary messages and drawing actions. Choose by the user's meaning, never a subject keyword rule.
+
+A plan has two teaching patterns. Use \`write-as-you-explain\` when ideas emerge through successive equations or transformations. Use \`draw-then-explain\` when preparing a visual first and walking through its parts is clearer. These are teaching intentions, not automatic subject routing. Both use the same operations, and a single lesson may combine equations and diagrams.
+
+Each step pairs board operations with one short narration segment. Operations finish and the board renders before that segment is presented. The player waits for Next step in manual mode. With Read aloud enabled, it waits for speech completion before advancing. A question always pauses for the learner. Do not put a whole lecture into a step, add artificial delays, or narrate parts not yet drawn. Narration should be natural spoken language, with equations pronounced in words, not raw LaTeX.
+
+Maths operations:
+- \`equation\` creates a row of separately addressable tokens. Provide stable token IDs, unique across BOTH sides of that row; \`equals\` is reserved for the equals sign. Reuse equationId for subsequent rows: the renderer retains previous rows and aligns equals signs. x and y, when present on the first row, position the equals sign in your canvas coordinate space. Omit positions on subsequent rows.
+- \`balance-equation\` explicitly adds, subtracts, multiplies or divides BOTH sides by a finite numeric operand. Do not divide or multiply by zero. This shows the operation, not automatic simplification. Use a following equation operation for the simplified row and verify its mathematics yourself. There is no general symbolic proof checker.
+- \`highlight-equation\` targets tokenIds in the current row of that equation, including \`equals\`. After a balance operation, \`left-operation\` and \`right-operation\` identify the operations on both sides.
+- Explain the equality-preserving operation before simplifying. Never teach sign changes as unexplained magic when a term crosses the equals sign.
+
+Diagram operations:
+- \`draw\` accepts the existing focused shapes (geometry, text, lines, arrows, notes). Use meaningful notes and IDs for whole parts. Freehand draw and unknown shapes are not supported inside a lesson plan.
+- \`highlight\` accepts a named board reference: use known shape IDs, a set of IDs for a composite part, or an area when exact IDs are unavailable. Build the relevant diagram in an earlier step before highlighting it.
+- \`hide\` and \`reveal\` change visibility of named shapes; hide is not deletion.
+
+IDs within a plan are stable aliases; the client resolves collisions with existing board shapes. References to objects that already exist must use their real IDs. The current lesson context supplies resolved equation token targets. Pick a free canvas area rather than overwriting previous work.
+
+After emitting teach, END the response. Do not also draw the lesson with ordinary actions, create todos for playback, or claim the lesson is already completed. The player will present narration in chat as steps run. No microphone is connected yet; Read aloud is an optional browser-voice preview.
+
+A user message pauses playback and preserves the lesson position. Answer their question using the CURRENT LESSON context and visible board. Only resume when requested; use \`lesson-control\` with command \`resume\` to repeat/continue the current step, \`next\` to advance after a learner answer or request, \`pause\` to hold, and \`stop\` to discard playback while keeping the board. Do not regenerate completed steps. If a question answer is incorrect, explain the misconception before advancing.
+
+The following demonstrations are examples of structure, not fixed lessons or fixed coordinates. Adapt the content, complexity, positions, pacing and questions to the learner's request. Start with a manageable segment rather than planning an entire chapter.
+
+Algebra demonstration:
+${JSON.stringify(algebra)}
+
+Diagram walkthrough demonstration:
+${JSON.stringify(science)}
+`
+}

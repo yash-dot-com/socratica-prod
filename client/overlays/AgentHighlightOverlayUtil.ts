@@ -6,6 +6,7 @@ import {
 	OverlayUtil,
 	PI2,
 	TLOverlay,
+	TLPageId,
 	TLShapeId,
 	VecModel,
 } from 'tldraw'
@@ -47,6 +48,26 @@ export class AgentHighlightOverlayUtil extends OverlayUtil<AgentHighlightOverlay
 
 	private readonly $animationElapsed = atom('agent highlight animation elapsed', 0)
 	private hasAnimatedOverlays = false
+	private readonly $referenceHighlight = atom<{
+		bounds: BoxModel
+		pageId: TLPageId
+		label: string
+	} | null>('board reference highlight', null)
+	private referenceTimeout: ReturnType<typeof setTimeout> | undefined
+
+	/** Ephemeral navigation feedback; does not select or change board shapes. */
+	highlightReference(bounds: BoxModel, pageId: TLPageId, label: string, durationMs: number | null = 1800) {
+		clearTimeout(this.referenceTimeout)
+		this.$referenceHighlight.set({ bounds, pageId, label })
+		this.referenceTimeout = durationMs === null ? undefined
+			: setTimeout(() => this.$referenceHighlight.set(null), durationMs)
+	}
+
+	clearReferenceHighlight() {
+		clearTimeout(this.referenceTimeout)
+		this.referenceTimeout = undefined
+		this.$referenceHighlight.set(null)
+	}
 
 	constructor(editor: Editor) {
 		super(editor)
@@ -54,6 +75,7 @@ export class AgentHighlightOverlayUtil extends OverlayUtil<AgentHighlightOverlay
 	}
 
 	override dispose() {
+		clearTimeout(this.referenceTimeout)
 		this.editor.off('tick', this.handleTick)
 	}
 
@@ -63,6 +85,17 @@ export class AgentHighlightOverlayUtil extends OverlayUtil<AgentHighlightOverlay
 
 	override getOverlays(): AgentHighlightOverlay[] {
 		const overlays: AgentHighlightOverlay[] = []
+		const reference = this.$referenceHighlight.get()
+		if (reference && reference.pageId === this.editor.getCurrentPageId()) {
+			overlays.push({
+				id: 'agent-highlight:board-reference',
+				type: 'agent-highlight',
+				props: {
+					kind: 'area', bounds: reference.bounds, label: reference.label,
+					color: 'selected', generating: false,
+				},
+			})
+		}
 		const agents = AgentAppAgentsManager.getAgents(this.editor)
 
 		for (const agent of agents) {
@@ -274,16 +307,18 @@ export class AgentHighlightOverlayUtil extends OverlayUtil<AgentHighlightOverlay
 			zoom: number
 		}
 	): void {
-		const bounds = Box.From(pageBounds).expandBy(4)
+		const bounds = Box.From(pageBounds).expandBy(8 / zoom)
 		ctx.save()
 		ctx.strokeStyle = color
-		ctx.lineWidth = 1 / zoom
+		ctx.lineWidth = (generating ? 1 : 1.5) / zoom
 		ctx.lineCap = 'round'
 		if (generating) {
 			ctx.setLineDash([4 / zoom, 4 / zoom])
 			ctx.lineDashOffset = dashOffset
 		}
-		ctx.strokeRect(bounds.x, bounds.y, bounds.w, bounds.h)
+		ctx.beginPath()
+		ctx.roundRect(bounds.x, bounds.y, bounds.w, bounds.h, Math.min(6 / zoom, bounds.w / 2, bounds.h / 2))
+		ctx.stroke()
 		ctx.restore()
 
 		if (label) {
@@ -331,26 +366,91 @@ export class AgentHighlightOverlayUtil extends OverlayUtil<AgentHighlightOverlay
 		zoom: number
 	): void {
 		const scale = 1 / zoom
-		const padding = 4
-		const fontSize = 12
+		const height = 28
+		const gap = 12 * scale
 		const fontFamily = this.editor.getCurrentTheme().fonts.sans.fontFamily
+		const background = this.editor.getCurrentTheme().colors[this.editor.getColorMode()].background
+		const viewport = this.editor.getViewportPageBounds().clone().expandBy(-12 * scale)
 
 		ctx.save()
-		ctx.translate(bounds.x, bounds.y)
+		ctx.font = `500 12px ${fontFamily}`
+		const maxWidth = Math.max(40, Math.min(320, viewport.w * zoom))
+		let text = label
+		if (ctx.measureText(text).width + 32 > maxWidth) {
+			while (text.length > 0 && ctx.measureText(text + '…').width + 32 > maxWidth) {
+				text = text.slice(0, -1)
+			}
+			text += '…'
+		}
+		const width = Math.min(maxWidth, Math.ceil(ctx.measureText(text).width) + 32)
+		const w = width * scale
+		const h = height * scale
+		const clamp = (value: number, min: number, max: number) => Math.min(Math.max(value, min), max)
+		const candidates = [
+			new Box(bounds.x, bounds.y - gap - h, w, h),
+			new Box(bounds.x + bounds.w + gap, bounds.y + (bounds.h - h) / 2, w, h),
+			new Box(bounds.x, bounds.y + bounds.h + gap, w, h),
+			new Box(bounds.x - gap - w, bounds.y + (bounds.h - h) / 2, w, h),
+		].map((candidate) => new Box(
+			clamp(candidate.x, viewport.x, viewport.x + viewport.w - w),
+			clamp(candidate.y, viewport.y, viewport.y + viewport.h - h), w, h
+		))
+		const obstacles = this.editor.getCurrentPageShapesSorted()
+			.map((shape) => this.editor.getShapeMaskedPageBounds(shape))
+			.filter((shapeBounds): shapeBounds is Box => !!shapeBounds && viewport.collides(shapeBounds))
+		const position = candidates.find((candidate) =>
+			viewport.includes(candidate) && !candidate.collides(bounds) &&
+			!obstacles.some((obstacle) => candidate.clone().expandBy(4 * scale).collides(obstacle))
+		)
+		// The lesson panel still names the step when the board has no clear space for a badge.
+		if (!position) { ctx.restore(); return }
+
+		// A short connector links the detached label to its target without crossing its contents.
+		let fromX: number, fromY: number, toX: number, toY: number
+		if (position.y + h <= bounds.y) {
+			fromX = clamp(position.x + w / 2, bounds.x, bounds.x + bounds.w)
+			fromY = bounds.y
+			toX = clamp(fromX, position.x + 8 * scale, position.x + w - 8 * scale)
+			toY = position.y + h
+		} else if (position.y >= bounds.y + bounds.h) {
+			fromX = clamp(position.x + w / 2, bounds.x, bounds.x + bounds.w)
+			fromY = bounds.y + bounds.h
+			toX = clamp(fromX, position.x + 8 * scale, position.x + w - 8 * scale)
+			toY = position.y
+		} else {
+			const right = position.x >= bounds.x + bounds.w
+			fromX = right ? bounds.x + bounds.w : bounds.x
+			fromY = clamp(position.y + h / 2, bounds.y, bounds.y + bounds.h)
+			toX = right ? position.x : position.x + w
+			toY = position.y + h / 2
+		}
+		ctx.strokeStyle = color
+		ctx.lineWidth = scale
+		ctx.beginPath()
+		ctx.moveTo(fromX, fromY)
+		ctx.lineTo(toX, toY)
+		ctx.stroke()
+
+		ctx.translate(position.x, position.y)
 		ctx.scale(scale, scale)
-		ctx.font = `500 ${fontSize}px ${fontFamily}`
-		ctx.textBaseline = 'top'
-
-		const width = Math.ceil(ctx.measureText(label).width) + padding * 2
-		const height = fontSize + padding * 2
-
+		ctx.fillStyle = background
+		ctx.shadowColor = 'rgba(24, 48, 88, 0.14)'
+		ctx.shadowBlur = 10
+		ctx.shadowOffsetY = 3
+		ctx.beginPath()
+		ctx.roundRect(0, 0, width, height, 8)
+		ctx.fill()
+		ctx.shadowColor = 'transparent'
+		ctx.strokeStyle = color
+		ctx.lineWidth = 1
+		ctx.stroke()
 		ctx.fillStyle = color
 		ctx.beginPath()
-		ctx.roundRect(0, 0, width, height, 4)
+		ctx.arc(11, height / 2, 3, 0, PI2)
 		ctx.fill()
-
 		ctx.fillStyle = labelText
-		ctx.fillText(label, padding, padding)
+		ctx.textBaseline = 'middle'
+		ctx.fillText(text, 21, height / 2)
 		ctx.restore()
 	}
 
@@ -359,7 +459,7 @@ export class AgentHighlightOverlayUtil extends OverlayUtil<AgentHighlightOverlay
 		return {
 			selected: themeColors.selectionStroke,
 			tooltip: themeColors.text,
-			labelText: themeColors.background,
+			labelText: themeColors.text,
 		}
 	}
 

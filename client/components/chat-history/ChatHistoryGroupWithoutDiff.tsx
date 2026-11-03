@@ -2,12 +2,11 @@ import { useMemo, useState } from 'react'
 import Markdown from 'react-markdown'
 import { AgentIcon } from '../../../shared/icons/AgentIcon'
 import { ChevronRight } from 'lucide-react'
-import { AgentAction } from '../../../shared/types/AgentAction'
 import { ChatHistoryActionItem } from '../../../shared/types/ChatHistoryItem'
-import { Streaming } from '../../../shared/types/Streaming'
 import { useAgent } from '../../agent/TldrawAgentAppProvider'
 import { ChatHistoryGroup } from './ChatHistoryGroup'
 import { getActionInfo } from './getActionInfo'
+import { BoardReferences } from './BoardReferences'
 import { Button } from '../ui/button'
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '../ui/collapsible'
 
@@ -61,7 +60,7 @@ export function ChatHistoryGroupWithoutDiff({ group }: { group: ChatHistoryGroup
 			)}
 			<CollapsibleContent className="space-y-3">
 					{nonEmptyItems.map((item, i) => {
-						return <ChatHistoryItemExpanded action={item.action} key={'action-' + i} />
+						return <ChatHistoryItemExpanded item={item} key={'action-' + i} />
 					})}
 			</CollapsibleContent>
 		</Collapsible>
@@ -86,12 +85,13 @@ function ChatHistoryItem({ item }: { item: ChatHistoryActionItem }) {
 				</Button></CollapsibleTrigger>
 			)}
 
-			<CollapsibleContent><ChatHistoryItemExpanded action={action} /></CollapsibleContent>
+			<CollapsibleContent><ChatHistoryItemExpanded item={item} /></CollapsibleContent>
 		</Collapsible>
 	)
 }
 
-function ChatHistoryItemExpanded({ action }: { action: Streaming<AgentAction> }) {
+function ChatHistoryItemExpanded({ item }: { item: ChatHistoryActionItem }) {
+	const { action } = item
 	const agent = useAgent()
 	const { icon, description } = getActionInfo(action, agent)
 
@@ -104,6 +104,9 @@ function ChatHistoryItemExpanded({ action }: { action: Streaming<AgentAction> })
 			)}
 			<div className="agent-action-description">
 				<Markdown>{description}</Markdown>
+				{action._type === 'message' && action.complete && !!item.boardReferences?.length && (
+					<BoardReferences references={item.boardReferences} />
+				)}
 			</div>
 		</div>
 	)

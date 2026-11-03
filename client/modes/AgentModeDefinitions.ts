@@ -22,6 +22,7 @@ import { SendToBackActionUtil } from '../actions/SendToBackActionUtil'
 import { SetMyViewActionUtil } from '../actions/SetMyViewActionUtil'
 import { StackActionUtil } from '../actions/StackActionUtil'
 import { ThinkActionUtil } from '../actions/ThinkActionUtil'
+import { TeachActionUtil, LessonControlActionUtil } from '../actions/TeachActionUtil'
 import { UnknownActionUtil } from '../actions/UnknownActionUtil'
 import { UpdateActionUtil } from '../actions/UpdateActionUtil'
 import { UpsertTodoListItemActionUtil } from '../actions/UpsertTodoListItemActionUtil'
@@ -41,6 +42,7 @@ import { ScreenshotPartUtil } from '../parts/ScreenshotPartUtil'
 import { SelectedShapesPartUtil } from '../parts/SelectedShapesPartUtil'
 import { TimePartUtil } from '../parts/TimePartUtil'
 import { TodoListPartUtil } from '../parts/TodoListPartUtil'
+import { TeachingPartUtil } from '../parts/TeachingPartUtil'
 import { UserActionHistoryPartUtil } from '../parts/UserActionHistoryPartUtil'
 import { UserViewportBoundsPartUtil } from '../parts/UserViewportBoundsPartUtil'
 
@@ -119,6 +121,7 @@ export const AGENT_MODE_DEFINITIONS = [
 			ChatHistoryPartUtil.type,
 			UserActionHistoryPartUtil.type,
 			TodoListPartUtil.type,
+			TeachingPartUtil.type,
 
 			// Lints
 			CanvasLintsPartUtil.type,
@@ -133,6 +136,8 @@ export const AGENT_MODE_DEFINITIONS = [
 		actions: [
 			// Communication
 			MessageActionUtil.type,
+			TeachActionUtil.type,
+			LessonControlActionUtil.type,
 
 			// Planning
 			ThinkActionUtil.type,

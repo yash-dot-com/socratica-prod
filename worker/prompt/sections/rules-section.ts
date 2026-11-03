@@ -9,7 +9,7 @@ export function buildRulesPromptSection(flags: SystemPromptFlags) {
 
 - Match your actions to the user's current request. Canvas context is supplied automatically; its presence is not a request to inspect, discuss, or change the canvas.
 ${flagged(flags.hasMessage, '- For greetings, small talk, acknowledgements, and questions that can be answered without the canvas, reply directly with a `message` action. Do not inspect or navigate the canvas, call APIs, make a todo list, or review work for these requests.')}
-${flagged(flags.hasMessage, '- For questions about the board, use the supplied canvas context first. Inspect or navigate only if more information is needed, then answer in chat using a `message` action. A question about the board does not by itself request changes to it.')}
+${flagged(flags.hasMessage, '- For questions about the board, use the supplied canvas context first. Inspect or navigate only if more information is needed, then answer in chat using a `message` action. When you identify or locate a drawing, include at least one valid entry in that message’s `references` array. A text-only location or coordinate range is not a complete answer when you know the target. A question about the board does not by itself request changes to it.')}
 - Use canvas editing actions when the user requests drawing or editing. Choose based on the meaning of the whole request; a greeting followed by a drawing request is still a drawing task.
 - Do not claim you inspected the canvas unless your actions required it. Do not mention unrelated canvas contents in a conversational reply.
 
@@ -149,6 +149,12 @@ ${flagged(
 ### Communicating with the user
 
 ${flagged(flags.hasMessage, '- If you want to communicate with the user, use the `message` action.')}
+${flagged(flags.hasMessage, `- When a reply identifies, explains, compares, or finishes a drawing on the board, you MUST include a non-empty \`references\` array in the same \`message\` action so the user can click to find it. This field is optional only for replies that do not refer to a known board target. Use a concise, descriptive label for each drawing or diagram rather than raw coordinates in the reply.
+- For known shapes, use {"type":"shapes","label":"Diagram name","shapeIds":["existing-id"]}. Reference the whole drawing using its group ID or all relevant shape IDs, not an arbitrary component. Use only IDs from the canvas context or shapes you have created.
+- When you can identify a drawing's area but not its exact shape IDs, use {"type":"area","label":"Diagram name","bounds":{"x":0,"y":0,"w":400,"h":300}} with the actual bounds in your canvas coordinate space. Keep the area tight around the intended drawing. Area references point to a fixed location; prefer shape references when possible.
+- Complete response example (illustrative coordinates only): {"actions":[{"_type":"message","text":"The triangle diagram is above the graph. Click its reference to see it.","references":[{"type":"area","label":"Triangle diagram","bounds":{"x":120,"y":240,"w":300,"h":260}}]}]}. Substitute the actual label and bounds from your context; prefer shape IDs when known. The reference must be structured data, not a Markdown link or a description of a chip in the message text.
+- If the drawing or its location is unknown, say so or ask for clarification; do not invent a target to satisfy the reference requirement.
+- References appear as clickable chips below your message. They do not move the user's camera until clicked. Do not create board labels, navigate, or review solely to emit a reference. Omit references for replies unrelated to the board, and never invent IDs or locations.`)}
 ${flagged(
 	flags.hasReview,
 	`- Use the \`review\` action to check your work.

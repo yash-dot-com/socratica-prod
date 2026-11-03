@@ -1,6 +1,7 @@
 import { JsonValue, RecordsDiff, TLRecord } from 'tldraw'
 import { FocusedShape } from '../format/FocusedShape'
 import { AgentAction } from './AgentAction'
+import type { SavedBoardReference } from './BoardReference'
 import { AgentRequestSource } from './AgentRequest'
 import { ContextItem } from './ContextItem'
 import { Streaming } from './Streaming'
@@ -28,6 +29,7 @@ export interface ChatHistoryPromptItem {
 export interface ChatHistoryActionItem {
 	type: 'action'
 	action: Streaming<AgentAction>
+	boardReferences?: SavedBoardReference[]
 	diff: RecordsDiff<TLRecord>
 	acceptance: 'pending' | 'accepted' | 'rejected'
 }

@@ -12,6 +12,7 @@ import { ContextItem } from '../types/ContextItem'
 import { SimpleShapeId } from '../types/ids-schema'
 import type { PromptPart, PromptPartDefinition } from '../types/PromptPart'
 import { TodoItem } from '../types/TodoItem'
+import type { TeachingPlan, TeachingState } from '../types/Teaching'
 
 // ============================================================================
 // Prompt Part Type Interfaces
@@ -283,6 +284,11 @@ function buildHistoryItemMessage(item: ChatHistoryItem, priority: number): Agent
 			switch (action._type) {
 				case 'message': {
 					text = action.text || '<message data lost>'
+					if (action.references?.length) text += `\n[BOARD REFERENCES]: ${JSON.stringify(action.references)}`
+					break
+				}
+				case 'teach': {
+					text = `[LESSON PREPARED]: ${action.plan?.title ?? ''}. This records preparation, not completed teaching. Refer to CURRENT LESSON for actual progress.`
 					break
 				}
 				case 'think': {
@@ -525,4 +531,27 @@ export const ModePartDefinition: PromptPartDefinition<ModePart> = {
 export const DebugPartDefinition: PromptPartDefinition<DebugPart> = {
 	type: 'debug',
 	// No buildContent - this is metadata for the worker, not prompt content for the model
+}
+
+export interface TeachingPart {
+	type: 'teaching'
+	lesson: null | {
+		id: string
+		title: string
+		strategy: TeachingPlan['strategy']
+		status: TeachingState['status']
+		phase: TeachingState['phase']
+		stepIndex: number
+		steps: { id: string; intent: string }[]
+		narration: string
+		question?: string
+		equationTargets: Record<string, Record<string, string>>
+	}
+}
+export const TeachingPartDefinition: PromptPartDefinition<TeachingPart> = {
+	type: 'teaching', priority: 20,
+	buildContent: ({ lesson }) => lesson ? [
+		'[CURRENT LESSON]: ' + JSON.stringify(lesson),
+		'This is the saved lesson position. Earlier steps have run. For the current step, narration is non-empty only after its board operations rendered and the narration appeared in chat; speech may have been interrupted midway. A new user message pauses playback. Answer interruptions using the visible step; use lesson-control to resume or advance only when appropriate. Do not regenerate completed work or assume unplayed steps were taught.',
+	] : [],
 }

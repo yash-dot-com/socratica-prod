@@ -24,6 +24,8 @@ import { AgentModelNameManager } from './managers/AgentModelNameManager'
 import { AgentModeManager } from './managers/AgentModeManager'
 import { AgentRequestManager } from './managers/AgentRequestManager'
 import { AgentTodoManager } from './managers/AgentTodoManager'
+import { AgentTeachingManager } from './managers/AgentTeachingManager'
+import type { TeachingState } from '../../shared/types/Teaching'
 import { AgentUserActionTracker } from './managers/AgentUserActionTracker'
 
 /**
@@ -37,6 +39,7 @@ export interface PersistedAgentState {
 	contextItems?: ContextItem[]
 	modelName?: AgentModelName
 	debugFlags?: AgentDebugFlags
+	teaching?: TeachingState
 }
 
 export interface TldrawAgentOptions {
@@ -100,6 +103,7 @@ export class TldrawAgent {
 
 	/** The todo manager associated with this agent. */
 	todos: AgentTodoManager
+	teaching: AgentTeachingManager
 
 	/** The user action tracker associated with this agent. */
 	userAction: AgentUserActionTracker
@@ -142,6 +146,7 @@ export class TldrawAgent {
 		this.modelName = new AgentModelNameManager(this)
 		this.requests = new AgentRequestManager(this)
 		this.todos = new AgentTodoManager(this)
+		this.teaching = new AgentTeachingManager(this)
 		this.userAction = new AgentUserActionTracker(this)
 
 		// Note: Agent registration is handled by AgentAppAgentsManager.createAgent()
@@ -167,6 +172,7 @@ export class TldrawAgent {
 			contextItems: this.context.getItems(),
 			modelName: this.modelName.getModelName(),
 			debugFlags: this.debug.getDebugFlags(),
+			teaching: this.teaching.getState() ?? undefined,
 		}
 	}
 
@@ -177,6 +183,7 @@ export class TldrawAgent {
 	 * @param state - The persisted state to load.
 	 */
 	loadState(state: PersistedAgentState) {
+		if (state.teaching) this.teaching.loadState(state.teaching)
 		if (state.chatHistory) {
 			this.chat.setHistory(state.chatHistory)
 		}
@@ -215,6 +222,7 @@ export class TldrawAgent {
 		this.modelName.dispose()
 		this.requests.dispose()
 		this.todos.dispose()
+		this.teaching.dispose()
 
 		// Note: Agent removal from registry is handled by AgentAppAgentsManager.deleteAgent()
 	}
@@ -314,6 +322,7 @@ export class TldrawAgent {
 		this.requests.setIsPrompting(true)
 
 		const request = this.requests.getFullRequestFromInput(input)
+		if (request.source === 'user') this.teaching.pause()
 		const startingNode = this.mode.getCurrentModeNode()
 		startingNode.onPromptStart?.(this, request)
 
@@ -351,6 +360,7 @@ export class TldrawAgent {
 			}
 			this.requests.setIsPrompting(false)
 			this.requests.setCancelFn(null)
+			this.teaching.onRequestEnd()
 			return
 		}
 
@@ -498,6 +508,7 @@ export class TldrawAgent {
 	 * Optionally, schedule a request.
 	 */
 	interrupt({ input, mode }: { input: AgentInput | null; mode?: AgentModeType }) {
+		if (input && this.requests.getPartialRequestFromInput(input).source === 'user') this.teaching.pause()
 		this.requests.cancel()
 		if (mode) {
 			this.mode.setMode(mode)
@@ -513,6 +524,7 @@ export class TldrawAgent {
 	 * Cancel the agent's current prompt, if one is active.
 	 */
 	cancel() {
+		this.teaching.pause()
 		const activeRequest = this.requests.getActiveRequest()
 
 		if (activeRequest) {
@@ -547,6 +559,7 @@ export class TldrawAgent {
 		this.mode.reset()
 		this.requests.reset()
 		this.todos.reset()
+		this.teaching.reset()
 		this.userAction.reset()
 	}
 

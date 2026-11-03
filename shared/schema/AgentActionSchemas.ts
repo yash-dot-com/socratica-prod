@@ -1,4 +1,6 @@
 import z from 'zod'
+import { BoardReferenceSchema } from '../types/BoardReference'
+import { TeachingPlanSchema } from '../types/Teaching'
 import { FocusedColor } from '../format/FocusedColor'
 import { FocusedFillSchema } from '../format/FocusedFill'
 import { FocusedShapeSchema, FocusedTextAnchorSchema } from '../format/FocusedShape'
@@ -156,8 +158,11 @@ export const MessageAction = z
 	.object({
 		_type: z.literal('message'),
 		text: z.string(),
+		references: z.array(BoardReferenceSchema).max(8).optional().describe(
+			'Include a non-empty array when identifying, locating, explaining, or completing a known drawing on the board. Omit for ordinary chat. These structured references render as clickable chips; coordinate text alone does not.'
+		),
 	})
-	.meta({ title: 'Message', description: 'The AI sends a message to the user.' })
+	.meta({ title: 'Message', description: 'The AI sends a chat message. Replies about known board drawings must include clickable references in the references array.' })
 
 export type MessageAction = z.infer<typeof MessageAction>
 
@@ -383,3 +388,14 @@ export const UnknownAction = z
 	})
 
 export type UnknownAction = z.infer<typeof UnknownAction>
+
+// Teaching plans are performed locally, one acknowledged step at a time.
+export const TeachAction = z.object({
+	_type: z.literal('teach'), plan: TeachingPlanSchema,
+}).meta({ title: 'Teach', description: 'Teach a visual lesson using coordinated board operations and short narration steps. End the response after this action; the lesson player controls progress.' })
+export type TeachAction = z.infer<typeof TeachAction>
+
+export const LessonControlAction = z.object({
+	_type: z.literal('lesson-control'), command: z.enum(['pause', 'resume', 'next', 'stop']),
+}).meta({ title: 'Lesson control', description: 'Pause, resume, advance or stop the current teaching plan without regenerating completed board work.' })
+export type LessonControlAction = z.infer<typeof LessonControlAction>

@@ -4,6 +4,7 @@ import { ChatHistoryItem } from '../../../shared/types/ChatHistoryItem'
 import { Streaming } from '../../../shared/types/Streaming'
 import { AgentActionUtil, getAgentActionUtilsRecordForMode } from '../../actions/AgentActionUtil'
 import { AgentHelpers } from '../../AgentHelpers'
+import { saveBoardReferences } from '../../boardReferences'
 import type { TldrawAgent } from '../TldrawAgent'
 import { BaseAgentManager } from './BaseAgentManager'
 
@@ -120,6 +121,9 @@ export class AgentActionManager extends BaseAgentManager {
 				action,
 				diff,
 				acceptance: 'pending',
+				...(action._type === 'message' && action.complete && action.references?.length
+					? { boardReferences: saveBoardReferences(editor, action.references, helpers) }
+					: {}),
 			}
 
 			this.agent.chat.update((historyItems) => {
