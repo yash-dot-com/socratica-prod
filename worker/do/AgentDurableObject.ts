@@ -36,6 +36,12 @@ export class AgentDurableObject extends DurableObject<Environment> {
 		const encoder = new TextEncoder()
 		const { readable, writable } = new TransformStream()
 		const writer = writable.getWriter()
+		const controller = new AbortController()
+		const abort = () => controller.abort()
+		request.signal.addEventListener('abort', abort, { once: true })
+		if (request.signal.aborted) abort()
+		// A disconnected SSE consumer also cancels the upstream model generation.
+		void writer.closed.catch(abort)
 
 		const response: { changes: Streaming<AgentAction>[] } = { changes: [] }
 
@@ -43,7 +49,7 @@ export class AgentDurableObject extends DurableObject<Environment> {
 			try {
 				const prompt = (await request.json()) as AgentPrompt
 
-				for await (const change of this.service.stream(prompt)) {
+				for await (const change of this.service.stream(prompt, controller.signal)) {
 					response.changes.push(change)
 					const data = `data: ${JSON.stringify(change)}\n\n`
 					await writer.write(encoder.encode(data))
@@ -51,6 +57,10 @@ export class AgentDurableObject extends DurableObject<Environment> {
 				}
 				await writer.close()
 			} catch (error: any) {
+				if (controller.signal.aborted) {
+					try { await writer.abort(error) } catch { /* Consumer already disconnected. */ }
+					return
+				}
 				console.error('Stream error:', error)
 
 				// Send error through the stream
@@ -61,6 +71,8 @@ export class AgentDurableObject extends DurableObject<Environment> {
 				} catch (writeError) {
 					await writer.abort(writeError)
 				}
+			} finally {
+				request.signal.removeEventListener('abort', abort)
 			}
 		})()
 

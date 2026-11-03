@@ -118,3 +118,10 @@ body { margin: 0; font-family: Inter, system-ui, sans-serif; }
 
 /* Source editing is native to math shapes; rendered notation remains uncluttered. */
 .math-shape-editor { pointer-events: all; min-width: 280px; width: 100%; min-height: 96px; padding: 12px; border: 1px solid var(--ring); border-radius: 10px; background: var(--background); color: var(--foreground); box-shadow: var(--shadow-floating); outline: 2px solid var(--ring); outline-offset: 2px; font: 14px/1.5 monospace; resize: vertical; }
+
+/* One composer surface for voice, typing and lesson playback. */
+.composer-lesson-row { display: flex; align-items: center; gap: 4px; min-width: 0; padding-bottom: 8px; margin-bottom: 8px; border-bottom: 1px solid var(--border); }
+.composer-voice-status { padding: 2px 4px 8px; }
+.lesson-plan-card { min-width: 0; border: 1px solid var(--border); border-radius: 14px; background: var(--card); }
+.lesson-plan-card summary::-webkit-details-marker { display: none; }
+.chat-composer textarea[hidden] { display: none; }

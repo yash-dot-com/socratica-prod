@@ -116,7 +116,10 @@ export class AgentActionManager extends BaseAgentManager {
 
 		// Add the action to chat history
 		if (util.savesToHistory()) {
+			const lesson = this.agent.teaching.getState()
 			const historyItem: ChatHistoryItem = {
+				...(action._type === 'message' && action.complete && lesson?.status === 'playing' && lesson.phase === 'narration'
+					? { lesson: { planId: lesson.plan.id, stepId: lesson.plan.steps[lesson.stepIndex].id } } : {}),
 				type: 'action',
 				action,
 				diff,

@@ -238,14 +238,19 @@ export class AgentLintManager extends BaseAgentManager {
 			}
 		}
 
-		// Check all pairs for overlaps using geometry-based detection
-		for (let i = 0; i < shapesWithText.length; i++) {
-			const shapeA = shapesWithText[i]
-			for (let j = i + 1; j < shapesWithText.length; j++) {
-				const shapeB = shapesWithText[j]
-				if (this.shapesOverlap(shapeA, shapeB)) {
-					union(shapeA, shapeB)
-				}
+		// Sweep by vertical bounds before the precise geometry test. Step-by-step
+		// boards contain many separated text rows; they must not all be compared.
+		const entries = shapesWithText.flatMap((shape) => {
+			const bounds = editor.getShapePageBounds(shape)
+			return bounds ? [{ shape, bounds }] : []
+		}).sort((a, b) => a.bounds.y - b.bounds.y)
+		for (let i = 0; i < entries.length; i++) {
+			const a = entries[i]
+			for (let j = i + 1; j < entries.length; j++) {
+				const b = entries[j]
+				if (b.bounds.y > a.bounds.y + a.bounds.h) break
+				if (b.bounds.x > a.bounds.x + a.bounds.w || a.bounds.x > b.bounds.x + b.bounds.w) continue
+				if (this.shapesOverlap(a.shape, b.shape)) union(a.shape, b.shape)
 			}
 		}
 

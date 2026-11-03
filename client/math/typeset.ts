@@ -9,6 +9,7 @@ export interface TypesetMath {
 const cache = new Map<string, Promise<TypesetMath>>()
 let backend: Promise<typeof import('./mathjaxBackend')> | undefined
 let queue: Promise<unknown> = Promise.resolve()
+let lastYield = 0
 
 export function escapeXml(text: string) {
 	return text.replace(/[&<>"']/g, (character) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&apos;' })[character]!)
@@ -20,6 +21,11 @@ export function typesetMath(latex: string, fontSize = 28, text = latex): Promise
 	const cached = cache.get(key)
 	if (cached) return cached
 	const task = queue.then(async () => {
+		// A page of uncached equations must not monopolize the microtask queue.
+		if (performance.now() - lastYield >= 8) {
+			await new Promise<void>((resolve) => setTimeout(resolve, 0))
+			lastYield = performance.now()
+		}
 		try {
 			backend ??= import('./mathjaxBackend').catch((error) => { backend = undefined; throw error })
 			return await (await backend).renderMath(latex, fontSize)

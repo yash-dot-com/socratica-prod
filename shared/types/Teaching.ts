@@ -57,4 +57,27 @@ export interface TeachingState {
 	highlight: SavedBoardReference | null
 	presentedSteps: string[]
 	error?: string
+	ownedShapeIds?: TLShapeId[]
+	operationFrames?: Record<string, TeachingOperationFrame>
+	narrationProgress?: { stepId: string; offset: number }
+	explainedSteps?: string[]
+}
+
+
+/** Only whole, validated steps enter a preparation checkpoint. */
+export interface TeachingDraft {
+	id: string
+	title: string
+	strategy: TeachingPlan['strategy']
+	steps: TeachingPlan['steps']
+	goal: string
+	status: 'preparing' | 'paused'
+}
+export interface TeachingOperationFrame {
+	equations: Record<string, TeachingEquation>
+	shapeIdMap: Record<string, string>
+	createdShapeIds: string[]
+	highlight: SavedBoardReference | null
+	addedIds: TLShapeId[]
+	visibility: Record<string, number>
 }

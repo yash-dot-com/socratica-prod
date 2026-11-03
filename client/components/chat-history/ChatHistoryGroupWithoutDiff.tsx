@@ -6,6 +6,7 @@ import { ChatHistoryActionItem } from '../../../shared/types/ChatHistoryItem'
 import { useAgent } from '../../agent/TldrawAgentAppProvider'
 import { ChatHistoryGroup } from './ChatHistoryGroup'
 import { getActionInfo } from './getActionInfo'
+import { LessonPlanCard } from './LessonPlanCard'
 import { BoardReferences } from './BoardReferences'
 import { Button } from '../ui/button'
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '../ui/collapsible'
@@ -94,6 +95,7 @@ function ChatHistoryItemExpanded({ item }: { item: ChatHistoryActionItem }) {
 	const { action } = item
 	const agent = useAgent()
 	const { icon, description } = getActionInfo(action, agent)
+	if (action._type === 'teach') return <LessonPlanCard action={action} />
 
 	return (
 		<div className={`flex min-w-0 items-start gap-2 ${action._type === 'message' ? 'chat-text-body' : 'chat-text-detail'}`}>

@@ -39,18 +39,25 @@ export class AgentService {
 		return this[provider](modelDefinition.id)
 	}
 
-	async *stream(prompt: AgentPrompt): AsyncGenerator<Streaming<AgentAction>> {
+	async *stream(prompt: AgentPrompt, signal?: AbortSignal): AsyncGenerator<Streaming<AgentAction>> {
+		const questionId = prompt.voice?.questionId
+		const startedAt = Date.now()
+		const trace = (event: string) => { if (questionId) console.info('[voice]', { event, questionId, at: new Date().toISOString(), elapsedMs: Date.now() - startedAt }) }
+		trace('model_started')
+		let first = true
 		try {
-			for await (const event of this.streamActions(prompt)) {
+			for await (const event of this.streamActions(prompt, signal)) {
+				if (first) { first = false; trace('first_model_action') }
 				yield event
 			}
 		} catch (error: any) {
+			trace('model_failed')
 			console.error('Stream error:', error)
 			throw error
-		}
+		} finally { trace(signal?.aborted ? 'model_cancelled' : 'model_stream_closed') }
 	}
 
-	private async *streamActions(prompt: AgentPrompt): AsyncGenerator<Streaming<AgentAction>> {
+	private async *streamActions(prompt: AgentPrompt, signal?: AbortSignal): AsyncGenerator<Streaming<AgentAction>> {
 		const modelName = getModelName(prompt)
 		const model = this.getModel(modelName)
 
@@ -112,6 +119,7 @@ export class AgentService {
 
 		try {
 			const { textStream } = streamText({
+				abortSignal: signal,
 				model,
 				system: provider === 'anthropic.messages' ? undefined : systemPrompt,
 				// SDK v5 only accepts a string in system; preserve Anthropic's cache metadata
@@ -137,6 +145,7 @@ export class AgentService {
 			let buffer = canForceResponseStart ? '{"actions": [{"_type":' : ''
 			let cursor = 0
 			let maybeIncompleteAction: AgentAction | null = null
+			let lastPartialYield = 0
 
 			let startTime = Date.now()
 			for await (const text of textStream) {
@@ -150,7 +159,7 @@ export class AgentService {
 
 				// If the events list is ahead of the cursor, we know we've completed the current event
 				// We can complete the event and move the cursor forward
-				if (actions.length > cursor) {
+				while (actions.length > cursor) {
 					const action = actions[cursor - 1] as AgentAction
 					if (action) {
 						yield {
@@ -174,11 +183,10 @@ export class AgentService {
 
 					maybeIncompleteAction = action
 
-					// Yield the potentially incomplete event
-					yield {
-						...action,
-						complete: false,
-						time: Date.now() - startTime,
+					// Bound growing JSON snapshots on the wire as well as in the UI.
+					if (Date.now() - lastPartialYield >= 50) {
+						lastPartialYield = Date.now()
+						yield { ...action, complete: false, time: Date.now() - startTime }
 					}
 				}
 			}

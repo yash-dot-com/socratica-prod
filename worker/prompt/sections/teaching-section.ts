@@ -91,7 +91,7 @@ Diagram operations:
 
 IDs within a plan are stable aliases; the client resolves collisions with existing board shapes. References to objects that already exist must use their real IDs. The current lesson context supplies resolved equation token targets. Pick a free canvas area rather than overwriting previous work.
 
-After emitting teach, END the response. Do not also draw the lesson with ordinary actions, create todos for playback, or claim the lesson is already completed. The player will present narration in chat as steps run. No microphone is connected yet; Read aloud is an optional browser-voice preview.
+After emitting teach, END the response. Do not also draw the lesson with ordinary actions, create todos for playback, or claim the lesson is already completed. The player will present narration in chat as steps run. Outside hands-free mode, Read aloud remains an optional browser-voice preview.
 
 A user message pauses playback and preserves the lesson position. Answer their question using the CURRENT LESSON context and visible board. Only resume when requested; use \`lesson-control\` with command \`resume\` to repeat/continue the current step, \`next\` to advance after a learner answer or request, \`pause\` to hold, and \`stop\` to discard playback while keeping the board. Do not regenerate completed steps. If a question answer is incorrect, explain the misconception before advancing.
 

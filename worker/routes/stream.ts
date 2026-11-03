@@ -8,6 +8,7 @@ export async function stream(request: IRequest, env: Environment) {
 	const response = await DO.fetch(request.url, {
 		method: 'POST',
 		body: request.body as any,
+		signal: request.signal,
 	})
 
 	return new Response(response.body as BodyInit, {

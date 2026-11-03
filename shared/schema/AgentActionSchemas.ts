@@ -396,6 +396,12 @@ export const TeachAction = z.object({
 export type TeachAction = z.infer<typeof TeachAction>
 
 export const LessonControlAction = z.object({
-	_type: z.literal('lesson-control'), command: z.enum(['pause', 'resume', 'next', 'stop']),
-}).meta({ title: 'Lesson control', description: 'Pause, resume, advance or stop the current teaching plan without regenerating completed board work.' })
+	_type: z.literal('lesson-control'), command: z.enum(['pause', 'resume', 'next', 'stop', 'continue', 'repeat', 'restart']),
+}).meta({ title: 'Lesson control', description: 'Control the saved lesson directly. For a learner asking to continue, emit continue; it resumes interrupted narration or advances an already explained step. repeat replays current narration, restart replays the lesson, pause holds it, stop closes it. Do not tell learners to click UI controls.' })
 export type LessonControlAction = z.infer<typeof LessonControlAction>
+
+
+export const VoiceControlAction = z.object({
+	_type: z.literal('voice-control'), command: z.enum(['end', 'mute', 'retry-speech']),
+}).meta({ title: 'Voice control', description: 'End hands-free mode, mute the microphone, or retry speech output while preserving the saved lesson. Use when the learner asks; do not ask them to click a control.' })
+export type VoiceControlAction = z.infer<typeof VoiceControlAction>

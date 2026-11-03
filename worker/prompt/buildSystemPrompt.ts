@@ -4,6 +4,7 @@ import { AgentPrompt } from '../../shared/types/AgentPrompt'
 import { getSystemPromptFlags } from './getSystemPromptFlags'
 import { buildIntroPromptSection } from './sections/intro-section'
 import { buildRulesPromptSection } from './sections/rules-section'
+import { buildVoicePromptSection } from './sections/voice-section'
 import { buildTeachingPromptSection } from './sections/teaching-section'
 
 /**
@@ -34,6 +35,7 @@ export function buildSystemPrompt(
 
 	const lines = [buildIntroPromptSection(flags), buildRulesPromptSection(flags)]
 	if (actionTypes.includes('teach')) lines.push(buildTeachingPromptSection())
+	if (prompt.voice?.active && !prompt.voice.muted) lines.push(buildVoicePromptSection())
 
 	if (withSchema) {
 		lines.push(buildSchemaPromptSection(modePart))

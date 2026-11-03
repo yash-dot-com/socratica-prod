@@ -44,6 +44,7 @@ export const PenActionUtil = registerActionUtil(
 			if (action.points.length === 0) return
 
 			if (!action.shapeId) return
+			if (action.points.length > 4096) throw new Error('This pen stroke has too many source points. Draw it in smaller strokes.')
 			const shapeId = `shape:${action.shapeId}` as TLShapeId
 
 			action.points = action.points.map((point) => helpers.removeOffsetFromVec(point))
@@ -53,26 +54,30 @@ export const PenActionUtil = registerActionUtil(
 				action.points.push(firstPoint)
 			}
 
-			const minX = Math.min(...action.points.map((p) => p.x))
-			const minY = Math.min(...action.points.map((p) => p.y))
+			const minX = action.points.reduce((min, point) => Math.min(min, point.x), Infinity)
+			const minY = action.points.reduce((min, point) => Math.min(min, point.y), Infinity)
+			const distances = action.points.slice(1).map((point, index) => Vec.Dist(action.points![index], point))
+			const totalDistance = distances.reduce((sum, distance) => sum + distance, 0)
+			if (!Number.isFinite(totalDistance)) throw new Error('This pen stroke has invalid coordinates.')
 
 			const points: VecModel[] = []
-			const maxDistanceBetweenPoints = action.style === 'smooth' ? 10 : 2
+			// Preserve source points and endpoints; adapt only collinear interpolation density.
+			// A malformed long segment must not allocate millions of intermediate points.
+			const interpolationBudget = 8192 - action.points.length
+			const maxDistanceBetweenPoints = Math.max(action.style === 'smooth' ? 10 : 2,
+				totalDistance / interpolationBudget)
+			let remaining = interpolationBudget
 			for (let i = 0; i < action.points.length - 1; i++) {
 				const point = action.points[i]
-				points.push(point)
-
 				const nextPoint = action.points[i + 1]
-				if (!nextPoint) continue
-
-				const distance = Vec.Dist(point, nextPoint)
-				const numPointsToAdd = Math.floor(distance / maxDistanceBetweenPoints)
-				const pointsToAdd = Array.from({ length: numPointsToAdd }, (_, j) => {
-					const t = (j + 1) / (numPointsToAdd + 1)
-					return Vec.Lrp(point, nextPoint, t)
-				})
-				points.push(...pointsToAdd)
+				points.push(point)
+				const numPointsToAdd = Math.min(remaining, Math.floor(distances[i] / maxDistanceBetweenPoints))
+				remaining -= numPointsToAdd
+				for (let j = 0; j < numPointsToAdd; j++) {
+					points.push(Vec.Lrp(point, nextPoint, (j + 1) / (numPointsToAdd + 1)))
+				}
 			}
+			points.push(action.points[action.points.length - 1])
 
 			// Require at least 2 points to draw a line
 			if (points.length <= 1) {

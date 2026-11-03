@@ -24,8 +24,9 @@ import { AgentModelNameManager } from './managers/AgentModelNameManager'
 import { AgentModeManager } from './managers/AgentModeManager'
 import { AgentRequestManager } from './managers/AgentRequestManager'
 import { AgentTodoManager } from './managers/AgentTodoManager'
+import { AgentVoiceManager } from './managers/AgentVoiceManager'
 import { AgentTeachingManager } from './managers/AgentTeachingManager'
-import type { TeachingState } from '../../shared/types/Teaching'
+import type { TeachingDraft, TeachingState } from '../../shared/types/Teaching'
 import { AgentUserActionTracker } from './managers/AgentUserActionTracker'
 
 /**
@@ -40,6 +41,7 @@ export interface PersistedAgentState {
 	modelName?: AgentModelName
 	debugFlags?: AgentDebugFlags
 	teaching?: TeachingState
+	teachingDraft?: TeachingDraft
 }
 
 export interface TldrawAgentOptions {
@@ -104,6 +106,7 @@ export class TldrawAgent {
 	/** The todo manager associated with this agent. */
 	todos: AgentTodoManager
 	teaching: AgentTeachingManager
+	voice: AgentVoiceManager
 
 	/** The user action tracker associated with this agent. */
 	userAction: AgentUserActionTracker
@@ -147,6 +150,7 @@ export class TldrawAgent {
 		this.requests = new AgentRequestManager(this)
 		this.todos = new AgentTodoManager(this)
 		this.teaching = new AgentTeachingManager(this)
+		this.voice = new AgentVoiceManager(this)
 		this.userAction = new AgentUserActionTracker(this)
 
 		// Note: Agent registration is handled by AgentAppAgentsManager.createAgent()
@@ -173,6 +177,7 @@ export class TldrawAgent {
 			modelName: this.modelName.getModelName(),
 			debugFlags: this.debug.getDebugFlags(),
 			teaching: this.teaching.getState() ?? undefined,
+			teachingDraft: this.teaching.getDraft() ?? undefined,
 		}
 	}
 
@@ -184,6 +189,7 @@ export class TldrawAgent {
 	 */
 	loadState(state: PersistedAgentState) {
 		if (state.teaching) this.teaching.loadState(state.teaching)
+		if (state.teachingDraft) this.teaching.loadDraft(state.teachingDraft)
 		if (state.chatHistory) {
 			this.chat.setHistory(state.chatHistory)
 		}
@@ -222,6 +228,7 @@ export class TldrawAgent {
 		this.modelName.dispose()
 		this.requests.dispose()
 		this.todos.dispose()
+		this.voice.dispose()
 		this.teaching.dispose()
 
 		// Note: Agent removal from registry is handled by AgentAppAgentsManager.deleteAgent()
@@ -273,8 +280,14 @@ export class TldrawAgent {
 		}
 
 		const availablePromptPartTypes = modeDefinition.parts
+		let lastYield = performance.now()
 
 		for (const promptPartType of availablePromptPartTypes) {
+			if (performance.now() - lastYield >= 8) {
+				await new Promise<void>((resolve) => setTimeout(resolve, 0))
+				lastYield = performance.now()
+			}
+			if (this.editor.isDisposed) throw new DOMException('Editor closed.', 'AbortError')
 			const util = promptPartUtils[promptPartType]
 			if (!util) throw new Error(`Prompt part util not found for part type: ${promptPartType}`)
 			const part = await util.getPart(structuredClone(request), helpers)
@@ -323,6 +336,8 @@ export class TldrawAgent {
 
 		const request = this.requests.getFullRequestFromInput(input)
 		if (request.source === 'user') this.teaching.pause()
+		const voiceTurn = this.voice.getState().active
+			? (request.source === 'user' ? this.voice.beginAgentTurn(request.agentMessages.join('\n')) : this.voice.getTurnVersion()) : null
 		const startingNode = this.mode.getCurrentModeNode()
 		startingNode.onPromptStart?.(this, request)
 
@@ -330,9 +345,12 @@ export class TldrawAgent {
 		try {
 			await this.request(request)
 		} catch (e) {
-			console.error('Error data:', e)
+			// A failed inspection/model call must end the chain, not retry unfinished todos forever.
+			this.cancel()
 			this.requests.setIsPrompting(false)
 			this.requests.setCancelFn(null)
+			this.voice.onRequestError()
+			this.onError(e)
 			return
 		}
 
@@ -360,7 +378,7 @@ export class TldrawAgent {
 			}
 			this.requests.setIsPrompting(false)
 			this.requests.setCancelFn(null)
-			this.teaching.onRequestEnd()
+			if (voiceTurn === null || await this.voice.finishReply(voiceTurn)) this.teaching.onRequestEnd()
 			return
 		}
 
@@ -508,7 +526,12 @@ export class TldrawAgent {
 	 * Optionally, schedule a request.
 	 */
 	interrupt({ input, mode }: { input: AgentInput | null; mode?: AgentModeType }) {
-		if (input && this.requests.getPartialRequestFromInput(input).source === 'user') this.teaching.pause()
+		const fromUser = input && this.requests.getPartialRequestFromInput(input).source === 'user'
+		if (this.voice.getState().active) {
+			if (fromUser) this.voice.supersedeRequest()
+			else this.voice.cancelReply()
+		}
+		if (fromUser) this.teaching.pause()
 		this.requests.cancel()
 		if (mode) {
 			this.mode.setMode(mode)
@@ -524,6 +547,7 @@ export class TldrawAgent {
 	 * Cancel the agent's current prompt, if one is active.
 	 */
 	cancel() {
+		if (this.voice.getState().active) this.voice.supersedeRequest()
 		this.teaching.pause()
 		const activeRequest = this.requests.getActiveRequest()
 
@@ -559,6 +583,7 @@ export class TldrawAgent {
 		this.mode.reset()
 		this.requests.reset()
 		this.todos.reset()
+		this.voice.reset()
 		this.teaching.reset()
 		this.userAction.reset()
 	}
@@ -602,12 +627,30 @@ export class TldrawAgent {
 		const availableActions = modeDefinition.actions
 
 		const requestPromise = (async () => {
-			const prompt = await this.preparePrompt(request, helpers)
 			let incompleteDiff: RecordsDiff<TLRecord> | null = null
 			const actionPromises: Promise<void>[] = []
 			try {
+				const prompt = await this.preparePrompt(request, helpers)
+				if (cancelled) return
+				let lastYield = performance.now()
+				let lastPartial = -Infinity
 				for await (const action of this.streamAgentActions({ prompt, signal })) {
 					if (cancelled) break
+					// Keep the board still while a spoken turn is forming; the final turn owns cancellation.
+					while (this.voice.isInputPending() && !cancelled) await new Promise<void>((resolve) => setTimeout(resolve, 25))
+					if (cancelled) break
+					this.voice.onAgentAction()
+					// Buffered SSE can deliver many actions without a network await. Give input a turn.
+					if (performance.now() - lastYield >= 8) {
+						await new Promise<void>((resolve) => setTimeout(resolve, 0))
+						lastYield = performance.now()
+						if (cancelled) break
+					}
+					// Preview partial JSON at most ~30fps; every complete action still runs in order.
+					if (!action.complete) {
+						if (performance.now() - lastPartial < 32) continue
+						lastPartial = performance.now()
+					}
 
 					// Set acting flag BEFORE editor.run so user action tracker ignores all changes
 					// including diff reverts that happen before act() is called
@@ -668,10 +711,10 @@ export class TldrawAgent {
 				}
 				await Promise.all(actionPromises)
 			} catch (e) {
-				if (e === 'Cancelled by user' || (e instanceof Error && e.name === 'AbortError')) {
+				if (cancelled || signal.aborted || e === 'Cancelled by user' || (e instanceof Error && e.name === 'AbortError')) {
 					return
 				}
-				this.onError(e)
+				throw e
 			}
 		})()
 

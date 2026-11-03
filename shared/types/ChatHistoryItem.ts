@@ -30,6 +30,7 @@ export interface ChatHistoryActionItem {
 	type: 'action'
 	action: Streaming<AgentAction>
 	boardReferences?: SavedBoardReference[]
+	lesson?: { planId: string; stepId: string }
 	diff: RecordsDiff<TLRecord>
 	acceptance: 'pending' | 'accepted' | 'rejected'
 }

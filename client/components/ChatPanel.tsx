@@ -3,7 +3,6 @@ import { useAgent } from '../agent/TldrawAgentAppProvider'
 import { ChatHistory } from './chat-history/ChatHistory'
 import { ChatInput } from './ChatInput'
 import { TodoList } from './TodoList'
-import { TeachingControls } from './TeachingControls'
 import { TooltipProvider } from './ui/tooltip'
 
 export function ChatPanel({ onNewNotebook }: { onNewNotebook?: () => void }) {
@@ -49,7 +48,6 @@ export function ChatPanel({ onNewNotebook }: { onNewNotebook?: () => void }) {
 			<aside className="app-ui chat-panel flex min-h-0 flex-col border-r bg-background text-foreground" aria-label="Socratica chat">
 				<ChatHistory agent={agent} />
 				<div className="shrink-0 space-y-3 px-4 pb-4 pt-2">
-					<TeachingControls />
 					<TodoList agent={agent} />
 					<ChatInput handleSubmit={handleSubmit} inputRef={inputRef} onNewChat={handleNewChat} newChatLabel={onNewNotebook ? 'New notebook' : 'New conversation'} />
 				</div>

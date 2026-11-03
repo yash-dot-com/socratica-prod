@@ -288,7 +288,9 @@ function buildHistoryItemMessage(item: ChatHistoryItem, priority: number): Agent
 					break
 				}
 				case 'teach': {
-					text = `[LESSON PREPARED]: ${action.plan?.title ?? ''}. This records preparation, not completed teaching. Refer to CURRENT LESSON for actual progress.`
+					text = action.complete
+						? `[LESSON PREPARED]: ${action.plan?.title ?? ''}. This records preparation, not completed teaching. Refer to CURRENT LESSON for actual progress.`
+						: `[LESSON PREPARATION INTERRUPTED]: ${action.plan?.title ?? ''}. This plan was not completed. Refer to SAVED LESSON PREPARATION for reusable validated steps.`
 					break
 				}
 				case 'think': {
@@ -535,6 +537,7 @@ export const DebugPartDefinition: PromptPartDefinition<DebugPart> = {
 
 export interface TeachingPart {
 	type: 'teaching'
+	draft?: import('../types/Teaching').TeachingDraft | null
 	lesson: null | {
 		id: string
 		title: string
@@ -544,14 +547,31 @@ export interface TeachingPart {
 		stepIndex: number
 		steps: { id: string; intent: string }[]
 		narration: string
+		narrationOffset?: number
+		currentStepExplained?: boolean
+		availableControls?: string[]
 		question?: string
 		equationTargets: Record<string, Record<string, string>>
 	}
 }
 export const TeachingPartDefinition: PromptPartDefinition<TeachingPart> = {
 	type: 'teaching', priority: 20,
-	buildContent: ({ lesson }) => lesson ? [
+	buildContent: ({ lesson, draft }) => [...(lesson ? [
 		'[CURRENT LESSON]: ' + JSON.stringify(lesson),
-		'This is the saved lesson position. Earlier steps have run. For the current step, narration is non-empty only after its board operations rendered and the narration appeared in chat; speech may have been interrupted midway. A new user message pauses playback. Answer interruptions using the visible step; use lesson-control to resume or advance only when appropriate. Do not regenerate completed work or assume unplayed steps were taught.',
-	] : [],
+		'This is the saved lesson position. Earlier steps have run. For the current step, narration is non-empty only after its board operations rendered and the narration appeared in chat; speech may have been interrupted midway. A new user message pauses playback. Answer interruptions using the visible step; Use lesson-control continue when the learner requests continuation; this executes playback without a UI click. Use repeat for a repeat request and restart for a restart request. Do not merely promise to continue. The client chooses resume versus advance from actual narration progress. Do not regenerate completed work or assume unplayed steps were taught.',
+	] : []), ...(draft ? ['[SAVED LESSON PREPARATION]: ' + JSON.stringify(draft), 'This is unfinished preparation, not board work already taught. Whole validated steps are saved; the partial final step is excluded. If asked to continue this lesson, keep its ID and reuse the saved steps in a complete teach plan, adding the remaining steps. For a clarification or greeting, answer briefly and retain this draft. If the learner still wants the lesson to proceed, finish the saved plan after the brief answer rather than only promising to work on it. For a different lesson, use a new ID. Do not claim preparation resumed unless you emit a teach plan.'] : [])],
+}
+
+
+export interface VoicePart {
+	type: 'voice'
+	active: boolean
+	muted: boolean
+	language: string
+	questionId?: string
+}
+export const VoicePartDefinition: PromptPartDefinition<VoicePart> = {
+	type: 'voice',
+	buildContent: ({ active, muted, language }) => active
+		? [`[HANDS-FREE SESSION]: Speech language: ${language}. Microphone ${muted ? 'muted' : 'listening'}. Final speech transcripts are user messages. Use the current lesson context for interruptions and learner answers.`] : [],
 }

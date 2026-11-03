@@ -22,7 +22,7 @@ import { SendToBackActionUtil } from '../actions/SendToBackActionUtil'
 import { SetMyViewActionUtil } from '../actions/SetMyViewActionUtil'
 import { StackActionUtil } from '../actions/StackActionUtil'
 import { ThinkActionUtil } from '../actions/ThinkActionUtil'
-import { TeachActionUtil, LessonControlActionUtil } from '../actions/TeachActionUtil'
+import { TeachActionUtil, LessonControlActionUtil, VoiceControlActionUtil } from '../actions/TeachActionUtil'
 import { UnknownActionUtil } from '../actions/UnknownActionUtil'
 import { UpdateActionUtil } from '../actions/UpdateActionUtil'
 import { UpsertTodoListItemActionUtil } from '../actions/UpsertTodoListItemActionUtil'
@@ -42,6 +42,7 @@ import { ScreenshotPartUtil } from '../parts/ScreenshotPartUtil'
 import { SelectedShapesPartUtil } from '../parts/SelectedShapesPartUtil'
 import { TimePartUtil } from '../parts/TimePartUtil'
 import { TodoListPartUtil } from '../parts/TodoListPartUtil'
+import { VoicePartUtil } from '../parts/VoicePartUtil'
 import { TeachingPartUtil } from '../parts/TeachingPartUtil'
 import { UserActionHistoryPartUtil } from '../parts/UserActionHistoryPartUtil'
 import { UserViewportBoundsPartUtil } from '../parts/UserViewportBoundsPartUtil'
@@ -122,6 +123,7 @@ export const AGENT_MODE_DEFINITIONS = [
 			UserActionHistoryPartUtil.type,
 			TodoListPartUtil.type,
 			TeachingPartUtil.type,
+			VoicePartUtil.type,
 
 			// Lints
 			CanvasLintsPartUtil.type,
@@ -138,6 +140,7 @@ export const AGENT_MODE_DEFINITIONS = [
 			MessageActionUtil.type,
 			TeachActionUtil.type,
 			LessonControlActionUtil.type,
+			VoiceControlActionUtil.type,
 
 			// Planning
 			ThinkActionUtil.type,

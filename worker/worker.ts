@@ -3,6 +3,7 @@ import { WorkerEntrypoint } from 'cloudflare:workers'
 import { AutoRouter, cors, error, IRequest } from 'itty-router'
 import { Environment } from './environment'
 import { stream } from './routes/stream'
+import { voice } from './routes/voice'
 
 const { preflight, corsify } = cors({ origin: '*' })
 
@@ -17,6 +18,9 @@ const router = AutoRouter<IRequest, [env: Environment, ctx: ExecutionContext]>({
 
 export default class extends WorkerEntrypoint<Environment> {
 	override fetch(request: Request): Promise<Response> {
+		const path = new URL(request.url).pathname
+		// Return upgrade responses directly; CORS wrappers must not strip the WebSocket.
+		if (path === '/api/voice' || path === '/api/voice/config') return voice(request, this.env)
 		return router.fetch(request, this.env, this.ctx)
 	}
 }

@@ -29,6 +29,7 @@ export class AgentAppPersistenceManager extends BaseAgentAppManager {
 	private isLoadingState = false
 	private loadError: unknown = null
 	private saveErrorReported = false
+	private saveTimer: ReturnType<typeof setTimeout> | null = null
 
 	/**
 	 * Cleanup function for the agents list watcher.
@@ -140,7 +141,7 @@ export class AgentAppPersistenceManager extends BaseAgentAppManager {
 
 			// Save when agent list changes (if not loading)
 			if (!this.isLoadingState) {
-				this.saveState()
+				this.scheduleSave()
 			}
 		})
 	}
@@ -157,10 +158,12 @@ export class AgentAppPersistenceManager extends BaseAgentAppManager {
 			agent.context.getItems()
 			agent.modelName.getModelName()
 			agent.debug.getDebugFlags()
+			agent.teaching.getState()
+			agent.teaching.getDraft()
 
 			// Save if not currently loading
 			if (!this.isLoadingState) {
-				this.saveState()
+				this.scheduleSave()
 			}
 		})
 	}
@@ -170,9 +173,20 @@ export class AgentAppPersistenceManager extends BaseAgentAppManager {
 	 */
 	/** Save synchronously before navigating away. Failures must block navigation. */
 	flush() {
+		if (this.saveTimer !== null) clearTimeout(this.saveTimer)
+		this.saveTimer = null
 		if (this.loadError) throw new Error('The saved conversation could not be loaded. Reload before switching notebooks.')
 		if (this.isLoadingState || this.app.agents.getAgents().length === 0) return
 		this.saveValue('state', this.serializeState())
+	}
+
+	/** Coalesce token/step updates; persistence never runs inside reactive reads. */
+	private scheduleSave() {
+		if (this.saveTimer !== null || this.isLoadingState || this.loadError) return
+		this.saveTimer = setTimeout(() => {
+			this.saveTimer = null
+			this.saveState()
+		}, 750)
 	}
 
 	private saveState() {
@@ -190,6 +204,8 @@ export class AgentAppPersistenceManager extends BaseAgentAppManager {
 	 * Stop auto-saving and clean up watchers.
 	 */
 	stopAutoSave() {
+		if (this.saveTimer !== null) clearTimeout(this.saveTimer)
+		this.saveTimer = null
 		if (this.agentsListCleanup) {
 			this.agentsListCleanup()
 			this.agentsListCleanup = null

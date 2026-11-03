@@ -8,6 +8,7 @@ import {
 	TLOverlay,
 	TLPageId,
 	TLShapeId,
+	type TLShape,
 	VecModel,
 } from 'tldraw'
 import { ContextItem } from '../../shared/types/ContextItem'
@@ -54,6 +55,7 @@ export class AgentHighlightOverlayUtil extends OverlayUtil<AgentHighlightOverlay
 		label: string
 	} | null>('board reference highlight', null)
 	private referenceTimeout: ReturnType<typeof setTimeout> | undefined
+	private labelObstacles: { shapes: TLShape[]; bounds: Box[] } | null = null
 
 	/** Ephemeral navigation feedback; does not select or change board shapes. */
 	highlightReference(bounds: BoxModel, pageId: TLPageId, label: string, durationMs: number | null = 1800) {
@@ -77,6 +79,7 @@ export class AgentHighlightOverlayUtil extends OverlayUtil<AgentHighlightOverlay
 	override dispose() {
 		clearTimeout(this.referenceTimeout)
 		this.editor.off('tick', this.handleTick)
+		this.labelObstacles = null
 	}
 
 	override isActive(): boolean {
@@ -395,9 +398,14 @@ export class AgentHighlightOverlayUtil extends OverlayUtil<AgentHighlightOverlay
 			clamp(candidate.x, viewport.x, viewport.x + viewport.w - w),
 			clamp(candidate.y, viewport.y, viewport.y + viewport.h - h), w, h
 		))
-		const obstacles = this.editor.getCurrentPageShapesSorted()
-			.map((shape) => this.editor.getShapeMaskedPageBounds(shape))
-			.filter((shapeBounds): shapeBounds is Box => !!shapeBounds && viewport.collides(shapeBounds))
+		const shapes = this.editor.getCurrentPageShapesSorted()
+		// Bounds change with document records, not with every animation tick or camera pan.
+		if (this.labelObstacles?.shapes !== shapes) {
+			this.labelObstacles = { shapes, bounds: shapes
+				.map((shape) => this.editor.getShapeMaskedPageBounds(shape))
+				.filter((shapeBounds): shapeBounds is Box => !!shapeBounds) }
+		}
+		const obstacles = this.labelObstacles.bounds
 		const position = candidates.find((candidate) =>
 			viewport.includes(candidate) && !candidate.collides(bounds) &&
 			!obstacles.some((obstacle) => candidate.clone().expandBy(4 * scale).collides(obstacle))
