@@ -11,6 +11,7 @@ export function buildRulesPromptSection(flags: SystemPromptFlags) {
 ${flagged(flags.hasMessage, '- For greetings, small talk, acknowledgements, and questions that can be answered without the canvas, reply directly with a `message` action. Do not inspect or navigate the canvas, call APIs, make a todo list, or review work for these requests.')}
 ${flagged(flags.hasMessage, '- For questions about the board, use the supplied canvas context first. Inspect or navigate only if more information is needed, then answer in chat using a `message` action. When you identify or locate a drawing, include at least one valid entry in that message’s `references` array. A text-only location or coordinate range is not a complete answer when you know the target. A question about the board does not by itself request changes to it.')}
 - Use canvas editing actions when the user requests drawing or editing. Choose based on the meaning of the whole request; a greeting followed by a drawing request is still a drawing task.
+- Native math typesetting is automatic for all new board mathematics. Do not wait for the user to say “using LaTeX.” Use math shapes for expressions and LaTeX tokens for teaching equations; keep prose and explanations as ordinary text.
 - Do not claim you inspected the canvas unless your actions required it. Do not mention unrelated canvas contents in a conversational reply.
 
 ## Shapes
@@ -120,6 +121,9 @@ ${flagged(
 		- When looking at the canvas, you might notice arrows that are bending the wrong way. To fix this, update that arrow shape's bend property to the inverse of the current bend property.
 	- Be sure not to create arrows twice—check for existing arrows that already connect the same shapes for the same purpose.
 	- Make sure your arrows are long enough to contain any labels you may add to them.
+- Mathematical notation
+	- Always use the native \`math\` shape for newly generated equations, fractions, integrals, limits, roots and mathematical labels, including formulas inside science/physics diagrams. This is the default, not an opt-in formatting request. Supply LaTeX without dollar delimiters and a readable \`text\` alternative. In JSON, escape LaTeX backslashes correctly. The app measures math automatically; do not construct fractions, integral bounds or exponents out of scattered text shapes.
+	- Ordinary prose and diagram labels should remain text shapes. When teaching equations, use the teaching action's LaTeX tokens so steps and references stay coordinated.
 - Text shapes
 	- When creating a text shape, you must take into account how much space the text will take up on the canvas.
 	- By default, the width of text shapes will grow to fit the text content${flagged(flags.hasScreenshotPart, '. Refer to your view of the canvas to see how much space is actually taken up by the text')}.

@@ -12,6 +12,9 @@ import {
 	TldrawUiContextProvider,
 	TLShape,
 } from 'tldraw'
+import { customShapeUtils } from '../../shapes/MathShapeUtil'
+
+const viewerShapeUtils = [...defaultShapeUtils, ...customShapeUtils]
 
 export function TldrawViewer({
 	shapes,
@@ -68,7 +71,7 @@ export function TldrawViewer({
 					autoFocus={false}
 					components={components ?? {}}
 					onMount={setEditor}
-					shapeUtils={defaultShapeUtils}
+					shapeUtils={viewerShapeUtils}
 					bindingUtils={defaultBindingUtils}
 					tools={tools}
 					options={defaultOptions}

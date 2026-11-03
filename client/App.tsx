@@ -20,6 +20,7 @@ import { boardKey, conversationKey } from './notebooks/library'
 import { CustomHelperButtons } from './components/CustomHelperButtons'
 import { AgentHighlightOverlayUtil } from './overlays/AgentHighlightOverlayUtil'
 import { TargetAreaTool } from './tools/TargetAreaTool'
+import { customShapeUtils } from './shapes/MathShapeUtil'
 import { TargetShapeTool } from './tools/TargetShapeTool'
 
 // Customize tldraw's styles to play to the agent's strengths
@@ -84,6 +85,7 @@ function NotebookEditor({ notebook, onReady, onNewNotebook }: NotebookEditorProp
 				<div className="tldraw-canvas">
 					<Tldraw
 						persistenceKey={boardKey(notebook.id)}
+						shapeUtils={customShapeUtils}
 						tools={tools}
 						overlayUtils={overlayUtils}
 						overrides={overrides}

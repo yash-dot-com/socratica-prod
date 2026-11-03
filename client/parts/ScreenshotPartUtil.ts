@@ -2,6 +2,7 @@ import { Box, FileHelpers } from 'tldraw'
 import { ScreenshotPart } from '../../shared/schema/PromptPartDefinitions'
 import { AgentRequest } from '../../shared/types/AgentRequest'
 import { PromptPartUtil, registerPromptPartUtil } from './PromptPartUtil'
+import { prepareMathShapes, applyMathMeasurements } from '../math/prepareMathShapes'
 
 export const ScreenshotPartUtil = registerPromptPartUtil(
 	class ScreenshotPartUtil extends PromptPartUtil<ScreenshotPart> {
@@ -9,6 +10,13 @@ export const ScreenshotPartUtil = registerPromptPartUtil(
 
 		override async getPart(request: AgentRequest): Promise<ScreenshotPart> {
 			const { editor } = this
+
+			const prepared = await prepareMathShapes(editor, editor.getCurrentPageShapesSorted().map((shape) => shape.id))
+			if (prepared.length) {
+				this.agent.setIsActingOnEditor(true)
+				try { editor.run(() => applyMathMeasurements(editor, prepared), { history: 'ignore' }) }
+				finally { this.agent.setIsActingOnEditor(false) }
+			}
 
 			const contextBounds = request.bounds
 

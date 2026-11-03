@@ -40,6 +40,14 @@ export type FocusedGeoShape = z.infer<typeof FocusedGeoShape>
 export const FocusedGeoShapePartialSchema = FocusedGeoShape.partial()
 export type FocusedGeoShapePartial = z.infer<typeof FocusedGeoShapePartialSchema>
 
+export const FocusedMathShape = z.object({
+	_type: z.literal('math'), shapeId: SimpleShapeIdSchema, note: z.string(),
+	latex: z.string().min(1).max(4096), text: z.string().max(1024),
+	fontSize: z.number().min(8).max(160).optional(), color: FocusedColor,
+	x: z.number(), y: z.number(),
+}).meta({ title: 'Math Shape', description: 'Default shape for all new board mathematics: equations, fractions, integrals, roots, limits and mathematical diagram labels. Editable LaTeX typeset as vector graphics; use automatically without a formatting request. text is a readable alternative; latex is the mathematical source without dollar delimiters. Dimensions are measured automatically.' })
+export type FocusedMathShape = z.infer<typeof FocusedMathShape>
+
 const FocusedLineShape = z.object({
 	_type: z.literal('line'),
 	color: FocusedColor,
@@ -140,6 +148,7 @@ const FocusedUnknownShape = z
 export type FocusedUnknownShape = z.infer<typeof FocusedUnknownShape>
 
 const FOCUSED_SHAPES = [
+	FocusedMathShape,
 	FocusedDrawShape,
 	FocusedGeoShape,
 	FocusedLineShape,

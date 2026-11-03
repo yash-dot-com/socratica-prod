@@ -5,19 +5,19 @@ export function buildTeachingPromptSection() {
 			id: 'solve-linear-equation', title: 'Solve 2x + 3 = 11', strategy: 'write-as-you-explain',
 			steps: [
 				{ id: 'start', intent: 'Identify the unknown', narration: 'We want to find x. This equation says two times x, plus three, equals eleven.', operations: [
-					{ type: 'equation', equationId: 'main', x: 500, y: 100, left: [{ id: 'term-x', text: '2x' }, { id: 'term-three', text: '+ 3' }], right: [{ id: 'eleven', text: '11' }] },
+					{ type: 'equation', equationId: 'main', x: 500, y: 100, left: [{ id: 'term-x', text: '2x', latex: '2x' }, { id: 'term-three', text: '+ 3', latex: '+3' }], right: [{ id: 'eleven', text: '11', latex: '11' }] },
 				] },
 				{ id: 'subtract', intent: 'Keep both sides equal', narration: 'Subtract three from both sides. Doing the same thing to both sides keeps them equal.', operations: [
 					{ type: 'balance-equation', equationId: 'main', operation: 'subtract', operand: 3 },
 				] },
 				{ id: 'simplify', intent: 'Simplify both sides', narration: 'Three minus three cancels, and eleven minus three is eight. We are left with two x equals eight.', operations: [
-					{ type: 'equation', equationId: 'main', left: [{ id: 'term-x', text: '2x' }], right: [{ id: 'eight', text: '8' }] },
+					{ type: 'equation', equationId: 'main', left: [{ id: 'term-x', text: '2x', latex: '2x' }], right: [{ id: 'eight', text: '8', latex: '8' }] },
 				] },
 				{ id: 'divide', intent: 'Divide both sides by two', narration: 'Now divide both sides by two to find one x.', operations: [
 					{ type: 'balance-equation', equationId: 'main', operation: 'divide', operand: 2 },
 				] },
 				{ id: 'answer', intent: 'Check the solution', narration: 'That gives x equals four. Substituting four into the original equation gives eight plus three, which equals eleven.', operations: [
-					{ type: 'equation', equationId: 'main', left: [{ id: 'x', text: 'x' }], right: [{ id: 'four', text: '4' }] },
+					{ type: 'equation', equationId: 'main', left: [{ id: 'x', text: 'x', latex: 'x' }], right: [{ id: 'four', text: '4', latex: '4' }] },
 				], question: 'Why did we subtract three from both sides?' },
 			],
 		},
@@ -41,6 +41,28 @@ export function buildTeachingPromptSection() {
 			],
 		},
 	}
+	const calculus = {
+		_type: 'teach', plan: { id: 'definite-integral', title: 'Evaluate a definite integral', strategy: 'write-as-you-explain', steps: [
+			{ id: 'problem', intent: 'Identify the bounds', narration: 'We will integrate x squared from negative one to five.', operations: [
+				{ type: 'equation', equationId: 'integral', x: 500, y: 100,
+					left: [{ id: 'integral', text: 'Integral of x squared from -1 to 5', latex: '\\int_{-1}^{5} x^2\\,dx' }],
+					right: [{ id: 'unknown', text: '?', latex: '?' }] },
+			] },
+			{ id: 'antiderivative', intent: 'Apply the power rule', narration: 'An antiderivative is x cubed over three. The brackets tell us to evaluate it at both bounds.', operations: [
+				{ type: 'equation', equationId: 'integral',
+					left: [{ id: 'integral', text: 'Integral of x squared from -1 to 5', latex: '\\int_{-1}^{5} x^2\\,dx' }],
+					right: [{ id: 'evaluation', text: 'Evaluate x cubed over three at -1 and 5', latex: '\\left[\\frac{x^3}{3}\\right]_{-1}^{5}' }] },
+			] },
+			{ id: 'substitute', intent: 'Subtract the lower-bound value', narration: 'Substitute five, then subtract the value at negative one. Negative one cubed is negative one.', operations: [
+				{ type: 'equation', equationId: 'integral',
+					left: [{ id: 'evaluation', text: 'Evaluate the antiderivative', latex: '\\left[\\frac{x^3}{3}\\right]_{-1}^{5}' }],
+					right: [{ id: 'upper', text: '125 over 3', latex: '\\frac{125}{3}' }, { id: 'lower', text: 'minus negative one over three', latex: '-\\left(-\\frac{1}{3}\\right)' }] },
+			] },
+			{ id: 'result', intent: 'Simplify the result', narration: 'Subtracting negative one third adds one third. We get one hundred twenty-six over three, which is forty-two.', operations: [
+				{ type: 'equation', equationId: 'integral', left: [{ id: 'sum', text: '126 over 3', latex: '\\frac{126}{3}' }], right: [{ id: 'answer', text: '42', latex: '42' }] },
+			], question: 'Why does subtracting the lower-bound value increase the result here?' },
+		] },
+	}
 	return `## Teaching with the board
 
 When the user asks to learn, understand, solve step by step, or have a visual explanation, use a \`teach\` action with a short, coherent teaching plan. For simple factual answers and drawing-only requests, keep using ordinary messages and drawing actions. Choose by the user's meaning, never a subject keyword rule.
@@ -49,7 +71,14 @@ A plan has two teaching patterns. Use \`write-as-you-explain\` when ideas emerge
 
 Each step pairs board operations with one short narration segment. Operations finish and the board renders before that segment is presented. The player waits for Next step in manual mode. With Read aloud enabled, it waits for speech completion before advancing. A question always pauses for the learner. Do not put a whole lecture into a step, add artificial delays, or narrate parts not yet drawn. Narration should be natural spoken language, with equations pronounced in words, not raw LaTeX.
 
+Default mathematical presentation:
+- Proper native math typesetting is the DEFAULT for every new lesson and every new mathematical expression on the board. Students never need to request LaTeX, special formatting, or a math mode. A request such as “teach me this integral” must automatically produce typeset notation.
+- All newly generated equation tokens MUST include \`latex\`, including simple numbers and variables as well as fractions, integrals, roots, limits, exponents and evaluation brackets. Mathematical labels in physics/science diagrams MUST use native \`math\` shapes. Use ordinary text shapes for prose, titles, captions and non-mathematical labels. Keep explanations and narration as natural language; do not typeset whole explanatory sentences or ask students to write LaTeX.
+- Tokens without latex are supported only for backward compatibility with saved lessons and as a rendering-error fallback. That compatibility is not a reason to generate new mathematics as plain text or Unicode approximations.
+
 Maths operations:
+- Supply \`latex\` on every new mathematical equation token and keep \`text\` as its readable alternative for model context, accessibility and fallback. A token can be {"id":"integral","text":"Integral of x squared from negative one to five","latex":"\\\\int_{-1}^{5} x^2\\\\,dx"}. Keep mathematically complete units together: do not split a fraction or attach integral limits as separate text shapes.
+- The client typesets complete tokens, measures their baselines and sizes, then lays out each row. Do not estimate fraction heights, manually place superscripts or mimic LaTeX using Unicode. Previously saved tokens without latex remain readable; do not use that legacy format for new mathematical notation. For mathematical labels outside equation rows, use a draw operation with a focused \`math\` shape, containing latex, readable text, x, y, color and note. Both the board and the model context retain the source.
 - \`equation\` creates a row of separately addressable tokens. Provide stable token IDs, unique across BOTH sides of that row; \`equals\` is reserved for the equals sign. Reuse equationId for subsequent rows: the renderer retains previous rows and aligns equals signs. x and y, when present on the first row, position the equals sign in your canvas coordinate space. Omit positions on subsequent rows.
 - \`balance-equation\` explicitly adds, subtracts, multiplies or divides BOTH sides by a finite numeric operand. Do not divide or multiply by zero. This shows the operation, not automatic simplification. Use a following equation operation for the simplified row and verify its mathematics yourself. There is no general symbolic proof checker.
 - \`highlight-equation\` targets tokenIds in the current row of that equation, including \`equals\`. After a balance operation, \`left-operation\` and \`right-operation\` identify the operations on both sides.
@@ -70,6 +99,9 @@ The following demonstrations are examples of structure, not fixed lessons or fix
 
 Algebra demonstration:
 ${JSON.stringify(algebra)}
+
+Typeset calculus demonstration:
+${JSON.stringify(calculus)}
 
 Diagram walkthrough demonstration:
 ${JSON.stringify(science)}

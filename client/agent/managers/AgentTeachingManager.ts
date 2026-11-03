@@ -4,7 +4,8 @@ import { BoardReferenceSchema, type SavedBoardReference } from '../../../shared/
 import { AgentHelpers } from '../../AgentHelpers'
 import { getBoardReferenceTarget, saveBoardReferences } from '../../boardReferences'
 import { AgentHighlightOverlayUtil } from '../../overlays/AgentHighlightOverlayUtil'
-import { balancedTokens, writeEquationRow } from '../../teaching/equations'
+import { balancedTokens, writeEquationRow, prepareEquationRow, type PreparedEquationRow } from '../../teaching/equations'
+import { prepareMathShapes, applyMathMeasurements } from '../../math/prepareMathShapes'
 import { BaseAgentManager } from './BaseAgentManager'
 
 export class AgentTeachingManager extends BaseAgentManager {
@@ -119,9 +120,23 @@ export class AgentTeachingManager extends BaseAgentManager {
 			this.clearHighlight()
 			for (let index = state.operationIndex; index < step.operations.length; index++) {
 				if (generation !== this.generation) return
-				this.mutate(() => this.perform(step.operations[index], helpers))
+				const operation = step.operations[index]
+				let prepared: PreparedEquationRow | undefined
+				if (operation.type === 'equation') prepared = await prepareEquationRow(operation.left, operation.right)
+				else if (operation.type === 'balance-equation') {
+					const equation = this.getState()!.equations[operation.equationId]
+					if (!equation) throw new Error('Write the equation before transforming it.')
+					const tokens = balancedTokens(equation, operation.operation, operation.operand)
+					prepared = await prepareEquationRow(tokens.left, tokens.right)
+				}
+				if (generation !== this.generation) return
+				this.mutate(() => this.perform(operation, helpers, prepared))
 				this.patch({ operationIndex: index + 1, shapeIdMap: Object.fromEntries(helpers.shapeIdMap) })
 			}
+			const measured = await prepareMathShapes(this.agent.editor,
+				this.agent.editor.getCurrentPageShapesSorted().map((shape) => shape.id))
+			if (generation !== this.generation) return
+			this.mutate(() => applyMathMeasurements(this.agent.editor, measured))
 			const highlight = this.getState()?.highlight
 			if (highlight) this.showHighlight(highlight)
 			// Include camera and highlight updates in the paint barrier before narration.
@@ -159,7 +174,7 @@ export class AgentTeachingManager extends BaseAgentManager {
 		finally { this.agent.setIsActingOnEditor(false) }
 	}
 
-	private perform(operation: TeachingOperation, helpers: AgentHelpers) {
+	private perform(operation: TeachingOperation, helpers: AgentHelpers, prepared?: PreparedEquationRow) {
 		const state = this.getState()!
 		const editor = this.agent.editor
 		switch (operation.type) {
@@ -186,7 +201,7 @@ export class AgentTeachingManager extends BaseAgentManager {
 				const center = editor.getViewportPageBounds().center
 				const x = previous?.x ?? (operation.x === undefined ? center.x : operation.x - state.offset.x)
 				const y = previous?.nextY ?? (operation.y === undefined ? center.y : operation.y - state.offset.y)
-				const equation = writeEquationRow(editor, state.plan.id, operation.equationId, operation.left, operation.right, x, y)
+				const equation = writeEquationRow(editor, state.plan.id, operation.equationId, operation.left, operation.right, x, y, prepared)
 				this.patch({ equations: { ...state.equations, [operation.equationId]: equation } })
 				this.setEquationHighlight(operation.equationId, Object.keys(equation.targets), state.plan.title)
 				break
@@ -195,7 +210,7 @@ export class AgentTeachingManager extends BaseAgentManager {
 				const previous = state.equations[operation.equationId]
 				if (!previous) throw new Error('The equation must be written before it can be transformed.')
 				const tokens = balancedTokens(previous, operation.operation, operation.operand)
-				const equation = writeEquationRow(editor, state.plan.id, operation.equationId, tokens.left, tokens.right, previous.x, previous.nextY)
+				const equation = writeEquationRow(editor, state.plan.id, operation.equationId, tokens.left, tokens.right, previous.x, previous.nextY, prepared)
 				this.patch({ equations: { ...state.equations, [operation.equationId]: equation } })
 				this.setEquationHighlight(operation.equationId, ['left-operation', 'right-operation'], 'Same operation on both sides')
 				break

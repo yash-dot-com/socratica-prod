@@ -17,6 +17,8 @@ import {
 	Vec,
 } from 'tldraw'
 import { SimpleShapeId } from '../types/ids-schema'
+import type { MathShape } from '../types/MathShape'
+import { asColor } from './FocusedColor'
 import { convertTldrawFillToFocusedFill } from './FocusedFill'
 import { convertTldrawFontSizeAndScaleToFocusedFontSize } from './FocusedFontSize'
 import { FocusedGeoShapeType } from './FocusedGeoShapeType'
@@ -37,6 +39,14 @@ import {
  */
 export function convertTldrawShapeToFocusedShape(editor: Editor, shape: TLShape): FocusedShape {
 	switch (shape.type) {
+		case 'math': {
+			const math = shape as MathShape
+			const bounds = editor.getShapePageBounds(math)
+			return { _type: 'math', shapeId: convertTldrawIdToSimpleId(math.id),
+				latex: math.props.latex, text: math.props.text, fontSize: math.props.fontSize,
+				color: asColor(math.props.color), note: String(math.meta.note ?? ''),
+				x: bounds?.x ?? math.x, y: bounds?.y ?? math.y }
+		}
 		case 'text':
 			return convertTextShapeToFocused(editor, shape as TLTextShape)
 		case 'geo':
@@ -60,6 +70,7 @@ export function convertTldrawShapeToFocusedType(shape: TLShape): FocusedShape['_
 			const geoShape = shape as TLGeoShape
 			return GEO_TO_FOCUSED_TYPES[geoShape.props.geo]
 		}
+		case 'math':
 		case 'text':
 		case 'line':
 		case 'arrow':

@@ -4,7 +4,7 @@ import { FocusedShapeSchema } from '../format/FocusedShape'
 import { BoardReferenceSchema, type SavedBoardReference } from './BoardReference'
 import { SimpleShapeIdSchema } from './ids-schema'
 
-const TokenSchema = z.object({ id: z.string().min(1), text: z.string().min(1).max(120) })
+const TokenSchema = z.object({ id: z.string().min(1), text: z.string().min(1).max(500), latex: z.string().min(1).max(4096).optional().describe('Required for every newly generated mathematical token. Optional in the data format only to load legacy saved lessons. Students do not need to request LaTeX.') })
 export const TeachingOperationSchema = z.discriminatedUnion('type', [
 	z.object({ type: z.literal('draw'), shapes: z.array(FocusedShapeSchema).min(1).max(100) }),
 	z.object({

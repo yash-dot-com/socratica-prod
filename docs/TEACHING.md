@@ -25,3 +25,15 @@ The existing action registry now supports `teach` and `lesson-control`. A teachi
 This does not implement microphone capture, STT, a realtime voice session or production TTS. Browser speech is an opt-in preview. A future narrator adapter must report actual playback completion and cancellation; the engine must not advance based on estimated speech duration. Word-level synchronization, animated term movement, path tracing and general symbolic verification are subsequent capabilities.
 
 No automated or browser verification was run for this change, following the user's request to test manually and provide feedback.
+
+## Native LaTeX notation
+
+Equation tokens now accept an optional `latex` source alongside readable `text`. New math tokens become native `math` board shapes. Existing text tokens and saved text lessons continue to work without conversion.
+
+MathJax is loaded locally and lazily, with complete-expression caching and local font extensions. No CDN is needed. The engine awaits typesetting, uses mathematical baselines and measured dimensions for row placement, and waits for final measurements before presenting narration. Explicit balanced operations retain LaTeX when composing both sides.
+
+Math shapes store source, alternate text, font size, color, measured bounds and autosizing preference. Double-click a shape to edit its source; Enter saves, Shift+Enter adds a line, and Escape cancels. Resizing preserves the aspect ratio. Source is included in model context. Vector export supports the board's screenshot pipeline and math shapes are registered in history previews.
+
+Try a new lesson: “Teach me the integral of x squared from negative one to five using proper LaTeX fractions and limits.” Inspect integral limits, stacked fractions and evaluation brackets; click the references, pause/resume, reload, and double-click a formula to edit it. Also try a prior text-only lesson. Invalid notation displays a readable fallback rather than disappearing.
+
+Subexpression targeting within a single LaTeX token, animated symbolic transitions, and a general algebra checker remain future work. No automated tests, build or browser checks were run for this addition, per the user's preference.
