@@ -181,6 +181,7 @@ body { margin: 0; font-family: "Avenir Next", "Segoe UI", system-ui, sans-serif;
 /* Study workspace */
 .workspace-bar { height: 54px; padding-inline: 14px; background: #fff; }
 .workspace-bar .workspace-lessons { min-height: 38px; padding-inline: 12px; }
+.workspace-actions { display: flex; flex: none; gap: 3px; align-items: center; }
 .tldraw-canvas .tl-theme__light { --tl-color-background: var(--study-paper); --tl-color-selected: #6746a1; }
 .tldraw-canvas:has(.study-starters) .tl-theme__light .tl-background {
  background-image: radial-gradient(#d7d1c7 1px, transparent 1px);
@@ -287,3 +288,50 @@ body { margin: 0; font-family: "Avenir Next", "Segoe UI", system-ui, sans-serif;
  .study-starters h1 { font-size: 22px; }
  .study-starter-list { margin-top: 8px; }
 }
+
+/* Interactive lessons use the same vocabulary whether placed by the tutor or a learner. */
+.canvas-lab {
+ width: 100%; height: 100%; box-sizing: border-box; overflow: hidden;
+ border: 1px solid #ddd4e9; border-radius: 15px; background: #fff; color: #26223b;
+ box-shadow: 0 2px 6px #26223b12;
+ font-family: "Avenir Next", "Segoe UI", system-ui, sans-serif;
+}
+.lab-heading {
+ height: 52px; padding: 10px 14px; display: flex; gap: 8px;
+ align-items: center; justify-content: space-between; border-bottom: 1px solid #eee7f3;
+}
+.lab-heading strong { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 19px; }
+.lab-heading span { flex: none; font-size: 12px; color: #56378a; padding: 4px 8px; border-radius: 7px; background: #f1ecfa; }
+.lab-content { padding: 6px 13px 10px; }
+.lab-drawing { display: block; width: 100%; height: 212px; }
+.lab-controls { display: grid; gap: 4px; padding-top: 3px; pointer-events: all; }
+.lab-controls button, .lab-controls input { pointer-events: all; }
+.lab-controls button {
+ display: inline-flex; align-items: center; gap: 4px; justify-content: center;
+ padding: 3px 7px; min-height: 25px; border: 1px solid #ddd4e9; border-radius: 6px;
+ background: #fff; color: #4e356c; font-size: 12px; cursor: pointer;
+}
+.lab-controls button[aria-disabled=true] { color: #706980; opacity: .65; cursor: default; }
+.lab-controls button:focus-visible, .lab-controls input:focus-visible { outline: 2px solid #7454ad; outline-offset: 1px; }
+.lab-controls button svg { width: 13px; height: 13px; }
+.lab-equations { display: grid; gap: 2px; }
+.lab-equation { display: flex; min-width: 0; align-items: center; gap: 5px; font-weight: 650; font-size: 13px; }
+.lab-equation > span { width: 24px; }
+.lab-equation input {
+ flex: 1; min-width: 0; height: 26px; border: 1px solid #ddd4e9; border-radius: 5px; padding: 3px 7px;
+ background: #fcfbff; color: #29203b; font: 13px/1.3 ui-monospace, monospace;
+}
+.lab-equation input[aria-invalid=true] { border-color: #a31e45; }
+.lab-graph-actions, .lab-motion-actions { display: flex; align-items: center; gap: 5px; }
+.lab-zoom { margin-inline-start: auto; display: flex; gap: 4px; }
+.lab-range {
+ display: grid; grid-template-columns: 90px 1fr 72px; align-items: center; gap: 8px;
+ min-height: 18px; font-size: 12px; line-height: 1.25;
+}
+.lab-range input { min-width: 0; height: 16px; accent-color: #6746a1; cursor: ew-resize; }
+.lab-value { text-align: end; font-variant-numeric: tabular-nums; }
+.lab-graph-value { display: flex; flex-wrap: wrap; gap: 10px; color: #625a73; font-size: 12px; line-height: 1.4; }
+.lab-motion-readout { margin-inline-start: auto; font-variant-numeric: tabular-nums; font-size: 13px; }
+.lab-assumption { color: #625a73; font-size: 12px; }
+.lab-controls .lab-play { min-width: 65px; color: #fff; border-color: #553293; background: #553293; }
+@media (hover: hover) { .lab-controls button:hover:not([aria-disabled=true]) { border-color: #8a6caf; } }

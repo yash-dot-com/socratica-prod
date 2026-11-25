@@ -22,6 +22,7 @@ import {
 } from 'tldraw'
 import { asColor } from './FocusedColor'
 import type { MathShape } from '../types/MathShape'
+import { LAB_HEIGHT, LAB_WIDTH, type InteractiveShape } from '../types/InteractiveShape'
 import { convertFocusedFillToTldrawFill } from './FocusedFill'
 import { convertFocusedFontSizeToTldrawFontSizeAndScale } from './FocusedFontSize'
 import { FocusedGeoShapeType } from './FocusedGeoShapeType'
@@ -52,6 +53,19 @@ export function convertFocusedShapeToTldrawShape(
 	{ defaultShape }: { defaultShape: Partial<TLShape> }
 ): { shape: TLShape; bindings?: TLBindingCreate[] } {
 	switch (focusedShape._type) {
+		case 'interactive': {
+			const previous = defaultShape as Partial<InteractiveShape>
+			const shape: InteractiveShape = {
+				id: convertSimpleIdToTldrawId(focusedShape.shapeId), type: 'interactive', typeName: 'shape',
+				x: focusedShape.x, y: focusedShape.y, rotation: previous.rotation ?? 0,
+				index: previous.index ?? editor.getHighestIndexForParent(editor.getCurrentPageId()),
+				parentId: previous.parentId ?? editor.getCurrentPageId(),
+				isLocked: previous.isLocked ?? false, opacity: previous.opacity ?? 1,
+				meta: { ...previous.meta, note: focusedShape.note },
+				props: { w: LAB_WIDTH, h: LAB_HEIGHT, title: focusedShape.title, config: focusedShape.config },
+			}
+			return { shape }
+		}
 		case 'math': {
 			const previous = defaultShape as Partial<MathShape>
 			const shape: MathShape = {
@@ -117,13 +131,13 @@ export function convertSimpleIdToTldrawId(id: string): TLShapeId {
 
 export function convertFocusedTypeToTldrawType(
 	type: FocusedShape['_type']
-): TLGeoShapeGeoStyle | TLDefaultShape['type'] | 'math' | 'unknown' {
+): TLGeoShapeGeoStyle | TLDefaultShape['type'] | 'math' | 'interactive' | 'unknown' {
 	if (type in FOCUSED_TO_GEO_TYPES) {
 		return convertFocusedGeoTypeToTldrawGeoGeoType(
 			type as FocusedGeoShapeType
 		) as TLGeoShapeGeoStyle
 	}
-	return type as TLDefaultShape['type'] | 'math' | 'unknown'
+	return type as TLDefaultShape['type'] | 'math' | 'interactive' | 'unknown'
 }
 
 export function convertFocusedGeoTypeToTldrawGeoGeoType(

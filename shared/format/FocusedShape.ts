@@ -1,5 +1,6 @@
 import { z } from 'zod'
 import { SimpleShapeIdSchema } from '../types/ids-schema'
+import { InteractiveConfigSchema } from '../types/InteractiveShape'
 import { FocusedColor } from './FocusedColor'
 import { FocusedFillSchema } from './FocusedFill'
 import { FocusedFontSize } from './FocusedFontSize'
@@ -47,6 +48,12 @@ export const FocusedMathShape = z.object({
 	x: z.number(), y: z.number(),
 }).meta({ title: 'Math Shape', description: 'Default shape for all new board mathematics: equations, fractions, integrals, roots, limits and mathematical diagram labels. Editable LaTeX typeset as vector graphics; use automatically without a formatting request. text is a readable alternative; latex is the mathematical source without dollar delimiters. Dimensions are measured automatically.' })
 export type FocusedMathShape = z.infer<typeof FocusedMathShape>
+
+const FocusedInteractiveShape = z.object({
+	_type: z.literal('interactive'), shapeId: SimpleShapeIdSchema, note: z.string(),
+	title: z.string().min(1).max(70), x: z.number(), y: z.number(),
+	config: InteractiveConfigSchema,
+}).meta({ title: 'Interactive diagram', description: 'A movable 496 by 478 canvas panel. Use graph for meaningful function plots, or projectile, free-fall, and pendulum when time or changing a parameter helps teach. All simulations start paused. Use a plain diagram or a math shape for static material.' })
 
 const FocusedLineShape = z.object({
 	_type: z.literal('line'),
@@ -149,6 +156,7 @@ export type FocusedUnknownShape = z.infer<typeof FocusedUnknownShape>
 
 const FOCUSED_SHAPES = [
 	FocusedMathShape,
+	FocusedInteractiveShape,
 	FocusedDrawShape,
 	FocusedGeoShape,
 	FocusedLineShape,

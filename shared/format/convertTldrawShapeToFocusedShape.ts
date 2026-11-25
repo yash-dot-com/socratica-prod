@@ -39,6 +39,12 @@ import {
  */
 export function convertTldrawShapeToFocusedShape(editor: Editor, shape: TLShape): FocusedShape {
 	switch (shape.type) {
+		case 'interactive': {
+			const bounds = editor.getShapePageBounds(shape)
+			return { _type: 'interactive', shapeId: convertTldrawIdToSimpleId(shape.id),
+				title: shape.props.title, config: shape.props.config, note: String(shape.meta.note ?? ''),
+				x: bounds?.x ?? shape.x, y: bounds?.y ?? shape.y }
+		}
 		case 'math': {
 			const math = shape as MathShape
 			const bounds = editor.getShapePageBounds(math)
@@ -71,6 +77,7 @@ export function convertTldrawShapeToFocusedType(shape: TLShape): FocusedShape['_
 			return GEO_TO_FOCUSED_TYPES[geoShape.props.geo]
 		}
 		case 'math':
+		case 'interactive':
 		case 'text':
 		case 'line':
 		case 'arrow':

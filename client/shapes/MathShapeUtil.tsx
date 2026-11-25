@@ -3,6 +3,7 @@ import { BaseBoxShapeUtil, HTMLContainer, T, getColorValue, resizeBox, useValue,
 	type Editor, type SvgExportContext, type TLResizeInfo } from 'tldraw'
 import type { MathShape } from '../../shared/types/MathShape'
 import { typesetMath, type TypesetMath } from '../math/typeset'
+import { InteractiveShapeUtil } from './InteractiveShapeUtil'
 
 export class MathShapeUtil extends BaseBoxShapeUtil<MathShape> {
 	static override type = 'math' as const
@@ -103,4 +104,4 @@ function MathShapeView({ shape, editor }: { shape: MathShape; editor: Editor }) 
 	</HTMLContainer>
 }
 
-export const customShapeUtils = [MathShapeUtil]
+export const customShapeUtils = [MathShapeUtil, InteractiveShapeUtil]
