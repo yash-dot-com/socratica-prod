@@ -1,5 +1,6 @@
 @import 'tldraw/tldraw.css';
 @import './shadcn.css';
+@import './library.css';
 
 body { margin: 0; font-family: "Avenir Next", "Segoe UI", system-ui, sans-serif; }
 .tldraw-agent-container { position: relative; flex: 1; min-height: 0; display: grid; --chat-column-width: clamp(280px, var(--chat-panel-width, min(36%, 380px)), calc(100% - 320px)); grid-template-columns: minmax(0,1fr) var(--chat-column-width); grid-template-areas: "canvas chat"; }
@@ -80,7 +81,7 @@ body { margin: 0; font-family: "Avenir Next", "Segoe UI", system-ui, sans-serif;
 		drop-shadow(calc(var(--tl-scale) * -1px) calc(var(--tl-scale) * 1px) 0px rgba(0, 100, 255, 50%));
 }
 
-/* Notebook navigation sits beside, never over, the editor. */
+/* Notebook workspace */
 .notebook-workspace { position: fixed; inset: 0; overflow: hidden; }
 .notebook-stage { position: relative; flex: 1; min-width: 0; height: 100%; display: flex; flex-direction: column; container: notebook / inline-size; }
 .workspace-bar { display: flex; flex: none; height: 56px; align-items: center; justify-content: space-between; gap: 12px; padding: 0 16px; border-bottom: 1px solid var(--border); background: var(--background); }
@@ -88,20 +89,8 @@ body { margin: 0; font-family: "Avenir Next", "Segoe UI", system-ui, sans-serif;
 .tutor-scroll-region { display: flex; flex: 1; min-height: 0; }
 .tutor-scroll-region[hidden] { display: none; }
 .composer-tray { flex: none; padding: 10px 14px 14px; }
-.notebook-workspace [data-slot=sidebar-gap], .notebook-workspace [data-slot=sidebar-container] { transition-duration: 160ms; }
-@media (prefers-reduced-motion: reduce) { .notebook-workspace [data-slot=sidebar-gap], .notebook-workspace [data-slot=sidebar-container] { transition-duration: 0ms; } }
 .notebook-storage-error { position: absolute; inset: 8px 16px auto; z-index: 60; }
 
-/* One navigation grid: 16px outer gutters, 36px rows and centred 28px actions. */
-.notebook-sidebar-header > [data-slot=button] { padding-inline: 7px; gap: 8px; }
-.notebook-sidebar .notebook-section-trigger { height: 32px; padding: 0 8px; line-height: 16px; }
-.notebook-sidebar .notebook-row-button { height: 36px; padding: 0 36px 0 8px; gap: 8px; line-height: 20px; }
-.notebook-sidebar .notebook-row-expandable { padding-left: 32px; }
-.notebook-sidebar .notebook-row-disclosure { top: 4px; left: 2px; width: 28px; height: 28px; padding: 0; }
-.notebook-sidebar .notebook-row-action, .notebook-sidebar .notebook-page-action { top: 4px; right: 2px; width: 28px; height: 28px; padding: 0; }
-.notebook-sidebar .notebook-pages { margin: 4px 0 0 16px; padding: 0 0 0 15px; gap: 4px; translate: none; transform: none; }
-.notebook-sidebar .notebook-page-button { height: 36px; padding: 0 36px 0 0; gap: 8px; line-height: 20px; translate: none; transform: none; }
-.notebook-sidebar :is(.notebook-row-button, .notebook-row-action, .notebook-row-disclosure, .notebook-page-button, .notebook-page-action) svg { width: 16px; height: 16px; }
 
 /* Thought and board disclosures share one content-sized hover target. */
 .chat-disclosure-trigger { align-self: flex-start; width: fit-content; max-width: 100%; height: auto; justify-content: flex-start; gap: 8px; border: 0; padding: 4px 6px; font-size: var(--chat-font-detail); line-height: var(--chat-line-detail); text-align: left; white-space: normal; }
