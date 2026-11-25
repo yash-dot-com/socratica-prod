@@ -21,7 +21,7 @@ export function ChatPanel({ requestedDraft }: { onNewNotebook?: () => void; forc
 			if (!settings.canSaveKeys || localStorage.getItem('socratica:connections-intro')) return
 			const selected = getAgentModelDefinition(agent.modelName.getModelName()).provider
 			const available = (Object.keys(tutorModels) as (keyof typeof tutorModels)[]).find(provider => settings.providers[provider])
-			if (available && !settings.providers[selected]) agent.modelName.setModelName(tutorModels[available])
+			if (available && selected !== 'codex' && !settings.providers[selected]) agent.modelName.setModelName(tutorModels[available])
 			if (!available) setConnectionsOpen(true)
 		}).catch(() => {})
 		return () => controller.abort()

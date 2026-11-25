@@ -1,5 +1,5 @@
 export type AgentModelName = keyof typeof AGENT_MODEL_DEFINITIONS
-export type AgentModelProvider = 'openai' | 'anthropic' | 'google'
+export type AgentModelProvider = 'openai' | 'anthropic' | 'google' | 'codex'
 
 /** Adaptive-thinking mode passed to the Anthropic provider. */
 export type AnthropicThinking = 'adaptive' | 'disabled'
@@ -51,6 +51,7 @@ export type AgentModelDefinition =
 	| AnthropicModelDefinition
 	| GoogleModelDefinition
 	| OpenAIModelDefinition
+	| (BaseAgentModelDefinition & { provider: 'codex' })
 
 export const AGENT_MODEL_DEFINITIONS = {
 	// Anthropic models
@@ -119,6 +120,13 @@ export const AGENT_MODEL_DEFINITIONS = {
 		supportsPrefill: false,
 		supportsTemperature: false,
 		reasoningEffort: 'max',
+	},
+	'codex-cli': {
+		name: 'codex-cli',
+		id: 'codex-cli',
+		provider: 'codex',
+		supportsPrefill: false,
+		supportsTemperature: false,
 	},
 } as const
 

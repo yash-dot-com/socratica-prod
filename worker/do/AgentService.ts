@@ -10,7 +10,6 @@ import {
 	AgentModelDefinition,
 	AgentModelName,
 	getAgentModelDefinition,
-	isValidModelName,
 } from '../../shared/models'
 import { DebugPart } from '../../shared/schema/PromptPartDefinitions'
 import { AgentAction } from '../../shared/types/AgentAction'
@@ -21,13 +20,14 @@ import { buildMessages } from '../prompt/buildMessages'
 import { buildSystemPrompt } from '../prompt/buildSystemPrompt'
 import { getModelName } from '../prompt/getModelName'
 import { closeAndParseJson } from './closeAndParseJson'
+import { streamDesktopTutor } from './desktopTutor'
 
 export class AgentService {
 	openai: OpenAIProvider
 	anthropic: AnthropicProvider
 	google: GoogleGenerativeAIProvider
 
-	constructor(env: Environment) {
+	constructor(private readonly env: Environment) {
 		this.openai = createOpenAI({ apiKey: env.OPENAI_API_KEY })
 		this.anthropic = createAnthropic({ apiKey: env.ANTHROPIC_API_KEY })
 		this.google = createGoogleGenerativeAI({ apiKey: env.GOOGLE_API_KEY })
@@ -36,6 +36,7 @@ export class AgentService {
 	getModel(modelName: AgentModelName): LanguageModel {
 		const modelDefinition = getAgentModelDefinition(modelName)
 		const provider = modelDefinition.provider
+		if (provider === 'codex') throw new Error('The local Codex tutor uses its desktop connection.')
 		return this[provider](modelDefinition.id)
 	}
 
@@ -59,18 +60,9 @@ export class AgentService {
 
 	private async *streamActions(prompt: AgentPrompt, signal?: AbortSignal): AsyncGenerator<Streaming<AgentAction>> {
 		const modelName = getModelName(prompt)
-		const model = this.getModel(modelName)
-
-		if (typeof model === 'string') {
-			throw new Error('Model is a string, not a LanguageModel')
-		}
-
-		const { modelId, provider } = model
-		if (!isValidModelName(modelId)) {
-			throw new Error(`Model ${modelId} is not in AGENT_MODEL_DEFINITIONS`)
-		}
-
-		const modelDefinition = getAgentModelDefinition(modelId)
+		const modelDefinition = getAgentModelDefinition(modelName)
+		const model = modelDefinition.provider === 'codex' ? undefined : this.getModel(modelName)
+		const provider = typeof model === 'object' ? model.provider : undefined
 		const systemPrompt = buildSystemPrompt(prompt)
 
 		// Build messages with provider-specific options
@@ -118,7 +110,7 @@ export class AgentService {
 		}
 
 		try {
-			const { textStream } = streamText({
+			const textStream = !model ? streamDesktopTutor(this.env, systemPrompt, messages, signal) : streamText({
 				abortSignal: signal,
 				model,
 				system: provider === 'anthropic.messages' ? undefined : systemPrompt,
@@ -137,7 +129,7 @@ export class AgentService {
 					console.error('Stream text error:', e)
 					throw e
 				},
-			})
+			}).textStream
 
 			const canForceResponseStart =
 				(provider === 'anthropic.messages' || provider === 'google.generative-ai') &&
@@ -234,5 +226,7 @@ function getProviderOptions(definition: AgentModelDefinition): StreamTextProvide
 					reasoningEffort: definition.reasoningEffort,
 				} satisfies OpenAIResponsesProviderOptions,
 			}
+		case 'codex':
+			return {}
 	}
 }

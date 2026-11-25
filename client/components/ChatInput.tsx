@@ -77,7 +77,8 @@ export function ChatInput({ handleSubmit, inputRef, requestedDraft, onConnection
 							<DropdownMenuSubTrigger><Brain />Tutor model</DropdownMenuSubTrigger>
 							<DropdownMenuSubContent className="app-ui tutor-options">
 								<DropdownMenuRadioGroup value={modelName} onValueChange={(value) => agent.modelName.setModelName(value as AgentModelName)}>
-									{Object.values(AGENT_MODEL_DEFINITIONS).map((model) => <DropdownMenuRadioItem key={model.name} value={model.name}>{model.name}</DropdownMenuRadioItem>)}
+								{Object.values(AGENT_MODEL_DEFINITIONS).filter((model) => model.provider !== 'codex' || modelName === model.name)
+									.map((model) => <DropdownMenuRadioItem key={model.name} value={model.name}>{model.provider === 'codex' ? 'Codex' : model.name}</DropdownMenuRadioItem>)}
 								</DropdownMenuRadioGroup>
 							</DropdownMenuSubContent>
 						</DropdownMenuSub>

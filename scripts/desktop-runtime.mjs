@@ -1,13 +1,15 @@
 import { spawn } from 'node:child_process'
+import { randomBytes } from 'node:crypto'
 import { createReadStream } from 'node:fs'
 import { mkdtemp, rm, stat } from 'node:fs/promises'
 import { createServer, request } from 'node:http'
 import { homedir, tmpdir } from 'node:os'
 import { extname, join, resolve, sep } from 'node:path'
 import { fileURLToPath } from 'node:url'
+import { createDesktopCodex } from './desktop-codex.mjs'
 import { desktopSearchPath, discoverMcpServers, normalizeMcpServer } from './desktop-discovery.mjs'
 import { editKey, isObject, readObject, workerEnvironment, writePrivateObject } from './desktop-settings.mjs'
-import { createLocalConnections } from './vite-local-connections.mjs'
+import { createLocalConnections, readRequest } from './vite-local-connections.mjs'
 
 const host = '127.0.0.1'
 const files = fileURLToPath(new URL('./client/', import.meta.url))
@@ -20,13 +22,18 @@ const binary = process.argv[2]
 const data = process.env.SOCRATICA_APP_DATA ?? join(homedir(), 'Library', 'Application Support', 'app.socratica.notebook')
 const settingsFile = 'providers.json'
 const mcpFile = 'mcp.json'
+const tutorToken = randomBytes(32).toString('hex')
+const codex = createDesktopCodex(data)
 const workers = new Set()
 
 async function startWorker(settings) {
 	const directory = await mkdtemp(join(tmpdir(), 'socratic-'))
 	const socketPath = join(directory, 'w.sock')
-	const child = spawn(binary, ['serve', workerConfig, '--socket-addr', `worker=unix:${socketPath}`, '--control-fd', '3'],
-		{ env: { PATH: process.env.PATH ?? '/usr/bin:/bin', ...workerEnvironment(settings) }, stdio: ['ignore', 'ignore', 'inherit', 'pipe'] })
+	const child = spawn(binary, ['serve', workerConfig, '--socket-addr', `worker=unix:${socketPath}`, '--control-fd', '3',
+		'--external-addr', `native-tutor=${host}:${parentPort}`], {
+		env: { PATH: process.env.PATH ?? '/usr/bin:/bin', ...workerEnvironment(settings), DESKTOP_TUTOR_TOKEN: tutorToken },
+		stdio: ['ignore', 'ignore', 'inherit', 'pipe'],
+	})
 	const instance = { child, socketPath, active: 0, retired: false }
 	instance.closed = new Promise(resolve => child.once('close', () => {
 		workers.delete(instance)
@@ -71,6 +78,7 @@ function setWorker(instance) {
 setWorker(await startWorker(settings))
 const connections = createLocalConnections({
 	origin,
+	codex,
 	getKeys: () => workerEnvironment(settings),
 	getServers: () => discoverMcpServers(data),
 	addServer(input) {
@@ -114,6 +122,19 @@ const server = createServer(async (req, res) => {
 	res.setHeader('X-Content-Type-Options', 'nosniff')
 	res.setHeader('Content-Security-Policy', "frame-ancestors 'none'")
 	function send(status, message) { res.writeHead(status).end(message) }
+	if (req.url === '/private/desktop-tutor') {
+		if (req.method !== 'POST' || req.headers.authorization !== `Bearer ${tutorToken}`) { send(403, 'Forbidden'); return }
+		const controller = new AbortController()
+		res.on('close', () => controller.abort())
+		const emit = value => { if (!controller.signal.aborted) res.write(JSON.stringify(value) + '\n') }
+		res.writeHead(200, { 'Content-Type': 'application/x-ndjson', 'Cache-Control': 'no-store' })
+		try {
+			const body = await readRequest(req, 12 * 1024 * 1024)
+			await codex.tutor(body, controller.signal, text => emit({ text }))
+		} catch (error) { emit({ error: error instanceof Error ? error.message : 'The local Codex tutor is unavailable.' }) }
+		res.end()
+		return
+	}
 	if (!canAccess(req)) { send(403, 'Open this page from Socratica.'); return }
 	const path = req.url.split('?')[0]
 	if (path.startsWith('/api/local-connections/')) { await connections(req, res, () => send(404, 'Connection not found.')); return }
@@ -184,7 +205,7 @@ async function stop(code) {
 	server.closeAllConnections()
 	const stopping = [...workers]
 	for (const instance of stopping) instance.child.kill()
-	await Promise.all(stopping.map(instance => instance.closed))
+	await Promise.all([codex.close(), ...stopping.map(instance => instance.closed)])
 	process.exit(code)
 }
 for (const signal of ['SIGTERM', 'SIGINT']) process.once(signal, () => void stop(0))

@@ -3,6 +3,8 @@ export interface Environment {
 	OPENAI_API_KEY: string
 	ANTHROPIC_API_KEY: string
 	GOOGLE_API_KEY: string
+	DESKTOP_TUTOR?: Fetcher
+	DESKTOP_TUTOR_TOKEN?: string
 	SARVAM_API_KEY?: string
 	SARVAM_STT_MODEL?: string
 	SARVAM_TTS_MODEL?: string

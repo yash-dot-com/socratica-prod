@@ -11,6 +11,7 @@ interface Connections {
 	speech: Record<string, boolean>
 	canSaveKeys: boolean
 	canAddServers: boolean
+	hasCodex: boolean
 }
 const providerLabels = { openai: 'OpenAI', anthropic: 'Anthropic', google: 'Google', sarvam: 'Sarvam', gnani: 'Gnani' }
 type Provider = keyof typeof providerLabels
@@ -103,6 +104,7 @@ function ConnectionDialog({ onUseResult, onUseModel, onClose }: {
 			<DialogTitle>Connect your tutor</DialogTitle>
 			<DialogDescription>Connect a model to ask questions, or explore the board first.</DialogDescription>
 		</DialogHeader>
+		{settings?.hasCodex && <CodexConnection onUse={() => onUseModel('codex-cli')} />}
 		<section className="space-y-2">
 			{settings?.canSaveKeys
 				? <ProviderKeyForm settings={settings} onChange={setSettings} onUseModel={onUseModel} />
@@ -152,6 +154,48 @@ function ConnectionDialog({ onUseResult, onUseModel, onClose }: {
 		</section>
 		<div className="flex justify-end"><Button type="button" variant="ghost" onClick={onClose}>Back to board</Button></div>
 	</DialogContent>
+}
+
+function CodexConnection({ onUse }: { onUse(): void }) {
+	const [account, setAccount] = useState<{ signedIn: boolean; usesChatGpt: boolean }>()
+	const [status, setStatus] = useState('')
+	const [error, setError] = useState('')
+	const [waiting, setWaiting] = useState(false)
+	const pending = useRef<AbortController | null>(null)
+
+	useEffect(() => {
+		const controller = new AbortController()
+		const check = () => void callLocal<typeof account>('codex', undefined, controller.signal)
+			.then((result) => {
+				setAccount(result)
+				if (result?.signedIn) setWaiting(false)
+			})
+			.catch((cause) => { if (!controller.signal.aborted) { setWaiting(false); setError(cause.message) } })
+		check()
+		const timer = waiting ? setInterval(check, 2500) : undefined
+		return () => { controller.abort(); clearInterval(timer) }
+	}, [waiting])
+	useEffect(() => () => pending.current?.abort(), [])
+
+	async function signIn() {
+		const controller = new AbortController()
+		pending.current = controller
+		setError(''); setStatus(''); setWaiting(true)
+		try { await callLocal('codex/sign-in', {}, controller.signal) }
+		catch (cause) { if (!controller.signal.aborted) { setWaiting(false); setError(cause instanceof Error ? cause.message : 'Could not open sign-in.') } }
+	}
+
+	return <section className="flex flex-wrap items-center justify-between gap-3 rounded-lg bg-muted p-3">
+		<div className="min-w-0 space-y-0.5">
+			<h3 className="text-sm font-semibold">Codex</h3>
+			<p className="text-xs text-muted-foreground">{account?.signedIn ? (account.usesChatGpt ? 'Signed in with ChatGPT' : 'Using your Codex CLI account')
+				: waiting ? 'Finish signing in in your browser.' : error ? 'Check your Codex CLI sign-in.' : account ? 'Sign in with your ChatGPT account' : 'Checking the installed CLI…'}</p>
+		</div>
+		{account?.signedIn ? <Button type="button" size="sm" onClick={() => { onUse(); setStatus('Codex selected for tutoring.') }}>Use Codex</Button>
+			: account && <Button type="button" size="sm" variant="outline" disabled={waiting} onClick={() => void signIn()}>Sign in with ChatGPT</Button>}
+		{status && <p role="status" className="w-full text-xs">{status}</p>}
+		{error && <p role="alert" className="w-full text-xs text-destructive">{error}</p>}
+	</section>
 }
 
 function AddLocalServer({ onAdd }: { onAdd(name: string, signal: AbortSignal): Promise<void> }) {

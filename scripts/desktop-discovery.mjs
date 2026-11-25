@@ -49,6 +49,14 @@ export async function normalizeMcpServer(config, paths, env = process.env) {
 	return { command, args, cwd, env: { PATH: paths.join(delimiter), ...Object.fromEntries(inherited.map(name => [name, env[name]])), ...Object.fromEntries(variables) } }
 }
 
+export function listCodexMcp(binary, cwd, env, call = exec) {
+	return call(binary, ['mcp', 'list', '--json'], { cwd, env, timeout: 4000, maxBuffer: 256 * 1024 })
+		.then(({ stdout }) => {
+			const servers = JSON.parse(stdout)
+			return Array.isArray(servers) ? servers.filter(server => typeof server?.name === 'string') : []
+		})
+}
+
 export async function discoverMcpServers(data, { home = homedir(), env = process.env, paths, call = exec } = {}) {
 	paths ??= await desktopSearchPath(home, env)
 	const codex = await findExecutable('codex', paths)
@@ -56,14 +64,13 @@ export async function discoverMcpServers(data, { home = homedir(), env = process
 	const [local, claude, codexList] = await Promise.all([
 		readObject(join(data, 'mcp.json')).catch(() => ({})),
 		readObject(claudeConfig).catch(() => ({})),
-		codex ? call(codex, ['mcp', 'list', '--json'], { cwd: data, env: desktopCliEnvironment(paths, env), timeout: 4000, maxBuffer: 256 * 1024 })
-			.then(({ stdout }) => JSON.parse(stdout)).catch(() => []) : [],
+		codex ? listCodexMcp(codex, data, desktopCliEnvironment(paths, env), call).catch(() => []) : [],
 	])
 	const configured = settings => isObject(settings?.mcpServers) ? Object.entries(settings.mcpServers) : []
 	const entries = [
 		...configured(local),
 		...configured(claude).map(([name, config]) => [`Claude Code · ${name}`, config]),
-		...(Array.isArray(codexList) ? codexList : []).filter(server => server?.enabled !== false && typeof server?.name === 'string')
+		...codexList.filter(server => server.enabled !== false)
 			.map(server => [`Codex · ${server.name}`, server.transport]),
 	]
 	const normalized = await Promise.all(entries.map(async ([name, config]) => [name, await normalizeMcpServer(config, paths, env)]))

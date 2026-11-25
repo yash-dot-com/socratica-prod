@@ -18,7 +18,7 @@ export function localConnections() {
 	}
 }
 
-export function createLocalConnections({ origin, getKeys, getServers, saveKey, addServer }) {
+export function createLocalConnections({ origin, getKeys, getServers, saveKey, addServer, codex }) {
 	const host = new URL(origin).host
 	let running = false
 	return async (req, res, next) => {
@@ -36,10 +36,20 @@ export function createLocalConnections({ origin, getKeys, getServers, saveKey, a
 			try {
 				const servers = req.url.endsWith('?quick=1') ? {} : await getServers()
 				const vars = await getKeys()
-				reply(200, { servers: Object.keys(servers), canSaveKeys: !!saveKey, canAddServers: !!addServer,
+				reply(200, { servers: Object.keys(servers), canSaveKeys: !!saveKey, canAddServers: !!addServer, hasCodex: !!codex && !req.url.includes('?') && await codex.installed(),
 					providers: { anthropic: !!vars.ANTHROPIC_API_KEY, google: !!vars.GOOGLE_API_KEY, openai: !!vars.OPENAI_API_KEY },
 					speech: { sarvam: !!vars.SARVAM_API_KEY, gnani: !!vars.GNANI_API_KEY } })
 			} catch { reply(422, { error: 'Socratica could not read its local connection settings.' }) }
+			return
+		}
+		if (codex && req.method === 'GET' && req.url === '/api/local-connections/codex') {
+			try { reply(200, await codex.account()) }
+			catch (cause) { reply(422, { error: cause instanceof Error ? cause.message : 'Could not open Codex.' }) }
+			return
+		}
+		if (codex && req.method === 'POST' && req.url === '/api/local-connections/codex/sign-in' && req.headers.origin === origin) {
+			try { await codex.signIn(); reply(200, { opened: true }) }
+			catch { reply(422, { error: 'Could not open sign-in. Run codex login in Terminal and refresh the connection.' }) }
 			return
 		}
 		if (saveKey && req.method === 'POST' && req.url === '/api/local-connections/keys' && req.headers.origin === origin) {
@@ -88,13 +98,13 @@ async function readServers() {
 	return config.mcpServers
 }
 
-async function readRequest(req) {
+export async function readRequest(req, limit = 32 * 1024) {
 	if (req.headers['content-type'] !== 'application/json') throw new Error('Expected a JSON request.')
 	const chunks = []
 	let size = 0
 	for await (const chunk of req) {
 		size += chunk.length
-		if (size > 32 * 1024) throw new Error('The local request is too large.')
+		if (size > limit) throw new Error('The local request is too large.')
 		chunks.push(chunk)
 	}
 	const value = JSON.parse(Buffer.concat(chunks).toString('utf8'))

@@ -2,13 +2,15 @@ using Workerd = import "/workerd/workerd.capnp";
 
 const config :Workerd.Config = (
   sockets = [(name = "worker", http = (), service = "socratica")],
-  services = [(name = "socratica", worker = (
+  services = [(name = "native-tutor", external = (http = ())), (name = "socratica", worker = (
     compatibilityDate = "2024-12-30",
     modules = [(name = "index.js", esModule = embed "index.js")],
     durableObjectNamespaces = [(className = "AgentDurableObject", uniqueKey = "socratica-desktop-tutor-v1")],
     durableObjectStorage = (inMemory = void),
     bindings = [
       (name = "AGENT_DURABLE_OBJECT", durableObjectNamespace = "AgentDurableObject"),
+      (name = "DESKTOP_TUTOR", service = "native-tutor"),
+      (name = "DESKTOP_TUTOR_TOKEN", fromEnvironment = "DESKTOP_TUTOR_TOKEN"),
       (name = "OPENAI_API_KEY", fromEnvironment = "OPENAI_API_KEY"),
       (name = "ANTHROPIC_API_KEY", fromEnvironment = "ANTHROPIC_API_KEY"),
       (name = "GOOGLE_API_KEY", fromEnvironment = "GOOGLE_API_KEY"),
