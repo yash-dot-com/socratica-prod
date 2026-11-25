@@ -1,4 +1,4 @@
-import { useCallback, useMemo, useState } from 'react'
+import { useCallback, useEffect, useMemo, useState } from 'react'
 import {
 	DefaultSizeStyle,
 	DefaultStylePanel,
@@ -63,6 +63,12 @@ const overrides: TLUiOverrides = {
 function NotebookEditor({ notebook, onReady }: NotebookEditorProps) {
 	const [app, setApp] = useState<TldrawAgentApp | null>(null)
 	const [draft, setDraft] = useState<ComposerDraft>()
+	const [entering, setEntering] = useState(() => !window.matchMedia('(prefers-reduced-motion: reduce)').matches)
+	useEffect(() => {
+		if (!entering) return
+		const timer = window.setTimeout(() => setEntering(false), 220)
+		return () => window.clearTimeout(timer)
+	}, [entering])
 
 	const handleMount = useCallback((instance: TldrawAgentApp) => {
 		setApp(instance)
@@ -77,6 +83,7 @@ function NotebookEditor({ notebook, onReady }: NotebookEditorProps) {
 	const components: TLComponents = useMemo(() => {
 		return {
 			StylePanel: ContextualStylePanel,
+			LoadingScreen: NotebookLoading,
 			HelperButtons: () =>
 				app && (
 					<TldrawAgentAppContextProvider app={app}>
@@ -100,20 +107,27 @@ function NotebookEditor({ notebook, onReady }: NotebookEditorProps) {
 					>
 						<TldrawAgentAppProvider persistenceKey={conversationKey(notebook.id)} onMount={handleMount} onUnmount={handleUnmount} />
 					</Tldraw>
+					{entering && <div className="notebook-entry-veil" aria-hidden="true"><NotebookLoading decorative /></div>}
 					{app && <TldrawAgentAppContextProvider app={app}>
 						<StudyStarters onChoose={(text) => setDraft({ id: crypto.randomUUID(), text, append: true })} />
 					</TldrawAgentAppContextProvider>}
 				</div>
 				<ErrorBoundary fallback={ChatPanelFallback}>
-					{app && (
+					{app ? (
 						<TldrawAgentAppContextProvider app={app}>
 							<ChatPanel requestedDraft={draft} />
 						</TldrawAgentAppContextProvider>
-					)}
+					) : <div className="notebook-tutor-placeholder" aria-hidden="true"><i /><i /><span /></div>}
 				</ErrorBoundary>
 			</NotebookSplitLayout>
 		</TldrawUiToastsProvider>
 	)
+}
+
+function NotebookLoading({ decorative = false }: { decorative?: boolean } = {}) {
+	return <div className="app-ui notebook-loading" role={decorative ? undefined : 'status'}>
+		<span>Opening notebook…</span><span className="notebook-load-track" aria-hidden="true" />
+	</div>
 }
 
 function ContextualStylePanel() {

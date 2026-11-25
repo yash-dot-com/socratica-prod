@@ -1,4 +1,3 @@
-import { LoaderCircle } from 'lucide-react'
 import {
 	ChatHistoryActionItem,
 	ChatHistoryContinuationItem,
@@ -43,7 +42,7 @@ export function ChatHistorySection({
 				<summary>Board edits</summary>
 				<div className="grid gap-3 pt-2">{boardEdits.map((group, index) => <ChatHistoryGroup key={index} group={group} />)}</div>
 			</details>}
-			{loading && <div role="status" className="chat-text-detail flex items-center gap-2"><LoaderCircle className="size-3 animate-spin motion-reduce:animate-none" />Working on it…</div>}
+			{loading && !messages.length && <div role="status" className="chat-text-detail tutor-writing"><span aria-hidden="true"><i /><i /><i /></span>Preparing a reply…</div>}
 		</div>
 	)
 }

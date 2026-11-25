@@ -1,6 +1,6 @@
 # Socratica
 
-Socratica is a teaching notebook with a tldraw board, a tutor pane, and optional hands-free lessons. Pick an example on a blank board or type a question. Open **Lessons** in the workspace bar to read notes or replay a lesson. The current notebook name opens notebook and page navigation.
+Socratica opens to a local notebook library. Hover over or focus a cover to peek at saved lessons and board previews. Click a cover to open it. Inside a board, use the notebook title or **⌘K / Ctrl+K** to switch directly to another notebook. **Library** returns to the shelf and **Lessons** opens saved lessons in the current notebook.
 
 ## Interactive diagrams
 
@@ -20,7 +20,7 @@ With the project dependencies available, `npm run dev` opens the web development
 
 The macOS app starts its bundled Node and Cloudflare Worker runtimes when opened and shuts them down when quit. It uses `http://127.0.0.1:17437/` for the frontend, model streaming, and speech sockets. The loopback origin has its own notebook storage. Existing notebooks at `localhost:5173` retain their data there.
 
-On first launch you can save a model API key or go straight to the board. Reopen **Tutor options → Local connections** to change the provider or add a speech key. The app stores keys in a user-only settings file in its Application Support folder and applies changes to new requests immediately. Development builds continue to read `.dev.vars`.
+On first launch, choose a learning level, explanation style and diagram style or use the defaults. You can update these choices in **Study settings**. When a desktop tutor needs a connection, Socratica keeps the draft while you connect. Open **Tutor options → Local connections** to change the provider or add a speech key. Keys are stored in a user-only settings file in Application Support. Development builds read `.dev.vars`.
 
 If Codex CLI is installed, **Local connections** detects its account and lets you select **Use Codex** for the tutor. If you're signed out, **Sign in with ChatGPT** opens the official flow in your browser. Codex manages its own credentials through its App Server. Claude tutoring uses your Anthropic API key. Claude Code's local MCP settings can still be discovered. See the [Codex App Server documentation](https://developers.openai.com/codex/app-server/) and [Anthropic's authentication policy](https://code.claude.com/docs/en/legal-and-compliance#authentication-and-credential-use).
 

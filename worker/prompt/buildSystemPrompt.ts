@@ -1,6 +1,7 @@
 import { buildResponseSchema } from '../../shared/schema/buildResponseSchema'
 import type { ModePart } from '../../shared/schema/PromptPartDefinitions'
 import { AgentPrompt } from '../../shared/types/AgentPrompt'
+import { studyGuidance } from '../../shared/types/StudyPreferences'
 import { getSystemPromptFlags } from './getSystemPromptFlags'
 import { buildIntroPromptSection } from './sections/intro-section'
 import { buildRulesPromptSection } from './sections/rules-section'
@@ -35,6 +36,8 @@ export function buildSystemPrompt(
 
 	const lines = [buildIntroPromptSection(flags), buildRulesPromptSection(flags)]
 	if (actionTypes.includes('teach')) lines.push(buildTeachingPromptSection())
+	const preferences = studyGuidance(prompt.studyPreferences?.preferences)
+	if (preferences.length) lines.push('## Learning preferences', ...preferences)
 	if (prompt.voice?.active && !prompt.voice.muted) lines.push(buildVoicePromptSection())
 
 	if (withSchema) {

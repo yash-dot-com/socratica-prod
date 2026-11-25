@@ -2,14 +2,17 @@ import { type ComponentType, type FormEvent, useCallback, useEffect, useRef, use
 import { ArrowLeft, BookOpenText, ChevronDown } from 'lucide-react'
 import { useValue } from 'tldraw'
 import type { TldrawAgentApp } from '../agent/TldrawAgentApp'
+import { DEFAULT_STUDY_PREFERENCES, type StudyPreferences } from '../../shared/types/StudyPreferences'
 import { ACTIVE_KEY, LIBRARY_KEY, conversationKey, type Notebook, type NotebookLibrary, readLibrary, updateLibrary } from '../notebooks/library'
 import { captureNotebookPreview } from '../notebooks/previews'
+import { readStudyPreferences, saveStudyPreferences } from '../notebooks/studyPreferences'
 import { Alert, AlertDescription } from './ui/alert'
 import { Button } from './ui/button'
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from './ui/dialog'
 import { Input } from './ui/input'
 import { CanvasLabMenu } from './CanvasLabMenu'
 import { NotebookShelf, NotebookSwitcher } from './NotebookShelf'
+import { StudySetup } from './StudySetup'
 
 export interface NotebookEditorProps {
 	notebook: Notebook
@@ -27,7 +30,9 @@ export function NotebookWorkspace({ editor: Editor }: { editor: ComponentType<No
 		} catch (error) { return { library: null, recent: '', error: String(error) } }
 	})
 	const [library, setLibrary] = useState<NotebookLibrary | null>(initial.library)
-	const [recent, setRecent] = useState(initial.recent)
+	const [preferences, setPreferences] = useState(readStudyPreferences)
+	const [setup, setSetup] = useState<'intro' | 'edit' | null>(() =>
+		!preferences && !initial.recent && initial.library?.notebooks.length === 1 ? 'intro' : null)
 	const [active, setActive] = useState('')
 	const [focusBook, setFocusBook] = useState('')
 	const [app, setApp] = useState<TldrawAgentApp | null>(null)
@@ -67,6 +72,16 @@ export function NotebookWorkspace({ editor: Editor }: { editor: ComponentType<No
 			setError(error instanceof Error ? error.message : 'Could not save changes. Check your local storage.')
 		}
 	}
+	const finishSetup = (value: StudyPreferences) => attempt(() => {
+		saveStudyPreferences(value)
+		setPreferences(value)
+		setSetup(null)
+		setFocusBook('library-heading')
+	})
+	const closeSetup = () => {
+		if (setup === 'intro') finishSetup(DEFAULT_STUDY_PREFERENCES)
+		else { setFocusBook('library-settings'); setSetup(null) }
+	}
 	const checkpoint = () => {
 		const current = appRef.current
 		if (!current) return
@@ -78,7 +93,6 @@ export function NotebookWorkspace({ editor: Editor }: { editor: ComponentType<No
 		if (id !== active) {
 			checkpoint()
 			localStorage.setItem(ACTIVE_KEY, id)
-			setRecent(id)
 			onReady(null)
 			setActive(id)
 		}
@@ -102,7 +116,6 @@ export function NotebookWorkspace({ editor: Editor }: { editor: ComponentType<No
 				const next = updateLibrary(localStorage, (items) => [created, ...items])
 				setLibrary(next)
 				localStorage.setItem(ACTIVE_KEY, created.id)
-				setRecent(created.id)
 				onReady(null)
 				setActive(created.id)
 			} else {
@@ -131,11 +144,12 @@ export function NotebookWorkspace({ editor: Editor }: { editor: ComponentType<No
 	}, [active])
 
 	return <div className="notebook-workspace">
-		{notebook ? <main className="notebook-stage" key={notebook.id}>
+		{setup ? <StudySetup initial={preferences} editing={setup === 'edit'} onSave={finishSetup} onSkip={closeSetup} />
+		: notebook ? <main className="notebook-stage" key={notebook.id}>
 			<WorkspaceBar title={notebook.title} app={app} onLibrary={goToLibrary} onSwitch={() => setSwitching(true)} />
 			<Editor notebook={notebook} onReady={onReady} onNewNotebook={() => openName({ type: 'create' })} />
-		</main> : library && <NotebookShelf notebooks={library.notebooks} recent={library.notebooks.find((item) => item.id === recent)}
-			focusBook={focusBook} onOpen={open} onCreate={() => openName({ type: 'create' })}
+	</main> : library && <NotebookShelf notebooks={library.notebooks}
+			focusBook={focusBook} onOpen={open} onCreate={() => openName({ type: 'create' })} onSettings={() => setSetup('edit')}
 			onRename={(item) => openName({ type: 'notebook', id: item.id }, item.title)}
 			onPin={(notebook) => attempt(() => setLibrary(updateLibrary(localStorage, (items) => items.map((item) =>
 				item.id === notebook.id ? { ...item, pinned: !item.pinned } : item))))} />}

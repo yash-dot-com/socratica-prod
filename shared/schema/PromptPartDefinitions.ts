@@ -14,6 +14,7 @@ import type { PromptPart, PromptPartDefinition } from '../types/PromptPart'
 import { TodoItem } from '../types/TodoItem'
 import type { TeachingPlan, TeachingState } from '../types/Teaching'
 import type { SavedBoardReference } from '../types/BoardReference'
+import type { StudyPreferences } from '../types/StudyPreferences'
 
 // ============================================================================
 // Prompt Part Type Interfaces
@@ -535,6 +536,12 @@ export const DebugPartDefinition: PromptPartDefinition<DebugPart> = {
 	type: 'debug',
 	// No buildContent - this is metadata for the worker, not prompt content for the model
 }
+
+export interface StudyPreferencesPart {
+	type: 'studyPreferences'
+	preferences: StudyPreferences | null
+}
+export const StudyPreferencesPartDefinition: PromptPartDefinition<StudyPreferencesPart> = { type: 'studyPreferences' }
 
 export interface TeachingPart {
 	type: 'teaching'

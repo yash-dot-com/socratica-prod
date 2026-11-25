@@ -15,9 +15,10 @@ import {
 
 export interface ComposerDraft { id: string; text: string; append?: boolean }
 
-export function ChatInput({ handleSubmit, inputRef, requestedDraft, onConnections }: {
+export function ChatInput({ handleSubmit, inputRef, requestedDraft, onConnections, onBeforeSend }: {
 	requestedDraft?: ComposerDraft
 	onConnections?(): void
+	onBeforeSend?(): boolean
 	forceTyping?: boolean
 	onNewChat?: () => void
 	newChatLabel?: string
@@ -49,7 +50,10 @@ export function ChatInput({ handleSubmit, inputRef, requestedDraft, onConnection
 	}
 	return <div className="chat-composer">
 		<VoiceStatus onEditQuestion={(text) => { setInputValue(text); inputRef.current?.focus() }} />
-		<form onSubmit={(event) => { handleSubmit(event); setInputValue('') }}>
+		<form onSubmit={(event) => {
+			if (inputValue.trim() && onBeforeSend?.() === false) { event.preventDefault(); return }
+			handleSubmit(event); setInputValue('')
+		}}>
 			{(hasSelection || contextItems.length > 0) && <div className="prompt-tags composer-tags">
 				{hasSelection && <SelectionTag onClick={() => editor.selectNone()} />}
 				{contextItems.map((item, index) => <ContextItemTag editor={editor} item={item} key={index} onClick={() => agent.context.remove(item)} />)}

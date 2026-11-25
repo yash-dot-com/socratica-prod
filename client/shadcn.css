@@ -39,50 +39,50 @@
  --color-sidebar: var(--sidebar);
 }
 :root {
- --radius: .75rem;
+ --radius: .625rem;
  --chat-font-body: 15px;
  --chat-line-body: 1.55;
  --chat-font-detail: 12px;
  --chat-line-detail: 1.5;
- --background: #fcfbff;
- --foreground: #26223b;
+ --background: #f9fafc;
+ --foreground: #202733;
  --card: #fff;
  --card-foreground: var(--foreground);
  --popover: #fff;
  --popover-foreground: var(--foreground);
- --primary: #553293;
+ --primary: #315888;
  --primary-foreground: #fff;
- --secondary: #ede7f9;
- --secondary-foreground: #40236c;
- --muted: #f0edf6;
- --muted-foreground: #625a73;
- --accent: #f1ecfa;
- --accent-foreground: #40236c;
+ --secondary: #e9eef6;
+ --secondary-foreground: #2d496a;
+ --muted: #edf0f4;
+ --muted-foreground: #5b6776;
+ --accent: #e8eff9;
+ --accent-foreground: #2d496a;
  --destructive: #a31e45;
  --destructive-foreground: #fff;
- --border: #e0dbea;
- --input: #d4cce3;
- --ring: #7454ad;
- --sidebar: #f2eef8;
+ --border: #dbe0e7;
+ --input: #d0d8e3;
+ --ring: #3c6598;
+ --sidebar: #f0f3f7;
  --sidebar-foreground: var(--foreground);
  --sidebar-primary: var(--primary);
  --sidebar-primary-foreground: #fff;
- --sidebar-accent: #e9e1f5;
- --sidebar-accent-foreground: #40236c;
- --sidebar-border: #e0dbea;
+ --sidebar-accent: #e7eef7;
+ --sidebar-accent-foreground: #2d496a;
+ --sidebar-border: #dbe0e7;
  --sidebar-ring: var(--ring);
  --surface-fill: #fff;
- --shadow-surface: 0 1px 2px #26223b0a;
- --shadow-composer: 0 1px 2px #26223b0b;
- --shadow-field: 0 1px 2px #26223b0b;
- --shadow-floating: 0 6px 28px #2e21451c;
- --shadow-dialog: 0 18px 48px #2e214526;
- --study-paper: #faf9f5;
+ --shadow-surface: 0 1px 2px #2027330a;
+ --shadow-composer: 0 1px 2px #2027330b;
+ --shadow-field: 0 1px 2px #2027330b;
+ --shadow-floating: 0 6px 28px #233b591c;
+ --shadow-dialog: 0 18px 48px #233b5926;
+ --study-paper: #f8f9fb;
 }
 /* Scope the reset: tldraw owns the canvas controls and their native styles. */
 @layer base {
  .app-ui, .app-ui *, .app-ui *::before, .app-ui *::after { box-sizing: border-box; border-width: 0; border-style: solid; border-color: var(--border); }
- .app-ui { font-family: "Avenir Next", "Segoe UI", system-ui, sans-serif; font-size: 14px; line-height: 1.5; color: var(--foreground); }
+ .app-ui { font-family: system-ui, -apple-system, "Segoe UI", sans-serif; font-size: 14px; line-height: 1.5; color: var(--foreground); }
  .app-ui :where(button, input, textarea, select) { font: inherit; letter-spacing: inherit; color: inherit; margin: 0; }
  .app-ui :where(button) { background: transparent; cursor: pointer; }
  .app-ui :where(button:disabled) { cursor: default; }
@@ -105,9 +105,9 @@
 }
 
 @layer components {
- .app-ui [data-slot=button] { border-radius: 9px; }
- .app-ui [data-slot=button][data-variant=default]:hover:not(:disabled) { background-color: #432475; }
- .app-ui [data-slot=button][data-variant=secondary]:hover:not(:disabled) { background-color: #e4daf5; }
+ .app-ui [data-slot=button] { border-radius: 7px; }
+ .app-ui [data-slot=button][data-variant=default]:hover:not(:disabled) { background-color: #254975; }
+ .app-ui [data-slot=button][data-variant=secondary]:hover:not(:disabled) { background-color: #dee8f5; }
  .app-ui [data-slot=button][data-variant=outline]:hover:not(:disabled) { background-color: var(--accent); }
  .app-ui [data-slot=button]:focus-visible { outline: 2px solid var(--ring); outline-offset: 2px; }
  @media (prefers-reduced-motion: reduce) {

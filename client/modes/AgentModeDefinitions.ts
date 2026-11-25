@@ -44,6 +44,7 @@ import { TimePartUtil } from '../parts/TimePartUtil'
 import { TodoListPartUtil } from '../parts/TodoListPartUtil'
 import { VoicePartUtil } from '../parts/VoicePartUtil'
 import { TeachingPartUtil } from '../parts/TeachingPartUtil'
+import { StudyPreferencesPartUtil } from '../parts/StudyPreferencesPartUtil'
 import { UserActionHistoryPartUtil } from '../parts/UserActionHistoryPartUtil'
 import { UserViewportBoundsPartUtil } from '../parts/UserViewportBoundsPartUtil'
 
@@ -123,6 +124,7 @@ export const AGENT_MODE_DEFINITIONS = [
 			UserActionHistoryPartUtil.type,
 			TodoListPartUtil.type,
 			TeachingPartUtil.type,
+			StudyPreferencesPartUtil.type,
 			VoicePartUtil.type,
 
 			// Lints
