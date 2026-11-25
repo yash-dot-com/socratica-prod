@@ -2,6 +2,14 @@
 
 Socratica is a teaching notebook with a tldraw board, a tutor pane, and optional hands-free lessons. Pick an example on a blank board or type a question. Open **Lessons** in the workspace bar to read notes or replay a lesson. The current notebook name opens notebook and page navigation.
 
+## Interactive diagrams
+
+Open **Explore** to add a live graph or a physics simulation directly to the board. Try `a*x^2` and move **Change a**, or add `x` as a second curve and move **Trace x** to compare values. Graphs support up to three explicit functions of x, with an optional parameter a. Use radians for trigonometry.
+
+Projectile motion, free fall, and the small-angle pendulum start paused. Play the motion, scrub time, or change the parameters. These are ideal classroom models without air resistance or friction. The tutor can add the same panels to a lesson when changing a value or following motion helps explain the idea.
+
+Interactive panels are saved canvas shapes. Remove them from a notebook before opening that notebook in an older build that predates interactive shapes.
+
 ## Local setup
 
 Copy `.dev.vars.example` to `.dev.vars` if you do not already have one. Set the API key for the model you plan to select under **Tutor options**. For voice, configure the selected speech providers in the same file. Keys stay in the local Worker. The selected model and speech providers still process your requests over the network. See [hands-free setup](docs/HANDS_FREE.md).
@@ -15,7 +23,7 @@ The Tauri v2 shell loads a separate local Socratica runtime at `http://127.0.0.1
 - Run `npm run desktop:dev` to try the desktop workspace in a browser with the existing project dependencies.
 - Run `cargo tauri dev` once the Tauri v2 CLI and Rust dependencies are available. Tauri starts the local runtime for the window. Stop any separate desktop runtime first so the port is free.
 - To test production web assets, run `npm run desktop:build`, then `npm run desktop:serve`.
-- This is a developer prototype. The native shell and microphone permissions need verification. A standalone installer still needs a bundled runtime, portable app data and platform signing.
+- The native Mac development build uses the local runtime. A standalone installer still needs a bundled runtime, portable app data and platform signing.
 
 ## Local MCP tools
 

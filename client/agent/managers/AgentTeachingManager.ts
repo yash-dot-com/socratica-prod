@@ -619,13 +619,16 @@ export class AgentTeachingManager extends BaseAgentManager {
 	}
 
 	private showHighlight(reference: SavedBoardReference) {
-		const target = getBoardReferenceTarget(this.agent.editor, reference)
+		const editor = this.agent.editor
+		const target = getBoardReferenceTarget(editor, reference)
 		if (!target) throw new Error('The teaching target was removed from the board.')
-		if (!this.agent.editor.getViewportPageBounds().includes(target.bounds)) {
+		const focusControls = reference.type === 'shapes' && reference.shapeIds.length === 1
+			&& editor.getShape(reference.shapeIds[0])?.type === 'interactive' && editor.getZoomLevel() < .8
+		if (focusControls || !editor.getViewportPageBounds().includes(target.bounds)) {
 			const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches
-			this.agent.editor.zoomToBounds(target.bounds.clone().expandBy(64), {
+			editor.zoomToBounds(target.bounds.clone().expandBy(focusControls ? 24 : 64), {
 				...(reduceMotion ? { immediate: true } : { animation: { duration: 300 } }),
-				inset: 40, targetZoom: Math.min(this.agent.editor.getZoomLevel(), 1),
+				inset: focusControls ? 16 : 40, targetZoom: focusControls ? 1 : Math.min(editor.getZoomLevel(), 1),
 			})
 		}
 		this.agent.editor.overlays.getOverlayUtil<AgentHighlightOverlayUtil>('agent-highlight')

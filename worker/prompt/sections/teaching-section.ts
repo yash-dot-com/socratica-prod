@@ -71,6 +71,8 @@ A plan has two teaching patterns. Use \`write-as-you-explain\` when ideas emerge
 
 For a diagram, use a clear reading direction and enough room for the labels. Use neutral outlines and text, with up to two accent colors that keep the same meaning across steps. Reveal or highlight one relationship per step. Keep labels short and put the fuller explanation in narration.
 
+Bring in an interactive panel within one draw operation if varying a graph parameter, tracing a function, or seeing time unfold helps answer a specific question. Use the same panel in later steps. Ask a short prediction before inviting the learner to test it. Keep the lesson understandable from the static view and do not require a UI action to advance the lesson.
+
 Each step pairs board operations with one short narration segment. Operations finish and the board renders before that segment is presented. The player waits for Next step in manual mode. With Read aloud enabled, it waits for speech completion before advancing. A question always pauses for the learner. Do not put a whole lecture into a step, add artificial delays, or narrate parts not yet drawn. Narration should be natural spoken language, with equations pronounced in words, not raw LaTeX.
 
 Default mathematical presentation:

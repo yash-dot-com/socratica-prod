@@ -9,6 +9,7 @@ import { Collapsible, CollapsibleContent, CollapsibleTrigger } from './ui/collap
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from './ui/dialog'
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from './ui/dropdown-menu'
 import { Input } from './ui/input'
+import { CanvasLabMenu } from './CanvasLabMenu'
 import { Sidebar, SidebarContent, SidebarFooter, SidebarGroup, SidebarHeader, SidebarMenu, SidebarMenuAction, SidebarMenuButton, SidebarMenuItem, SidebarMenuSub, SidebarMenuSubButton, SidebarMenuSubItem, SidebarProvider, useSidebar } from './ui/sidebar'
 
 export interface NotebookEditorProps {
@@ -183,10 +184,13 @@ function WorkspaceBar({ title, app }: { title?: string; app: TldrawAgentApp | nu
 			<span className="truncate">{title ?? 'Socratica'}</span>
 			<ChevronDown className="size-3.5 opacity-65" />
 		</Button>
-		<Button type="button" variant={lessonsOpen ? 'secondary' : 'ghost'} className="workspace-lessons" disabled={!agent}
-			aria-expanded={lessonsOpen} aria-controls={lessonsOpen ? 'lesson-library' : undefined}
-			onClick={() => lessonsOpen ? agent?.teaching.closeLibrary() : agent?.teaching.openLibrary()}>
-			<BookOpenText /> Lessons
-		</Button>
+		<div className="workspace-actions">
+			<CanvasLabMenu editor={app?.editor} />
+			<Button type="button" variant={lessonsOpen ? 'secondary' : 'ghost'} className="workspace-lessons" disabled={!agent}
+				aria-expanded={lessonsOpen} aria-controls={lessonsOpen ? 'lesson-library' : undefined}
+				onClick={() => lessonsOpen ? agent?.teaching.closeLibrary() : agent?.teaching.openLibrary()}>
+				<BookOpenText /> Lessons
+			</Button>
+		</div>
 	</header>
 }
