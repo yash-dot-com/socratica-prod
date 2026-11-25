@@ -6,6 +6,7 @@ import {
 	ChatHistoryPromptItem,
 } from '../../../shared/types/ChatHistoryItem'
 import { useAgent } from '../../agent/TldrawAgentAppProvider'
+import { useValue } from 'tldraw'
 import { ChatHistoryGroup, getActionHistoryGroups } from './ChatHistoryGroup'
 import { ChatHistoryPrompt } from './ChatHistoryPrompt'
 
@@ -22,21 +23,20 @@ export function ChatHistorySection({
 	loading: boolean
 }) {
 	const agent = useAgent()
+	const savedLessons = useValue('lesson transcripts available', () => agent.teaching.getLibrary(), [agent])
 	const actions = section.items.filter((item) => item.type === 'action')
-	const narration = actions.filter((item) => item.lesson?.kind === 'narration')
-	const groups = getActionHistoryGroups(actions.filter((item) => item.lesson?.kind !== 'narration'), agent)
+	const groups = getActionHistoryGroups(actions.filter((item) => {
+		const lesson = item.lesson
+		if (lesson?.kind !== 'narration') return true
+		return !savedLessons.some((record) => (lesson.recordId ? record.id === lesson.recordId : record.state.plan.id === lesson.planId)
+			&& record.state.plan.steps.some((step) => step.id === lesson.stepId))
+	}), agent)
 	return (
 		<div className="flex shrink-0 flex-col gap-4">
 			<ChatHistoryPrompt item={section.prompt} editor={agent.editor} />
 			{groups.map((group, i) => {
 				return <ChatHistoryGroup key={'chat-history-group-' + i} group={group} />
 			})}
-			{narration.length > 0 && <details className="lesson-narration-disclosure">
-				<summary>Lesson explanations ({narration.length})</summary>
-				<div className="grid gap-4 pt-3">
-					{narration.map((item, i) => <ChatHistoryGroup key={i} group={{ items: [item], withDiff: false }} />)}
-				</div>
-			</details>}
 			{loading && <div role="status" className="chat-text-detail flex items-center gap-2"><LoaderCircle className="size-3 animate-spin motion-reduce:animate-none" />{groups.length ? 'Working through your request…' : 'Reading your question…'}</div>}
 		</div>
 	)

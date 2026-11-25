@@ -11,6 +11,23 @@ import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '../ui/colla
 
 export function LessonPlanCard({ action }: { action: Streaming<TeachAction> }) {
 	const agent = useAgent()
+	const record = useValue('saved record for lesson card', () => {
+		const records = agent.teaching.getLibrary()
+		const index = agent.chat.getHistory().findIndex((item) => item.type === 'action' && item.action === action)
+		return records.find((item) => item.historyStart === index && item.state.plan.id === action.plan?.id)
+			?? records.find((item) => item.state.plan.id === action.plan?.id)
+	}, [agent, action])
+	if (!record) return <LessonOutlineFallback action={action} />
+	if (!action.complete) return null
+	return <button type="button" className="lesson-chat-link" onClick={() => agent.teaching.openLibrary('transcript', record.id)}>
+		<span className="saved-lesson-icon"><BookOpen aria-hidden="true" /></span>
+		<span className="saved-lesson-copy"><strong>{record.state.plan.title}</strong><small>View lesson</small></span>
+		<ChevronRight aria-hidden="true" />
+	</button>
+}
+
+function LessonOutlineFallback({ action }: { action: Streaming<TeachAction> }) {
+	const agent = useAgent()
 	const ref = useRef<HTMLDivElement>(null)
 	const state = useValue('inline lesson progress', () => agent.teaching.getState(), [agent])
 	const draft = useValue('inline preparation checkpoint', () => agent.teaching.getDraft(), [agent])

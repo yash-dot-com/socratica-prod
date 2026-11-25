@@ -6,6 +6,7 @@ import { ChatInput } from './ChatInput'
 import { TooltipProvider } from './ui/tooltip'
 import { LocalConnections } from './LocalConnections'
 import { LessonLibrary } from './LessonLibrary'
+import { TeachingControls } from './TeachingControls'
 
 export function ChatPanel({ requestedDraft }: { onNewNotebook?: () => void; forceTyping?: boolean; requestedDraft?: { id: string; text: string } }) {
 	const agent = useAgent()
@@ -49,6 +50,7 @@ export function ChatPanel({ requestedDraft }: { onNewNotebook?: () => void; forc
 				<div className="tutor-scroll-region" hidden={!!lessonPanel}><ChatHistory agent={agent} onExample={loadDraft} /></div>
 				{lessonPanel && <LessonLibrary onAsk={() => requestAnimationFrame(() => inputRef.current?.focus())} />}
 				<div className="composer-tray">
+					{!lessonPanel && <TeachingControls />}
 					<ChatInput requestedDraft={requestedDraft ?? example} handleSubmit={handleSubmit} inputRef={inputRef}
 						connections={import.meta.env.MODE === 'desktop' ? <LocalConnections onUseResult={loadDraft} /> : null} />
 				</div>

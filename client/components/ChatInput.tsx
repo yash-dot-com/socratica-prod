@@ -5,7 +5,6 @@ import { AGENT_MODEL_DEFINITIONS, AgentModelName } from '../../shared/models'
 import { useAgent } from '../agent/TldrawAgentAppProvider'
 import { ContextItemTag } from './ContextItemTag'
 import { VoiceControls, VoiceStatus } from './VoiceControls'
-import { TeachingControls } from './TeachingControls'
 import { SelectionTag } from './SelectionTag'
 import { Button } from './ui/button'
 import { Card, CardContent } from './ui/card'
@@ -39,7 +38,6 @@ export function ChatInput({ handleSubmit, inputRef, requestedDraft, connections 
  const stop = isGenerating && !inputValue.trim()
  const pick = (tool: string) => { editor.setCurrentTool(tool); editor.focus() }
  return <Card className="chat-composer gap-0 bg-[#fbfbfc] py-0 shadow-[var(--shadow-composer)] hover:border-[#dedee3] hover:bg-[#f7f8fa]"><CardContent className="p-3">
-  <TeachingControls />
   <VoiceStatus onEditQuestion={(text) => { setInputValue(text); inputRef.current?.focus() }} />
   <form onSubmit={event => { handleSubmit(event); setInputValue('') }}>
    {(selectedShapes.length > 0 || contextItems.length > 0) && <div className="prompt-tags mb-2 px-1">
