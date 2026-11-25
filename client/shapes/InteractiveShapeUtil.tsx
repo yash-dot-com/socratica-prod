@@ -1,4 +1,4 @@
-import { BaseBoxShapeUtil, HTMLContainer, T, useValue, type Editor } from 'tldraw'
+import { BaseBoxShapeUtil, HTMLContainer, resizeBox, T, useValue, type Editor, type TLResizeInfo } from 'tldraw'
 import { DEFAULT_GRAPH, InteractiveConfigSchema, LAB_HEIGHT, LAB_WIDTH, type InteractiveConfig, type InteractiveShape } from '../../shared/types/InteractiveShape'
 import { GraphLab, GraphPlot } from '../labs/GraphLab'
 import { MotionDiagram, MotionLab } from '../labs/MotionLab'
@@ -15,7 +15,10 @@ export class InteractiveShapeUtil extends BaseBoxShapeUtil<InteractiveShape> {
 	override getDefaultProps(): InteractiveShape['props'] {
 		return { w: LAB_WIDTH, h: LAB_HEIGHT, title: 'Live graph', config: DEFAULT_GRAPH }
 	}
-	override canResize() { return false }
+	override canResize(shape: InteractiveShape) { return shape.props.config.kind !== 'graph' }
+	override onResize(shape: InteractiveShape, info: TLResizeInfo<InteractiveShape>): InteractiveShape {
+		return resizeBox(shape, info, { minWidth: 320, minHeight: 320 })
+	}
 	override getText(shape: InteractiveShape) {
 		const { title, config } = shape.props
 		return config.kind === 'graph' ? `${title}: ${config.expressions.join(', ')}` : title
@@ -23,18 +26,25 @@ export class InteractiveShapeUtil extends BaseBoxShapeUtil<InteractiveShape> {
 	override component(shape: InteractiveShape) { return <InteractiveView shape={shape} editor={this.editor} /> }
 	override getIndicatorPath(shape: InteractiveShape) {
 		const path = new Path2D()
-		path.roundRect(0, 0, shape.props.w, shape.props.h, 15)
+		path.roundRect(0, 0, shape.props.w, shape.props.h, shape.props.config.kind === 'graph' ? 15 : 4)
 		return path
 	}
 	override toSvg(shape: InteractiveShape) {
 		const { config, title, w, h } = shape.props
+		if (config.kind !== 'graph') {
+			const scale = Math.min(w / 496, (h - 82) / 224)
+			return <svg width={w} height={h}>
+				<text x={16} y={31} fill="#26223b" fontSize={21} fontWeight={650} fontFamily="tldraw_draw, system-ui">{title}</text>
+				<g transform={`translate(${(w - 468 * scale) / 2} 40) scale(${scale})`}><MotionDiagram config={config} /></g>
+				<text x={16} y={h - 22} fill="#625a73" fontSize={14} fontFamily="system-ui">Gravity {config.gravity} m/s²</text>
+			</svg>
+		}
 		return <svg width={w} height={h}>
 			<rect width={w} height={h} rx={14} fill="#fff" stroke="#ddd4e9" />
 			<text x={16} y={33} fill="#26223b" fontSize={19} fontWeight={650} fontFamily="system-ui">{title}</text>
-			<g transform="translate(14 53)">{config.kind === 'graph' ? <GraphPlot config={config} /> : <MotionDiagram config={config} />}</g>
-			{config.kind === 'graph' ? config.expressions.map((expression, index) => <text key={index} x={16} y={303 + index * 23}
-				fontSize={14} fill="#625a73" fontFamily="monospace">{expression.slice(0, 52)}</text>)
-				: <text x={16} y={303} fill="#625a73" fontSize={14} fontFamily="system-ui">Gravity: {config.gravity} m/s²</text>}
+			<g transform="translate(14 53)"><GraphPlot config={config} /></g>
+			{config.expressions.map((expression, index) => <text key={index} x={16} y={303 + index * 23}
+				fontSize={14} fill="#625a73" fontFamily="monospace">{expression.slice(0, 52)}</text>)}
 		</svg>
 	}
 }
@@ -52,12 +62,12 @@ function InteractiveView({ shape, editor }: { shape: InteractiveShape; editor: E
 		})
 	}
 	return <HTMLContainer className="app-ui" style={{ width: w, height: h }}>
-		<div className="canvas-lab" aria-label={title}>
-			<header className="lab-heading"><strong>{title}</strong><span>{config.kind === 'graph' ? 'Live graph' : 'Motion'}</span></header>
+		<div className={`canvas-lab${config.kind === 'graph' ? '' : ' canvas-lab-motion'}`} aria-label={title}>
+			<header className="lab-heading"><strong>{title}</strong>{config.kind === 'graph' && <span>Live graph</span>}</header>
 			<div className="lab-content" inert={readOnly}
 				onPointerDown={(event) => { if ((event.target as HTMLElement).closest('.lab-controls')) event.stopPropagation() }}
 				onWheel={(event) => { if ((event.target as HTMLElement).closest('.lab-controls')) event.stopPropagation() }}
-				onKeyDown={(event) => { if (event.target instanceof HTMLInputElement || event.target instanceof HTMLButtonElement) event.stopPropagation() }}>
+				onKeyDown={(event) => { if (event.target instanceof Element && event.target.closest('.lab-controls')) event.stopPropagation() }}>
 				{config.kind === 'graph' ? <GraphLab config={config} onSave={update} />
 					: <MotionLab key={config.kind} config={config} onSave={update} />}
 			</div>

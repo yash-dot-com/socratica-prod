@@ -22,7 +22,7 @@ import {
 } from 'tldraw'
 import { asColor } from './FocusedColor'
 import type { MathShape } from '../types/MathShape'
-import { LAB_HEIGHT, LAB_WIDTH, type InteractiveShape } from '../types/InteractiveShape'
+import { LAB_HEIGHT, LAB_WIDTH, MOTION_HEIGHT, type InteractiveShape } from '../types/InteractiveShape'
 import { convertFocusedFillToTldrawFill } from './FocusedFill'
 import { convertFocusedFontSizeToTldrawFontSizeAndScale } from './FocusedFontSize'
 import { FocusedGeoShapeType } from './FocusedGeoShapeType'
@@ -62,7 +62,11 @@ export function convertFocusedShapeToTldrawShape(
 				parentId: previous.parentId ?? editor.getCurrentPageId(),
 				isLocked: previous.isLocked ?? false, opacity: previous.opacity ?? 1,
 				meta: { ...previous.meta, note: focusedShape.note },
-				props: { w: LAB_WIDTH, h: LAB_HEIGHT, title: focusedShape.title, config: focusedShape.config },
+				props: {
+					w: previous.props?.w ?? LAB_WIDTH,
+					h: previous.props?.h ?? (focusedShape.config.kind === 'graph' ? LAB_HEIGHT : MOTION_HEIGHT),
+					title: focusedShape.title, config: focusedShape.config,
+				},
 			}
 			return { shape }
 		}

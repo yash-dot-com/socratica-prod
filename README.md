@@ -6,7 +6,7 @@ Socratica is a teaching notebook with a tldraw board, a tutor pane, and optional
 
 Open **Explore** to add a live graph or a physics simulation directly to the board. Try `a*x^2` and move **Change a**, or add `x` as a second curve and move **Trace x** to compare values. Graphs support up to three explicit functions of x, with an optional parameter a. Use radians for trigonometry.
 
-Projectile motion, free fall, and the small-angle pendulum start paused. Play the motion, scrub time, or change the parameters. These are ideal classroom models without air resistance or friction. The tutor can add the same panels to a lesson when changing a value or following motion helps explain the idea.
+Projectile motion, free fall, and the small-angle pendulum start paused. Drag the blue body along its path or scrub Time. You can slow playback, resize the sketch, or open **Adjust** to enter exact parameters. These are ideal classroom models without air resistance or friction. The tutor can add the same diagrams to a lesson when changing a value or following motion helps explain the idea.
 
 Interactive panels are saved canvas shapes. Remove them from a notebook before opening that notebook in an older build that predates interactive shapes.
 
@@ -26,7 +26,7 @@ If Codex CLI is installed, **Local connections** detects its account and lets yo
 
 - Run `npm run desktop:dev` to try the desktop workspace in a browser with the existing project dependencies.
 - Run `cargo tauri dev` once the Tauri v2 CLI and Rust dependencies are available. Tauri starts the local runtime for the window. Stop any separate desktop runtime first so the port is free.
-- With the project dependencies, Tauri CLI and Rust crates already available, `npm run desktop:app -- --debug --no-sign -- --locked` builds a local macOS app under `src-tauri/target/debug/bundle/macos`. Quit any development server using port 17437 before opening the app. Distribution to other Macs needs signing and notarization.
+- With the project dependencies, Tauri CLI and Rust crates already available, `npm run desktop:app -- --no-sign -- --locked` builds a local macOS app under `src-tauri/target/release/bundle/macos`. Quit any development server using port 17437 before opening the app. Distribution to other Macs needs signing and notarization.
 
 ## Local MCP tools
 

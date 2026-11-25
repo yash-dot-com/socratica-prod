@@ -3,6 +3,7 @@ import type { TLShape } from 'tldraw'
 
 export const LAB_WIDTH = 496
 export const LAB_HEIGHT = 478
+export const MOTION_HEIGHT = 398
 
 const axisLimit = z.number().min(-1000).max(1000)
 export const GraphConfigSchema = z.object({
