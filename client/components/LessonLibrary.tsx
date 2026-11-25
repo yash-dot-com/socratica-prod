@@ -5,7 +5,7 @@ import { useAgent } from '../agent/TldrawAgentAppProvider'
 import { BoardReferences } from './chat-history/BoardReferences'
 import { Button } from './ui/button'
 
-export function LessonLibrary() {
+export function LessonLibrary({ onAsk }: { onAsk?(): void } = {}) {
 	const agent = useAgent()
 	const panel = useValue('lesson library panel', () => agent.teaching.getPanel(), [agent])
 	const lessons = useValue('notebook lesson records', () => agent.teaching.getLibrary(), [agent])
@@ -62,7 +62,7 @@ export function LessonLibrary() {
 						{!!references.find((entry) => entry.stepId === step.id)?.references.length && <BoardReferences references={references.find((entry) => entry.stepId === step.id)!.references} onNavigate={navigate} />}
 						<div className="saved-lesson-actions">
 							<Button type="button" variant="outline" size="xs" disabled={generating} onClick={() => run(() => agent.teaching.replayLesson(record.id, index))}><Play />Play from here</Button>
-							<Button type="button" variant="ghost" size="xs" disabled={generating} onClick={() => run(() => { agent.voice.cancelReply(); agent.teaching.askAboutLesson(record.id, index); if (!agent.voice.getState().active) void agent.voice.start() })}><MessageCircle />Ask about this</Button>
+							<Button type="button" variant="ghost" size="xs" disabled={generating} onClick={() => run(() => { agent.voice.cancelReply(); agent.teaching.askAboutLesson(record.id, index); onAsk?.() })}><MessageCircle />Ask about this</Button>
 						</div>
 					</div></details>
 				</li>)}</ol>

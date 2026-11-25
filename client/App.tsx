@@ -12,7 +12,6 @@ import {
 	TldrawAgentAppContextProvider,
 	TldrawAgentAppProvider,
 } from './agent/TldrawAgentAppProvider'
-import { HandsFreeExperience } from './components/HandsFreeExperience'
 import { ChatPanel } from './components/ChatPanel'
 import { NotebookSplitLayout } from './components/NotebookSplitLayout'
 import { ChatPanelFallback } from './components/ChatPanelFallback'
@@ -56,7 +55,7 @@ const overrides: TLUiOverrides = {
 	},
 }
 
-function NotebookEditor({ notebook, onReady, onNewNotebook }: NotebookEditorProps) {
+function NotebookEditor({ notebook, onReady }: NotebookEditorProps) {
 	const [app, setApp] = useState<TldrawAgentApp | null>(null)
 
 	const handleMount = useCallback((instance: TldrawAgentApp) => {
@@ -94,12 +93,11 @@ function NotebookEditor({ notebook, onReady, onNewNotebook }: NotebookEditorProp
 					>
 						<TldrawAgentAppProvider persistenceKey={conversationKey(notebook.id)} onMount={handleMount} onUnmount={handleUnmount} />
 					</Tldraw>
-					{app && <TldrawAgentAppContextProvider app={app}><HandsFreeExperience /></TldrawAgentAppContextProvider>}
 				</div>
 				<ErrorBoundary fallback={ChatPanelFallback}>
 					{app && (
 						<TldrawAgentAppContextProvider app={app}>
-							<ChatPanel onNewNotebook={onNewNotebook} />
+							<ChatPanel />
 						</TldrawAgentAppContextProvider>
 					)}
 				</ErrorBoundary>

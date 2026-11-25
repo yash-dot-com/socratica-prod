@@ -1,13 +1,11 @@
 import { FormEventHandler, useCallback, useRef, useState } from 'react'
-import { BookOpen, MessageCircle } from 'lucide-react'
 import { useValue } from 'tldraw'
 import { useAgent } from '../agent/TldrawAgentAppProvider'
 import { ChatHistory } from './chat-history/ChatHistory'
 import { ChatInput } from './ChatInput'
-import { TodoList } from './TodoList'
 import { TooltipProvider } from './ui/tooltip'
-import { Button } from './ui/button'
 import { LocalConnections } from './LocalConnections'
+import { LessonLibrary } from './LessonLibrary'
 
 export function ChatPanel({ requestedDraft }: { onNewNotebook?: () => void; forceTyping?: boolean; requestedDraft?: { id: string; text: string } }) {
 	const agent = useAgent()
@@ -15,7 +13,6 @@ export function ChatPanel({ requestedDraft }: { onNewNotebook?: () => void; forc
 	const [example, setExample] = useState<{ id: string; text: string }>()
 	const loadDraft = (text: string) => setExample({ id: crypto.randomUUID(), text })
 	const lessonPanel = useValue('conversation lesson panel', () => agent.teaching.getPanel(), [agent])
-	const toggleLessons = () => lessonPanel ? agent.teaching.closeLibrary() : agent.teaching.openLibrary()
 
 	const handleSubmit = useCallback<FormEventHandler<HTMLFormElement>>(
 		async (e) => {
@@ -48,18 +45,12 @@ export function ChatPanel({ requestedDraft }: { onNewNotebook?: () => void; forc
 
 	return (
 		<TooltipProvider>
-			<aside className="app-ui chat-panel flex min-h-0 flex-col border-r bg-background text-foreground" aria-label="Socratica chat">
-				<header className="conversation-heading">
-					<h2><MessageCircle aria-hidden="true" /> Conversation</h2>
-					<div className="flex items-center gap-1">
-						{import.meta.env.MODE === 'desktop' && <LocalConnections onUseResult={loadDraft} />}
-						<Button type="button" size="sm" variant="ghost" aria-expanded={lessonPanel !== null} aria-controls="lesson-library" onClick={toggleLessons}><BookOpen /> Lessons</Button>
-					</div>
-				</header>
-				<ChatHistory agent={agent} onExample={loadDraft} />
-				<div className="shrink-0 space-y-3 px-4 pb-4 pt-2">
-					<TodoList agent={agent} />
-					<ChatInput requestedDraft={requestedDraft ?? example} handleSubmit={handleSubmit} inputRef={inputRef} />
+			<aside className="app-ui chat-panel flex min-h-0 flex-col bg-background text-foreground" aria-label="Tutor">
+				<div className="tutor-scroll-region" hidden={!!lessonPanel}><ChatHistory agent={agent} onExample={loadDraft} /></div>
+				{lessonPanel && <LessonLibrary onAsk={() => requestAnimationFrame(() => inputRef.current?.focus())} />}
+				<div className="composer-tray">
+					<ChatInput requestedDraft={requestedDraft ?? example} handleSubmit={handleSubmit} inputRef={inputRef}
+						connections={import.meta.env.MODE === 'desktop' ? <LocalConnections onUseResult={loadDraft} /> : null} />
 				</div>
 			</aside>
 		</TooltipProvider>

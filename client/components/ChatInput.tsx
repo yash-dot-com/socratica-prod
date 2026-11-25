@@ -1,4 +1,4 @@
-import { FormEventHandler, useEffect, useState } from 'react'
+import { FormEventHandler, ReactNode, useEffect, useState } from 'react'
 import { ArrowUp, AtSign, Brain, ChevronDown, MousePointer2, Scan, Square } from 'lucide-react'
 import { useValue } from 'tldraw'
 import { AGENT_MODEL_DEFINITIONS, AgentModelName } from '../../shared/models'
@@ -13,7 +13,8 @@ import { Textarea } from './ui/textarea'
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuRadioGroup, DropdownMenuRadioItem, DropdownMenuSeparator, DropdownMenuTrigger } from './ui/dropdown-menu'
 import { Tooltip, TooltipContent, TooltipTrigger } from './ui/tooltip'
 
-export function ChatInput({ handleSubmit, inputRef, requestedDraft }: {
+export function ChatInput({ handleSubmit, inputRef, requestedDraft, connections }: {
+ connections?: ReactNode
  requestedDraft?: { id: string; text: string }
  forceTyping?: boolean
  onNewChat?: () => void
@@ -61,6 +62,7 @@ export function ChatInput({ handleSubmit, inputRef, requestedDraft }: {
        </DropdownMenuRadioGroup>
       </DropdownMenuContent>
      </DropdownMenu>
+     {connections}
     </div>
     <div className="flex items-center gap-1">
      <VoiceControls typing primary={!inputValue && !isGenerating} onToggleTyping={() => inputRef.current?.focus()} />

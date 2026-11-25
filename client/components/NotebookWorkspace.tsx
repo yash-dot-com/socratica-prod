@@ -1,5 +1,5 @@
 import { ComponentType, FormEvent, useCallback, useEffect, useRef, useState } from 'react'
-import { BookOpen, ChevronDown, File, MoreHorizontal, Plus } from 'lucide-react'
+import { BookOpen, BookOpenText, ChevronDown, File, MoreHorizontal, NotebookText, Plus, X } from 'lucide-react'
 import { PageRecordType, TLPageId, useValue } from 'tldraw'
 import { TldrawAgentApp } from '../agent/TldrawAgentApp'
 import { ACTIVE_KEY, LIBRARY_KEY, Notebook, NotebookLibrary, readLibrary, updateLibrary } from '../notebooks/library'
@@ -9,7 +9,7 @@ import { Collapsible, CollapsibleContent, CollapsibleTrigger } from './ui/collap
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from './ui/dialog'
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from './ui/dropdown-menu'
 import { Input } from './ui/input'
-import { Sidebar, SidebarContent, SidebarFooter, SidebarGroup, SidebarHeader, SidebarMenu, SidebarMenuAction, SidebarMenuButton, SidebarMenuItem, SidebarMenuSub, SidebarMenuSubButton, SidebarMenuSubItem, SidebarProvider, SidebarTrigger, useSidebar } from './ui/sidebar'
+import { Sidebar, SidebarContent, SidebarFooter, SidebarGroup, SidebarHeader, SidebarMenu, SidebarMenuAction, SidebarMenuButton, SidebarMenuItem, SidebarMenuSub, SidebarMenuSubButton, SidebarMenuSubItem, SidebarProvider, useSidebar } from './ui/sidebar'
 
 export interface NotebookEditorProps {
 	notebook: Notebook
@@ -115,7 +115,7 @@ export function NotebookWorkspace({ editor: Editor }: { editor: ComponentType<No
 			<DropdownMenu><DropdownMenuTrigger asChild><SidebarMenuAction className="notebook-row-action" aria-label={`Options for ${item.title}`}><MoreHorizontal /></SidebarMenuAction></DropdownMenuTrigger>
 				<DropdownMenuContent className="app-ui" align="start">
 					<DropdownMenuItem onSelect={() => openName({ type: 'notebook', id: item.id }, item.title)}>Rename</DropdownMenuItem>
-					<DropdownMenuItem onSelect={() => attempt(() => setLibrary(updateLibrary(localStorage, (items) => items.map((n) => n.id === item.id ? { ...n, pinned: !n.pinned } : n))))}>{item.pinned ? 'Unpin chat' : 'Pin chat'}</DropdownMenuItem>
+					<DropdownMenuItem onSelect={() => attempt(() => setLibrary(updateLibrary(localStorage, (items) => items.map((n) => n.id === item.id ? { ...n, pinned: !n.pinned } : n))))}>{item.pinned ? 'Unpin notebook' : 'Pin notebook'}</DropdownMenuItem>
 				</DropdownMenuContent>
 			</DropdownMenu>
 			{expandable ? <CollapsibleContent>{children}</CollapsibleContent> : children}
@@ -123,22 +123,15 @@ export function NotebookWorkspace({ editor: Editor }: { editor: ComponentType<No
 		return expandable ? <Collapsible key={item.id} asChild open={expandedNotebook === item.id} onOpenChange={(open) => selectNotebook(item.id, () => setExpandedNotebook(open ? item.id : null))}>{row}</Collapsible> : row
 	}
 
-	return <SidebarProvider className="notebook-workspace" style={{ '--sidebar-width': '15rem' } as React.CSSProperties}>
+	const ordered = library?.notebooks.toSorted((a, b) => Number(b.pinned) - Number(a.pinned))
+	return <SidebarProvider defaultOpen={false} className="notebook-workspace" style={{ '--sidebar-width': '14rem' } as React.CSSProperties}>
 		<Sidebar className="app-ui notebook-sidebar" aria-label="Notebook navigation">
 			<SidebarHeader className="notebook-sidebar-header gap-4 p-4">
-				<div className="flex h-9 min-w-0 items-center justify-between"><span className="text-xl font-semibold tracking-tight">Socratica<span className="text-blue-600">.</span></span><SidebarTrigger className="size-9 md:hidden" /></div>
+				<div className="flex min-w-0 items-center justify-between gap-2"><h2 className="text-base font-semibold">Notebooks</h2><CloseNotebooks /></div>
 				<Button variant="outline" className="h-10 justify-start" disabled={!app} onClick={() => openName({ type: 'create' })}><Plus />New notebook</Button>
 			</SidebarHeader>
-			<SidebarContent className="gap-4 px-4 py-2">
-				<SidebarGroup className="p-0"><Collapsible defaultOpen className="group/pinned">
-					<CollapsibleTrigger asChild><Button variant="ghost" className="notebook-section-trigger mb-1 w-full justify-start text-xs text-muted-foreground">Pinned chats<ChevronDown className="ml-auto size-4 transition-transform group-data-[state=closed]/pinned:-rotate-90" /></Button></CollapsibleTrigger>
-					<CollapsibleContent><SidebarMenu>{library?.notebooks.filter((n) => n.pinned).map((item) => notebookRow(item))}</SidebarMenu>
-						{!library?.notebooks.some((n) => n.pinned) && <p className="px-2 py-2 text-xs text-muted-foreground">No pinned chats</p>}
-					</CollapsibleContent>
-				</Collapsible></SidebarGroup>
-				<SidebarGroup className="p-0"><Collapsible defaultOpen className="group/notebooks">
-					<CollapsibleTrigger asChild><Button variant="ghost" className="notebook-section-trigger mb-1 w-full justify-start text-xs text-muted-foreground">Notebooks<ChevronDown className="ml-auto size-4 transition-transform group-data-[state=closed]/notebooks:-rotate-90" /></Button></CollapsibleTrigger>
-					<CollapsibleContent><SidebarMenu>{library?.notebooks.map((item) => notebookRow(item,
+			<SidebarContent className="px-4 py-2">
+				<SidebarGroup className="p-0"><SidebarMenu>{ordered?.map((item) => notebookRow(item,
 						active === item.id && app ? <SidebarMenuSub className="notebook-pages">
 							{pages.map((page) => <SidebarMenuSubItem key={page.id} className="group/page relative">
 								<SidebarMenuSubButton asChild isActive={currentPage === page.id} className="notebook-page-button"><button type="button" onClick={() => attempt(() => { checkpoint(); app.editor.setCurrentPage(page.id) })}><File className="size-4" /><span>{page.name}</span></button></SidebarMenuSubButton>
@@ -146,13 +139,12 @@ export function NotebookWorkspace({ editor: Editor }: { editor: ComponentType<No
 							</SidebarMenuSubItem>)}
 							<SidebarMenuSubItem><SidebarMenuSubButton asChild className="notebook-page-button"><button type="button" onClick={addPage}><Plus className="size-4" /><span>New page</span></button></SidebarMenuSubButton></SidebarMenuSubItem>
 						</SidebarMenuSub> : null, true
-					))}</SidebarMenu></CollapsibleContent>
-				</Collapsible></SidebarGroup>
+					))}</SidebarMenu></SidebarGroup>
 			</SidebarContent>
 			<SidebarFooter className="p-4 text-xs text-muted-foreground">Saved on this device</SidebarFooter>
 		</Sidebar>
-		<NavigationToggle />
 		<main className="notebook-stage">
+			<WorkspaceBar title={notebook?.title} app={app} />
 			{error && <div className="app-ui notebook-storage-error"><Alert variant="destructive"><AlertDescription>{error}</AlertDescription></Alert></div>}
 			{notebook && <Editor key={notebook.id} notebook={notebook} onReady={onReady} onNewNotebook={() => openName({ type: 'create' })} />}
 		</main>
@@ -166,10 +158,26 @@ export function NotebookWorkspace({ editor: Editor }: { editor: ComponentType<No
 		</Dialog>
 	</SidebarProvider>
 }
-function NavigationToggle() {
-	const { state, isMobile, openMobile } = useSidebar()
-	// Keep the desktop control mounted so its position animates with the sidebar.
-	// The mobile sheet has its own trigger inside the modal's focus scope.
-	if (isMobile && openMobile) return null
-	return <div className="app-ui notebook-navigation-toggle" data-sidebar-open={!isMobile && state === 'expanded'}><SidebarTrigger /></div>
+function CloseNotebooks() {
+	const { toggleSidebar } = useSidebar()
+	return <Button type="button" variant="ghost" size="icon-sm" aria-label="Close notebooks" onClick={toggleSidebar}><X /></Button>
+}
+
+function WorkspaceBar({ title, app }: { title?: string; app: TldrawAgentApp | null }) {
+	const agent = app?.agents.getAgent()
+	const lessonsOpen = useValue('study workspace lessons open', () => !!agent?.teaching.getPanel(), [agent])
+	const { open, openMobile, isMobile, toggleSidebar } = useSidebar()
+	return <header className="app-ui workspace-bar">
+		<Button type="button" variant="ghost" className="workspace-notebook" aria-label={`Notebooks. Current notebook: ${title ?? 'Socratica'}`}
+			aria-expanded={isMobile ? openMobile : open} onClick={toggleSidebar}>
+			<span className="workspace-notebook-mark"><NotebookText /></span>
+			<span className="truncate">{title ?? 'Socratica'}</span>
+			<ChevronDown className="size-3.5 opacity-65" />
+		</Button>
+		<Button type="button" variant={lessonsOpen ? 'secondary' : 'ghost'} className="workspace-lessons" disabled={!agent}
+			aria-expanded={lessonsOpen} aria-controls={lessonsOpen ? 'lesson-library' : undefined}
+			onClick={() => lessonsOpen ? agent?.teaching.closeLibrary() : agent?.teaching.openLibrary()}>
+			<BookOpenText /> Lessons
+		</Button>
+	</header>
 }

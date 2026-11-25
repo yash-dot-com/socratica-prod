@@ -2,11 +2,8 @@
 @import './shadcn.css';
 
 body { margin: 0; font-family: system-ui, sans-serif; }
-.tldraw-agent-container { position: absolute; inset: 0; display: grid; --chat-column-width: clamp(280px, var(--chat-panel-width, min(36%, 380px)), calc(100% - 320px)); grid-template-columns: var(--chat-column-width) minmax(0,1fr); grid-template-areas: "chat canvas"; }
-.chat-panel { grid-area: chat; min-width: 0; }
-.conversation-heading { flex: none; display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 10px 12px 10px 16px; border-bottom: 1px solid var(--border); }
-.conversation-heading h2 { display: flex; align-items: center; gap: 8px; font-size: 13px; font-weight: 650; }
-.conversation-heading h2 svg, .welcome-examples svg { width: 15px; height: 15px; color: var(--muted-foreground); flex: none; }
+.tldraw-agent-container { position: relative; flex: 1; min-height: 0; display: grid; --chat-column-width: clamp(280px, var(--chat-panel-width, min(36%, 380px)), calc(100% - 320px)); grid-template-columns: minmax(0,1fr) var(--chat-column-width); grid-template-areas: "canvas chat"; }
+.chat-panel { grid-area: chat; min-width: 0; border-inline-start: 1px solid var(--border); }
 .conversation-welcome { margin-block: auto; padding: 18px 4px; }
 .conversation-welcome h3 { font-size: clamp(22px, 2.2vw, 30px); line-height: 1.12; font-weight: 650; letter-spacing: -.04em; }
 .conversation-welcome p { max-width: 31ch; font-size: 13px; line-height: 1.6; margin-top: 8px; color: var(--muted-foreground); }
@@ -15,7 +12,7 @@ body { margin: 0; font-family: system-ui, sans-serif; }
 .welcome-examples button:hover { color: var(--primary); }
 .welcome-examples button:focus-visible { outline: 2px solid var(--ring); outline-offset: 2px; }
 .conversation-welcome .welcome-hint { font-size: 12px; }
-.chat-panel-resizer { position: absolute; top: 0; bottom: 0; left: var(--chat-column-width); width: 12px; transform: translateX(-50%); z-index: 35; cursor: col-resize; touch-action: none; outline: none; }
+.chat-panel-resizer { position: absolute; top: 0; bottom: 0; left: calc(100% - var(--chat-column-width)); width: 12px; transform: translateX(-50%); z-index: 35; cursor: col-resize; touch-action: none; outline: none; }
 .chat-panel-resize-knob { position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%); width: 3px; height: 28px; border-radius: 999px; background: var(--muted-foreground); opacity: 0; transition: opacity 120ms ease; pointer-events: none; }
 .chat-panel-resizer:hover .chat-panel-resize-knob,
 .chat-panel-resizer:focus-visible .chat-panel-resize-knob,
@@ -48,7 +45,7 @@ body { margin: 0; font-family: system-ui, sans-serif; }
 .agent-action-description a { text-decoration: underline; text-underline-offset: 3px; }
 @container notebook (max-width: 650px) {
  .tldraw-agent-container { grid-template-columns: minmax(0,1fr); grid-template-rows: minmax(0,1fr) minmax(0,1fr); grid-template-areas: "canvas" "chat"; }
- .chat-panel { border-right: 0; border-top: 1px solid var(--border); }
+ .chat-panel { border-inline-start: 0; border-top: 1px solid var(--border); }
  .chat-panel-resizer { display: none; }
 }
 /* Diff viewer */
@@ -93,16 +90,15 @@ body { margin: 0; font-family: system-ui, sans-serif; }
 
 /* Notebook navigation sits beside, never over, the editor. */
 .notebook-workspace { position: fixed; inset: 0; overflow: hidden; }
-.notebook-stage { position: relative; flex: 1; min-width: 0; height: 100%; container: notebook / inline-size; }
-.notebook-navigation-toggle { position: fixed; top: 16px; left: 16px; z-index: 40; width: 36px; height: 36px; border-radius: 999px; background: var(--background); box-shadow: 0 1px 3px rgb(24 24 27 / 8%), 0 3px 8px rgb(24 24 27 / 4%); transition: left 220ms cubic-bezier(.2, 0, 0, 1); }
-.notebook-navigation-toggle [data-sidebar=trigger] { width: 36px; height: 36px; }
-.notebook-navigation-toggle [data-sidebar=trigger] svg { width: 18px; height: 18px; }
-.notebook-navigation-toggle[data-sidebar-open=true] { left: calc(var(--sidebar-width) - 52px); background: var(--sidebar); }
-.notebook-workspace [data-slot=sidebar-gap], .notebook-workspace [data-slot=sidebar-container] { transition-duration: 220ms; transition-timing-function: cubic-bezier(.2, 0, 0, 1); }
-.notebook-stage .chat-history { padding-top: 48px; }
-@media (prefers-reduced-motion: reduce) {
- .notebook-navigation-toggle, .notebook-workspace [data-slot=sidebar-gap], .notebook-workspace [data-slot=sidebar-container] { transition-duration: 0ms; }
-}
+.notebook-stage { position: relative; flex: 1; min-width: 0; height: 100%; display: flex; flex-direction: column; container: notebook / inline-size; }
+.workspace-bar { display: flex; flex: none; height: 56px; align-items: center; justify-content: space-between; gap: 12px; padding: 0 16px; border-bottom: 1px solid var(--border); background: var(--background); }
+.workspace-bar .workspace-notebook { min-width: 0; padding: 0 8px 0 0; font-weight: 650; font-size: 15px; }
+.workspace-notebook-mark { display: grid; flex: none; place-items: center; width: 32px; height: 32px; border-radius: 9px; color: var(--primary); background: var(--accent); }
+.tutor-scroll-region { display: flex; flex: 1; min-height: 0; }
+.tutor-scroll-region[hidden] { display: none; }
+.composer-tray { flex: none; padding: 10px 14px 14px; }
+.notebook-workspace [data-slot=sidebar-gap], .notebook-workspace [data-slot=sidebar-container] { transition-duration: 160ms; }
+@media (prefers-reduced-motion: reduce) { .notebook-workspace [data-slot=sidebar-gap], .notebook-workspace [data-slot=sidebar-container] { transition-duration: 0ms; } }
 .notebook-storage-error { position: absolute; inset: 8px 16px auto; z-index: 60; }
 
 /* One navigation grid: 16px outer gutters, 36px rows and centred 28px actions. */
@@ -171,7 +167,7 @@ body { margin: 0; font-family: system-ui, sans-serif; }
 .dock-lesson-picker small { font-size: 11px; line-height: 18px; color: var(--muted-foreground); font-weight: 400; }
 .dock-lesson-error { margin-top: 10px; padding: 8px 4px; color: var(--destructive); font-size: 12px; }
 .board-library-launcher { position: absolute; top: 68px; left: 16px; pointer-events: auto; }
-.lesson-library { position: absolute; top: 68px; left: 16px; bottom: 92px; width: min(380px, calc(100% - 32px)); min-height: 180px; display: flex; flex-direction: column; border: 1px solid var(--border); border-radius: 20px; background: var(--background); box-shadow: var(--shadow-floating); pointer-events: auto; overflow: hidden; }
+.lesson-library { display: flex; flex: 1; min-height: 0; flex-direction: column; overflow: hidden; }
 .lesson-library-heading { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 16px 16px 10px; }
 .lesson-library-heading h2 { font-size: 16px; line-height: 24px; font-weight: 600; }
 .lesson-library-heading p { font-size: 11px; line-height: 18px; color: var(--muted-foreground); }
@@ -201,6 +197,3 @@ body { margin: 0; font-family: system-ui, sans-serif; }
 .lesson-discussion h3 { margin-bottom: 12px; font-weight: 600; }
 .lesson-discussion > div + div { margin-top: 12px; }
 .lesson-student-question { padding: 10px 12px; border-radius: 12px; background: var(--muted); }
-@container notebook (max-width: 650px) {
- .lesson-library { top: 64px; left: 12px; width: calc(100% - 24px); bottom: 92px; }
-}

@@ -18,7 +18,7 @@ export function NotebookSplitLayout({ children, collapsed = false }: { children:
 	})
 	const maxWidth = Math.max(MIN_CHAT_WIDTH, availableWidth - MIN_CANVAS_WIDTH)
 	const clampWidth = (value: number) => Math.round(Math.max(MIN_CHAT_WIDTH, Math.min(value, maxWidth)))
-	const width = clampWidth(preferredWidth ?? Math.min(380, availableWidth * 0.36))
+	const width = clampWidth(preferredWidth ?? Math.min(360, availableWidth * 0.34))
 
 	useLayoutEffect(() => {
 		const container = containerRef.current
@@ -44,13 +44,13 @@ export function NotebookSplitLayout({ children, collapsed = false }: { children:
 	const moveDrag = (event: PointerEvent<HTMLDivElement>) => {
 		const drag = dragRef.current
 		if (!drag || drag.pointerId !== event.pointerId) return
-		setPreferredWidth(clampWidth(drag.width + event.clientX - drag.x))
+		setPreferredWidth(clampWidth(drag.width + drag.x - event.clientX))
 	}
 	const finishDrag = (event: PointerEvent<HTMLDivElement>) => {
 		const drag = dragRef.current
 		if (!drag || drag.pointerId !== event.pointerId) return
 		const finalWidth = event.type === 'pointerup'
-			? clampWidth(drag.width + event.clientX - drag.x)
+			? clampWidth(drag.width + drag.x - event.clientX)
 			: width
 		setPreferredWidth(finalWidth)
 		rememberWidth(finalWidth)
@@ -60,7 +60,7 @@ export function NotebookSplitLayout({ children, collapsed = false }: { children:
 	}
 	const resizeWithKeyboard = (event: KeyboardEvent<HTMLDivElement>) => {
 		const step = event.shiftKey ? 40 : 10
-		const next = event.key === 'ArrowLeft' ? width - step : event.key === 'ArrowRight' ? width + step
+		const next = event.key === 'ArrowLeft' ? width + step : event.key === 'ArrowRight' ? width - step
 			: event.key === 'Home' ? MIN_CHAT_WIDTH : event.key === 'End' ? maxWidth : null
 		if (next === null) return
 		event.preventDefault()
