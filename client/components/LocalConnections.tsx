@@ -1,13 +1,19 @@
 import { useEffect, useRef, useState } from 'react'
+import type { AgentModelName } from '../../shared/models'
 import { Button } from './ui/button'
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from './ui/dialog'
+import { Input } from './ui/input'
 import { Textarea } from './ui/textarea'
 
 interface Connections {
 	servers: string[]
 	providers: Record<string, boolean>
 	speech: Record<string, boolean>
+	canSaveKeys: boolean
 }
+const providerLabels = { openai: 'OpenAI', anthropic: 'Anthropic', google: 'Google', sarvam: 'Sarvam', gnani: 'Gnani' }
+type Provider = keyof typeof providerLabels
+export const tutorModels = { openai: 'gpt-5.6-sol', anthropic: 'claude-sonnet-5', google: 'gemini-3.8-flash' } satisfies Record<string, AgentModelName>
 interface LocalTool {
 	name: string
 	description?: string
@@ -26,13 +32,20 @@ async function callLocal<T>(path: string, body: object | undefined, signal: Abor
 	return data
 }
 
-export function LocalConnections({ open, onOpenChange, onUseResult }: { open: boolean; onOpenChange(open: boolean): void; onUseResult(text: string): void }) {
+export const getConnectionStatus = (signal: AbortSignal) => callLocal<Connections>('status', undefined, signal)
+
+export function LocalConnections({ open, onOpenChange, onUseResult, onUseModel }: {
+	open: boolean; onOpenChange(open: boolean): void; onUseResult(text: string): void; onUseModel(model: AgentModelName): void
+}) {
 	return <Dialog open={open} onOpenChange={onOpenChange}>
-		{open && <ConnectionDialog onUseResult={(text) => { onUseResult(text); onOpenChange(false) }} />}
+		{open && <ConnectionDialog onClose={() => onOpenChange(false)} onUseModel={onUseModel}
+			onUseResult={(text) => { onUseResult(text); onOpenChange(false) }} />}
 	</Dialog>
 }
 
-function ConnectionDialog({ onUseResult }: { onUseResult(text: string): void }) {
+function ConnectionDialog({ onUseResult, onUseModel, onClose }: {
+	onUseResult(text: string): void; onUseModel(model: AgentModelName): void; onClose(): void
+}) {
 	const [settings, setSettings] = useState<Connections>()
 	const [server, setServer] = useState('')
 	const [tools, setTools] = useState<LocalTool[]>([])
@@ -48,7 +61,7 @@ function ConnectionDialog({ onUseResult }: { onUseResult(text: string): void }) 
 	useEffect(() => {
 		// Keep request cleanup tied to this dialog, including React's development remount.
 		const lookup = new AbortController()
-		void callLocal<Connections>('status', undefined, lookup.signal).then((data) => {
+		void getConnectionStatus(lookup.signal).then((data) => {
 			setSettings(data)
 			setServer(data.servers[0] ?? '')
 		}).catch((cause) => { if (!lookup.signal.aborted) setError(cause.message) })
@@ -86,15 +99,13 @@ function ConnectionDialog({ onUseResult }: { onUseResult(text: string): void }) 
 
 	return <DialogContent className="app-ui max-h-[min(720px,90dvh)] overflow-y-auto sm:max-w-lg">
 		<DialogHeader>
-			<DialogTitle>Local connections</DialogTitle>
-			<DialogDescription>Use your own provider keys and tools from MCP servers on this device.</DialogDescription>
+			<DialogTitle>Connect your tutor</DialogTitle>
+			<DialogDescription>Connect a model to ask questions, or explore the board first.</DialogDescription>
 		</DialogHeader>
 		<section className="space-y-2">
-			<h3 className="text-sm font-semibold">Provider keys</h3>
-			{settings && <p className="text-sm">{Object.entries({ ...settings.providers, ...settings.speech })
-				.filter(([, configured]) => configured).map(([key]) => ({ anthropic: 'Anthropic', google: 'Google', openai: 'OpenAI', sarvam: 'Sarvam', gnani: 'Gnani' })[key] ?? key)
-				.join(', ') || 'No keys detected'}</p>}
-			<p className="text-xs leading-5 text-muted-foreground">Add keys to <code>.dev.vars</code>, restart the local runtime, and choose a model in the composer. Your model and speech providers still receive the content they process.</p>
+			{settings?.canSaveKeys
+				? <ProviderKeyForm settings={settings} onChange={setSettings} onUseModel={onUseModel} />
+				: settings && <p className="text-sm text-muted-foreground">For development, set provider keys in <code>.dev.vars</code> and select a tutor model.</p>}
 		</section>
 		<section className="space-y-3 border-t pt-4">
 			<h3 className="text-sm font-semibold">MCP tools</h3>
@@ -131,5 +142,55 @@ function ConnectionDialog({ onUseResult }: { onUseResult(text: string): void }) 
 				<p className="text-xs text-muted-foreground">Sending the message shares the result with your selected model provider.</p>
 			</div>}
 		</section>
+		<div className="flex justify-end"><Button type="button" variant="ghost" onClick={onClose}>Back to board</Button></div>
 	</DialogContent>
+}
+
+function ProviderKeyForm({ settings, onChange, onUseModel }: {
+	settings: Connections; onChange(settings: Connections): void; onUseModel(model: AgentModelName): void
+}) {
+	const [provider, setProvider] = useState<Provider>('openai')
+	const [key, setKey] = useState('')
+	const [feedback, setFeedback] = useState('')
+	const [error, setError] = useState('')
+	const [saving, setSaving] = useState(false)
+	const request = useRef<AbortController | null>(null)
+	useEffect(() => () => request.current?.abort(), [])
+	const connected = settings.providers[provider] || settings.speech[provider]
+	const model = tutorModels[provider as keyof typeof tutorModels]
+	async function save(value: string) {
+		const controller = new AbortController()
+		request.current = controller
+		setSaving(true); setFeedback(''); setError('')
+		try {
+			await callLocal('keys', { provider, key: value }, controller.signal)
+			setKey('')
+			onChange(await getConnectionStatus(controller.signal))
+			if (value && model) onUseModel(model)
+			setFeedback(value ? `${providerLabels[provider]} key saved${model ? ' and selected for tutoring' : ''}.` : 'Key removed.')
+		} catch (cause) { if (!controller.signal.aborted) setError(cause instanceof Error ? cause.message : 'Could not save the key.') }
+		finally { if (!controller.signal.aborted) setSaving(false) }
+	}
+	return <form className="space-y-3" onSubmit={(event) => { event.preventDefault(); if (key.trim()) void save(key.trim()) }}>
+		<label className="grid gap-1 text-sm font-medium">API provider
+			<select className="rounded-md border bg-background p-2" disabled={saving} value={provider} onChange={(event) => {
+				setProvider(event.target.value as Provider); setKey(''); setFeedback(''); setError('')
+			}}>
+				{Object.entries(providerLabels).map(([id, name]) => <option key={id} value={id}>{name}{settings.providers[id] || settings.speech[id] ? ' · key saved' : ''}</option>)}
+			</select>
+		</label>
+		<div className="flex items-end gap-2">
+			<label className="grid min-w-0 flex-1 gap-1 text-sm">{connected ? 'Replace API key' : 'API key'}
+				<Input type="password" autoComplete="off" maxLength={1024} value={key} disabled={saving} onChange={(event) => setKey(event.target.value)} />
+			</label>
+			<Button type="submit" disabled={!key.trim() || saving}>{saving ? 'Saving…' : 'Save key'}</Button>
+		</div>
+		{connected && <div className="flex items-center gap-2">
+			{model && <Button type="button" variant="outline" size="sm" disabled={saving} onClick={() => { onUseModel(model); setFeedback(`${providerLabels[provider]} selected for tutoring.`) }}>Use this tutor</Button>}
+			<Button type="button" variant="ghost" size="sm" disabled={saving} onClick={() => void save('')}>Remove key</Button>
+		</div>}
+		{feedback && <p role="status" className="text-sm">{feedback}</p>}
+		{error && <p role="alert" className="text-sm text-destructive">{error}</p>}
+		<p className="text-xs text-muted-foreground">Keys are stored on this Mac. Your chosen provider processes the requests you send.</p>
+	</form>
 }

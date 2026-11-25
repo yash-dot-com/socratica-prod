@@ -20,6 +20,8 @@ With the project dependencies available, `npm run dev` opens the web development
 
 The macOS app starts its bundled Node and Cloudflare Worker runtimes when opened and shuts them down when quit. It uses `http://127.0.0.1:17437/` for the frontend, model streaming, and speech sockets. The loopback origin has its own notebook storage. Existing notebooks at `localhost:5173` retain their data there.
 
+On first launch you can save a model API key or go straight to the board. Reopen **Tutor options → Local connections** to change the provider or add a speech key. The app stores keys in a user-only settings file in its Application Support folder and applies changes to new requests immediately. Development builds continue to read `.dev.vars`.
+
 - Run `npm run desktop:dev` to try the desktop workspace in a browser with the existing project dependencies.
 - Run `cargo tauri dev` once the Tauri v2 CLI and Rust dependencies are available. Tauri starts the local runtime for the window. Stop any separate desktop runtime first so the port is free.
 - With the project dependencies, Tauri CLI and Rust crates already available, `npm run desktop:app -- --debug --no-sign -- --locked` builds a local macOS app under `src-tauri/target/debug/bundle/macos`. Quit any development server using port 17437 before opening the app. Distribution to other Macs needs signing and notarization.

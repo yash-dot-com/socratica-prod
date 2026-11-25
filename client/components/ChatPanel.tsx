@@ -1,10 +1,11 @@
 import { FormEventHandler, useCallback, useEffect, useRef, useState } from 'react'
 import { useValue } from 'tldraw'
+import { getAgentModelDefinition } from '../../shared/models'
 import { useAgent } from '../agent/TldrawAgentAppProvider'
 import { ChatHistory } from './chat-history/ChatHistory'
 import { ChatInput, type ComposerDraft } from './ChatInput'
 import { TooltipProvider } from './ui/tooltip'
-import { LocalConnections } from './LocalConnections'
+import { getConnectionStatus, LocalConnections, tutorModels } from './LocalConnections'
 import { LessonLibrary } from './LessonLibrary'
 import { TeachingControls } from './TeachingControls'
 
@@ -13,6 +14,18 @@ export function ChatPanel({ requestedDraft }: { onNewNotebook?: () => void; forc
 	const inputRef = useRef<HTMLTextAreaElement>(null)
 	const [draft, setDraft] = useState<ComposerDraft>()
 	const [connectionsOpen, setConnectionsOpen] = useState(false)
+	useEffect(() => {
+		if (import.meta.env.MODE !== 'desktop') return
+		const controller = new AbortController()
+		void getConnectionStatus(controller.signal).then((settings) => {
+			if (!settings.canSaveKeys || localStorage.getItem('socratica:connections-intro')) return
+			const selected = getAgentModelDefinition(agent.modelName.getModelName()).provider
+			const available = (Object.keys(tutorModels) as (keyof typeof tutorModels)[]).find(provider => settings.providers[provider])
+			if (available && !settings.providers[selected]) agent.modelName.setModelName(tutorModels[available])
+			if (!available) setConnectionsOpen(true)
+		}).catch(() => {})
+		return () => controller.abort()
+	}, [agent])
 	useEffect(() => { if (requestedDraft) setDraft(requestedDraft) }, [requestedDraft])
 	const lessonPanel = useValue('conversation lesson panel', () => agent.teaching.getPanel(), [agent])
 
@@ -55,7 +68,10 @@ export function ChatPanel({ requestedDraft }: { onNewNotebook?: () => void; forc
 					<ChatInput requestedDraft={draft} handleSubmit={handleSubmit} inputRef={inputRef}
 						onConnections={import.meta.env.MODE === 'desktop' ? () => setConnectionsOpen(true) : undefined} />
 				</div>
-				{import.meta.env.MODE === 'desktop' && <LocalConnections open={connectionsOpen} onOpenChange={setConnectionsOpen}
+				{import.meta.env.MODE === 'desktop' && <LocalConnections open={connectionsOpen} onOpenChange={(open) => {
+					if (!open) localStorage.setItem('socratica:connections-intro', '1')
+					setConnectionsOpen(open)
+				}} onUseModel={(model) => agent.modelName.setModelName(model)}
 					onUseResult={(text) => setDraft({ id: crypto.randomUUID(), text, append: true })} />}
 			</aside>
 		</TooltipProvider>

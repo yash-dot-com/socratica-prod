@@ -2,9 +2,11 @@ import { spawn } from 'node:child_process'
 import { createReadStream } from 'node:fs'
 import { mkdtemp, rm, stat } from 'node:fs/promises'
 import { createServer, request } from 'node:http'
-import { tmpdir } from 'node:os'
+import { homedir, tmpdir } from 'node:os'
 import { extname, join, resolve, sep } from 'node:path'
 import { fileURLToPath } from 'node:url'
+import { editKey, isObject, readObject, workerEnvironment, writePrivateObject } from './desktop-settings.mjs'
+import { createLocalConnections } from './vite-local-connections.mjs'
 
 const host = '127.0.0.1'
 const files = fileURLToPath(new URL('./client/', import.meta.url))
@@ -14,13 +16,22 @@ const types = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; ch
 const parentPort = Number(process.argv[3] ?? 17437)
 const origin = `http://${host}:${parentPort}`
 const binary = process.argv[2]
+const data = process.env.SOCRATICA_APP_DATA ?? join(homedir(), 'Library', 'Application Support', 'app.socratica.notebook')
+const settingsFile = 'providers.json'
+const workers = new Set()
 
-async function startWorker() {
+async function startWorker(settings) {
 	const directory = await mkdtemp(join(tmpdir(), 'socratic-'))
 	const socketPath = join(directory, 'w.sock')
 	const child = spawn(binary, ['serve', workerConfig, '--socket-addr', `worker=unix:${socketPath}`, '--control-fd', '3'],
-		{ stdio: ['ignore', 'ignore', 'inherit', 'pipe'] })
-	const closed = new Promise(resolve => child.once('close', () => { void rm(directory, { recursive: true, force: true }); resolve() }))
+		{ env: { PATH: process.env.PATH ?? '/usr/bin:/bin', ...workerEnvironment(settings) }, stdio: ['ignore', 'ignore', 'inherit', 'pipe'] })
+	const instance = { child, socketPath, active: 0, retired: false }
+	instance.closed = new Promise(resolve => child.once('close', () => {
+		workers.delete(instance)
+		void rm(directory, { recursive: true, force: true })
+		resolve()
+	}))
+	workers.add(instance)
 	try {
 		await new Promise((resolve, reject) => {
 			const timeout = setTimeout(() => reject(new Error('The Worker did not start.')), 10000)
@@ -30,20 +41,56 @@ async function startWorker() {
 			child.once('error', failed)
 			child.once('exit', failed)
 		})
-		return { child, socketPath, closed }
+		return instance
 	} catch (error) {
 		child.kill()
 		throw error
 	}
 }
 
-const worker = await startWorker()
+let settings = await readObject(join(data, settingsFile))
+let worker
+let keyUpdates = Promise.resolve()
+async function switchWorker(next) {
+	const candidate = await startWorker(next)
+	try { await writePrivateObject(data, settingsFile, next) }
+	catch (error) { candidate.child.kill(); throw error }
+	const previous = worker
+	setWorker(candidate)
+	settings = next
+	previous.retired = true
+	if (!previous.active) previous.child.kill()
+}
+function setWorker(instance) {
+	worker = instance
+	worker.child.once('exit', () => { if (worker === instance) void stop(1) })
+}
+setWorker(await startWorker(settings))
+const connections = createLocalConnections({
+	origin,
+	getKeys: () => workerEnvironment(settings),
+	getServers: async () => {
+		const config = await readObject(join(data, 'mcp.json'))
+		return isObject(config.mcpServers) ? config.mcpServers : {}
+	},
+	saveKey(provider, key) {
+		const update = keyUpdates.then(() => switchWorker(editKey(settings, provider, key)))
+		keyUpdates = update.catch(() => {})
+		return update
+	},
+})
 const sameOrigin = req => req.headers.origin === origin
 const validHost = req => req.headers.host === `${host}:${parentPort}`
 const canAccess = req => validHost(req) && req.headers['sec-fetch-site'] !== 'cross-site'
 
-function proxy(req, onError) {
-	const outgoing = request({ socketPath: worker.socketPath, path: req.url, method: req.method, headers: req.headers })
+function proxy(req, client, onError) {
+	const instance = worker
+	instance.active++
+	client.once('close', () => {
+		instance.active--
+		if (instance.retired && !instance.active) instance.child.kill()
+	})
+	const outgoing = request({ socketPath: instance.socketPath, path: req.url, method: req.method, headers: req.headers })
 	outgoing.on('error', onError)
 	return outgoing
 }
@@ -54,11 +101,12 @@ const server = createServer(async (req, res) => {
 	function send(status, message) { res.writeHead(status).end(message) }
 	if (!canAccess(req)) { send(403, 'Open this page from Socratica.'); return }
 	const path = req.url.split('?')[0]
+	if (path.startsWith('/api/local-connections/')) { await connections(req, res, () => send(404, 'Connection not found.')); return }
 	if (path === '/stream' || path === '/api/voice/config') {
 		if (path === '/stream' ? req.method !== 'POST' || !sameOrigin(req) : req.method !== 'GET') {
 			send(403, 'Open this connection from Socratica.'); return
 		}
-		const outgoing = proxy(req, () => res.headersSent ? res.destroy() : send(502, 'The local Worker is unavailable.'))
+		const outgoing = proxy(req, res, () => res.headersSent ? res.destroy() : send(502, 'The local Worker is unavailable.'))
 		res.on('close', () => { if (!res.writableFinished) outgoing.destroy() })
 		outgoing.on('response', incoming => {
 			res.writeHead(incoming.statusCode, incoming.headers)
@@ -90,7 +138,7 @@ server.on('upgrade', (req, socket, head) => {
 	if (!canAccess(req) || !sameOrigin(req) || req.url.split('?')[0] !== '/api/voice') {
 		socket.end('HTTP/1.1 403 Forbidden\r\nConnection: close\r\n\r\n'); return
 	}
-	const outgoing = proxy(req, () => socket.destroy())
+	const outgoing = proxy(req, socket, () => socket.destroy())
 	const writeHead = incoming => {
 		const headers = []
 		for (let index = 0; index < incoming.rawHeaders.length; index += 2) {
@@ -119,13 +167,13 @@ async function stop(code) {
 	closing = true
 	server.close()
 	server.closeAllConnections()
-	worker.child.kill()
-	await worker.closed
+	const stopping = [...workers]
+	for (const instance of stopping) instance.child.kill()
+	await Promise.all(stopping.map(instance => instance.closed))
 	process.exit(code)
 }
 for (const signal of ['SIGTERM', 'SIGINT']) process.once(signal, () => void stop(0))
 process.stdin.once('end', () => void stop(0))
 process.stdin.resume()
-worker.child.once('exit', () => void stop(1))
 server.once('error', () => { console.error('Socratica could not bind its loopback port.'); void stop(1) })
 server.listen(parentPort, host, () => console.log('ready'))
