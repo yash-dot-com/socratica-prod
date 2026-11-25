@@ -443,7 +443,6 @@ export class AgentTeachingManager extends BaseAgentManager {
 		this.patch({ status: 'playing', error: undefined })
 		try {
 			this.agent.editor.setCurrentPage(state.pageId)
-			this.clearHighlight()
 			let lastYield = performance.now()
 			for (let index = state.narrationOnlyReplay ? step.operations.length : state.operationIndex; index < step.operations.length; index++) {
 				if (generation !== this.generation) return
@@ -501,6 +500,7 @@ export class AgentTeachingManager extends BaseAgentManager {
 			this.mutate(() => applyMathMeasurements(this.agent.editor, measured))
 			const highlight = this.getState()?.highlight
 			if (highlight) this.showHighlight(highlight)
+			else this.clearHighlight()
 			// Include camera and highlight updates in the paint barrier before narration.
 			await new Promise<void>((resolve) => requestAnimationFrame(() => requestAnimationFrame(() => resolve())))
 			if (generation !== this.generation) return
@@ -622,8 +622,10 @@ export class AgentTeachingManager extends BaseAgentManager {
 		const target = getBoardReferenceTarget(this.agent.editor, reference)
 		if (!target) throw new Error('The teaching target was removed from the board.')
 		if (!this.agent.editor.getViewportPageBounds().includes(target.bounds)) {
+			const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches
 			this.agent.editor.zoomToBounds(target.bounds.clone().expandBy(64), {
-				immediate: true, inset: 40, targetZoom: Math.min(this.agent.editor.getZoomLevel(), 1),
+				...(reduceMotion ? { immediate: true } : { animation: { duration: 300 } }),
+				inset: 40, targetZoom: Math.min(this.agent.editor.getZoomLevel(), 1),
 			})
 		}
 		this.agent.editor.overlays.getOverlayUtil<AgentHighlightOverlayUtil>('agent-highlight')

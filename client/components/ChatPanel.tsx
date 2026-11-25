@@ -50,8 +50,8 @@ export function ChatPanel({ requestedDraft }: { onNewNotebook?: () => void; forc
 			<aside className="app-ui chat-panel flex min-h-0 flex-col bg-background text-foreground" aria-label="Tutor">
 				<div className="tutor-scroll-region" hidden={!!lessonPanel}><ChatHistory agent={agent} /></div>
 				{lessonPanel && <LessonLibrary onAsk={() => requestAnimationFrame(() => inputRef.current?.focus())} />}
+				{!lessonPanel && <TeachingControls />}
 				<div className="composer-tray">
-					{!lessonPanel && <TeachingControls />}
 					<ChatInput requestedDraft={draft} handleSubmit={handleSubmit} inputRef={inputRef}
 						onConnections={import.meta.env.MODE === 'desktop' ? () => setConnectionsOpen(true) : undefined} />
 				</div>

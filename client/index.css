@@ -85,7 +85,6 @@ body { margin: 0; font-family: "Avenir Next", "Segoe UI", system-ui, sans-serif;
 .notebook-stage { position: relative; flex: 1; min-width: 0; height: 100%; display: flex; flex-direction: column; container: notebook / inline-size; }
 .workspace-bar { display: flex; flex: none; height: 56px; align-items: center; justify-content: space-between; gap: 12px; padding: 0 16px; border-bottom: 1px solid var(--border); background: var(--background); }
 .workspace-bar .workspace-notebook { min-width: 0; padding: 0 8px 0 0; font-weight: 650; font-size: 15px; }
-.workspace-notebook-mark { display: grid; flex: none; place-items: center; width: 32px; height: 32px; border-radius: 9px; color: var(--primary); background: var(--accent); }
 .tutor-scroll-region { display: flex; flex: 1; min-height: 0; }
 .tutor-scroll-region[hidden] { display: none; }
 .composer-tray { flex: none; padding: 10px 14px 14px; }
@@ -118,12 +117,15 @@ body { margin: 0; font-family: "Avenir Next", "Segoe UI", system-ui, sans-serif;
 .math-shape-editor { pointer-events: all; min-width: 280px; width: 100%; min-height: 96px; padding: 12px; border: 1px solid var(--ring); border-radius: 10px; background: var(--background); color: var(--foreground); box-shadow: var(--shadow-floating); outline: 2px solid var(--ring); outline-offset: 2px; font: 14px/1.5 monospace; resize: vertical; }
 
 /* One composer surface for voice, typing and lesson playback. */
-.active-lesson { margin-bottom: 10px; border-radius: 12px; padding: 10px 8px 8px 12px; background: var(--accent); }
+.active-lesson-slot { flex: none; max-block-size: 47%; margin: 0 14px 3px; overflow-y: auto; overscroll-behavior: contain; border-radius: 12px; scrollbar-width: thin; }
+.active-lesson-slot:focus-visible { outline: 2px solid var(--ring); outline-offset: 2px; }
+.active-lesson { padding: 12px 11px; background: var(--accent); }
+@media (prefers-reduced-motion: no-preference) { .active-lesson-slot { transition: block-size 240ms cubic-bezier(.2, 0, 0, 1); } }
 .composer-lesson-row { display: flex; align-items: center; gap: 4px; min-width: 0; }
 .active-lesson-copy { flex: 1; min-width: 0; }
-.active-lesson-copy > span { display: block; color: var(--muted-foreground); font-size: 11px; }
-.active-lesson-copy > strong { display: block; margin-top: 2px; overflow-wrap: anywhere; font-size: 13px; line-height: 1.4; }
-.active-lesson-narration { max-height: 5.7em; overflow: auto; padding: 8px 4px 2px 0; font-size: 13px; line-height: 1.5; }
+.active-lesson-copy > span { display: block; color: var(--muted-foreground); font-size: 12px; font-variant-numeric: tabular-nums; }
+.active-lesson-copy > strong { display: block; margin-top: 3px; overflow-wrap: anywhere; font-size: 15px; line-height: 1.35; }
+.active-lesson-narration { padding-top: 8px; font-size: 15px; line-height: 1.55; white-space: pre-line; overflow-wrap: anywhere; }
 .active-lesson-error { padding: 5px 4px 0 0; color: var(--destructive); font-size: 12px; }
 .composer-voice-status { padding: 7px 8px; margin-bottom: 6px; border-radius: 6px; background: var(--muted); }
 .composer-voice-status:is([data-phase=listening], [data-phase=hearing]) { background: #e8f4ef; color: #163d37; }
@@ -178,7 +180,6 @@ body { margin: 0; font-family: "Avenir Next", "Segoe UI", system-ui, sans-serif;
 
 /* Study workspace */
 .workspace-bar { height: 54px; padding-inline: 14px; background: #fff; }
-.workspace-notebook-mark { color: #fff; background: var(--primary); }
 .workspace-bar .workspace-lessons { min-height: 38px; padding-inline: 12px; }
 .tldraw-canvas .tl-theme__light { --tl-color-background: var(--study-paper); --tl-color-selected: #6746a1; }
 .tldraw-canvas:has(.study-starters) .tl-theme__light .tl-background {

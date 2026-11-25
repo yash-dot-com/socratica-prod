@@ -1,5 +1,5 @@
 import { ComponentType, FormEvent, useCallback, useEffect, useRef, useState } from 'react'
-import { BookOpen, BookOpenText, ChevronDown, File, MoreHorizontal, NotebookText, Plus, X } from 'lucide-react'
+import { BookOpen, BookOpenText, ChevronDown, File, MoreHorizontal, Plus, X } from 'lucide-react'
 import { PageRecordType, TLPageId, useValue } from 'tldraw'
 import { TldrawAgentApp } from '../agent/TldrawAgentApp'
 import { ACTIVE_KEY, LIBRARY_KEY, Notebook, NotebookLibrary, readLibrary, updateLibrary } from '../notebooks/library'
@@ -180,7 +180,6 @@ function WorkspaceBar({ title, app }: { title?: string; app: TldrawAgentApp | nu
 	return <header className="app-ui workspace-bar">
 		<Button type="button" variant="ghost" className="workspace-notebook" aria-label={`Notebooks. Current notebook: ${title ?? 'Socratica'}`}
 			aria-expanded={isMobile ? openMobile : open} onClick={toggleSidebar}>
-			<span className="workspace-notebook-mark"><NotebookText /></span>
 			<span className="truncate">{title ?? 'Socratica'}</span>
 			<ChevronDown className="size-3.5 opacity-65" />
 		</Button>
