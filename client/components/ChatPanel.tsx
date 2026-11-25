@@ -1,18 +1,19 @@
-import { FormEventHandler, useCallback, useRef, useState } from 'react'
+import { FormEventHandler, useCallback, useEffect, useRef, useState } from 'react'
 import { useValue } from 'tldraw'
 import { useAgent } from '../agent/TldrawAgentAppProvider'
 import { ChatHistory } from './chat-history/ChatHistory'
-import { ChatInput } from './ChatInput'
+import { ChatInput, type ComposerDraft } from './ChatInput'
 import { TooltipProvider } from './ui/tooltip'
 import { LocalConnections } from './LocalConnections'
 import { LessonLibrary } from './LessonLibrary'
 import { TeachingControls } from './TeachingControls'
 
-export function ChatPanel({ requestedDraft }: { onNewNotebook?: () => void; forceTyping?: boolean; requestedDraft?: { id: string; text: string } }) {
+export function ChatPanel({ requestedDraft }: { onNewNotebook?: () => void; forceTyping?: boolean; requestedDraft?: ComposerDraft }) {
 	const agent = useAgent()
 	const inputRef = useRef<HTMLTextAreaElement>(null)
-	const [example, setExample] = useState<{ id: string; text: string }>()
-	const loadDraft = (text: string) => setExample({ id: crypto.randomUUID(), text })
+	const [draft, setDraft] = useState<ComposerDraft>()
+	const [connectionsOpen, setConnectionsOpen] = useState(false)
+	useEffect(() => { if (requestedDraft) setDraft(requestedDraft) }, [requestedDraft])
 	const lessonPanel = useValue('conversation lesson panel', () => agent.teaching.getPanel(), [agent])
 
 	const handleSubmit = useCallback<FormEventHandler<HTMLFormElement>>(
@@ -47,13 +48,15 @@ export function ChatPanel({ requestedDraft }: { onNewNotebook?: () => void; forc
 	return (
 		<TooltipProvider>
 			<aside className="app-ui chat-panel flex min-h-0 flex-col bg-background text-foreground" aria-label="Tutor">
-				<div className="tutor-scroll-region" hidden={!!lessonPanel}><ChatHistory agent={agent} onExample={loadDraft} /></div>
+				<div className="tutor-scroll-region" hidden={!!lessonPanel}><ChatHistory agent={agent} /></div>
 				{lessonPanel && <LessonLibrary onAsk={() => requestAnimationFrame(() => inputRef.current?.focus())} />}
 				<div className="composer-tray">
 					{!lessonPanel && <TeachingControls />}
-					<ChatInput requestedDraft={requestedDraft ?? example} handleSubmit={handleSubmit} inputRef={inputRef}
-						connections={import.meta.env.MODE === 'desktop' ? <LocalConnections onUseResult={loadDraft} /> : null} />
+					<ChatInput requestedDraft={draft} handleSubmit={handleSubmit} inputRef={inputRef}
+						onConnections={import.meta.env.MODE === 'desktop' ? () => setConnectionsOpen(true) : undefined} />
 				</div>
+				{import.meta.env.MODE === 'desktop' && <LocalConnections open={connectionsOpen} onOpenChange={setConnectionsOpen}
+					onUseResult={(text) => setDraft({ id: crypto.randomUUID(), text, append: true })} />}
 			</aside>
 		</TooltipProvider>
 	)

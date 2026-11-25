@@ -1,9 +1,9 @@
-import { LoaderCircle, Mic, MicOff, Settings2, Square, Volume2 } from 'lucide-react'
+import { LoaderCircle, Mic, MicOff, Square, Volume2 } from 'lucide-react'
 import { useValue } from 'tldraw'
 import { VOICE_LANGUAGES, isVoiceLanguage } from '../../shared/types/Voice'
 import { useAgent } from '../agent/TldrawAgentAppProvider'
 import { Button } from './ui/button'
-import { DropdownMenu, DropdownMenuContent, DropdownMenuLabel, DropdownMenuRadioGroup, DropdownMenuRadioItem, DropdownMenuSeparator, DropdownMenuTrigger } from './ui/dropdown-menu'
+import { DropdownMenuRadioGroup, DropdownMenuRadioItem, DropdownMenuSeparator } from './ui/dropdown-menu'
 
 export function VoiceStatus({ onEditQuestion }: { onEditQuestion?(text: string): void }) {
 	const agent = useAgent()
@@ -14,13 +14,12 @@ export function VoiceStatus({ onEditQuestion }: { onEditQuestion?(text: string):
 	const text = state.muted ? 'Microphone muted'
 		: state.phase === 'connecting' ? 'Connecting voice…'
 		: state.phase === 'hearing' ? 'Listening to you…'
-		: state.phase === 'queued' ? 'Question received · waiting for the teacher…'
+		: state.phase === 'queued' ? 'Got your question'
 		: state.phase === 'thinking' ? (draft?.status === 'preparing' ? 'Preparing your lesson…'
 			: lesson?.status === 'playing' && lesson.phase === 'narration' ? 'Getting the explanation ready…' : 'Thinking…')
-		: state.phase === 'speaking' ? (lesson?.status === 'paused' ? 'Answering you · lesson paused' : 'Explaining · you can interrupt')
+		: state.phase === 'speaking' ? (lesson?.status === 'paused' ? 'Answering your question' : 'Speaking. You can interrupt.')
 		: lesson?.status === 'playing' && lesson.phase === 'board' ? 'Drawing the next step…'
-		: lesson?.status === 'waiting' ? 'Your turn · say your answer'
-		: 'Listening · ask a question'
+		: 'Listening'
 	const working = state.phase === 'connecting' || state.phase === 'thinking' || state.phase === 'queued'
 		|| lesson?.status === 'playing' && lesson.phase === 'board'
 	return <div className="composer-voice-status" data-phase={state.muted ? 'muted' : state.phase}>
@@ -37,25 +36,29 @@ export function VoiceStatus({ onEditQuestion }: { onEditQuestion?(text: string):
 	</div>
 }
 
-/** Compact controls rendered inside the existing composer toolbar. */
-export function VoiceControls({ primary = true }: { typing: boolean; onToggleTyping(): void; primary?: boolean }) {
+export function VoiceControls({ primary = true }: { typing?: boolean; onToggleTyping?(): void; primary?: boolean } = {}) {
 	const agent = useAgent()
-	const state = useValue('composer voice controls', () => agent.voice.getState(), [agent])
-	return <div className="flex shrink-0 items-center gap-1">
+	const state = useValue('composer microphone controls', () => {
+		const { active, muted, phase } = agent.voice.getState()
+		return { active, muted, connecting: phase === 'connecting' }
+	}, [agent])
+	return <div className="composer-talk">
 		{state.active ? <>
-			<Button type="button" variant={state.muted ? 'default' : 'outline'} size="icon" disabled={state.phase === 'connecting'}
+			<Button type="button" variant={state.muted ? 'secondary' : 'outline'} size="icon-lg" disabled={state.connecting}
 				aria-label={state.muted ? 'Unmute microphone' : 'Mute microphone'} title={state.muted ? 'Unmute microphone' : 'Mute microphone'}
-				aria-pressed={state.muted} onClick={() => void agent.voice.toggleMute()}>{state.muted ? <MicOff /> : <Mic />}</Button>
-			<Button type="button" variant="ghost" size="icon" aria-label="End hands-free" title="End hands-free" onClick={() => agent.voice.stop()}><Square /></Button>
-		</> : <Button type="button" variant={primary ? 'default' : 'outline'} size="icon" aria-label={state.error ? 'Reconnect voice' : 'Start hands-free'} title={state.error ? 'Reconnect voice' : 'Start hands-free'} onClick={() => void agent.voice.start()}><Mic /></Button>}
-		<DropdownMenu><DropdownMenuTrigger asChild><Button type="button" variant="ghost" size="icon-sm" aria-label="Voice settings" title="Voice settings"><Settings2 /></Button></DropdownMenuTrigger>
-			<DropdownMenuContent align="end" className="app-ui max-h-80 overflow-y-auto">
-				<DropdownMenuLabel>Spoken language</DropdownMenuLabel>
-				<DropdownMenuRadioGroup value={state.language} onValueChange={(value) => { if (isVoiceLanguage(value)) agent.voice.setLanguage(value) }}>
-					{Object.entries(VOICE_LANGUAGES).map(([code, name]) => <DropdownMenuRadioItem key={code} value={code} disabled={state.active}>{name}</DropdownMenuRadioItem>)}
-				</DropdownMenuRadioGroup>
-				{state.active && <><DropdownMenuSeparator /><p className="max-w-52 px-3 py-2 text-xs text-muted-foreground">End voice to change language. Your lesson stays saved.</p></>}
-			</DropdownMenuContent>
-		</DropdownMenu>
+				onClick={() => void agent.voice.toggleMute()}>{state.muted ? <MicOff /> : <Mic />}</Button>
+			<Button type="button" variant="ghost" size="lg" onClick={() => agent.voice.stop()}><Square />End</Button>
+		</> : <Button type="button" variant={primary ? 'secondary' : 'outline'} size="lg" onClick={() => void agent.voice.start()}><Mic />Talk</Button>}
 	</div>
+}
+
+export function VoiceLanguageChoices() {
+	const agent = useAgent()
+	const state = useValue('composer language preferences', () => agent.voice.getState(), [agent])
+	return <>
+		<DropdownMenuRadioGroup value={state.language} onValueChange={(value) => { if (isVoiceLanguage(value)) agent.voice.setLanguage(value) }}>
+			{Object.entries(VOICE_LANGUAGES).map(([code, name]) => <DropdownMenuRadioItem key={code} value={code} disabled={state.active}>{name}</DropdownMenuRadioItem>)}
+		</DropdownMenuRadioGroup>
+		{state.active && <><DropdownMenuSeparator /><p className="px-2 py-2 text-xs text-muted-foreground">End your voice session to change language.</p></>}
+	</>
 }

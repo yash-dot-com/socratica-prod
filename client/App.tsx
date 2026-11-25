@@ -1,11 +1,14 @@
 import { useCallback, useMemo, useState } from 'react'
 import {
 	DefaultSizeStyle,
+	DefaultStylePanel,
 	ErrorBoundary,
 	TLComponents,
 	Tldraw,
 	TldrawUiToastsProvider,
 	TLUiOverrides,
+	useEditor,
+	useValue,
 } from 'tldraw'
 import { TldrawAgentApp } from './agent/TldrawAgentApp'
 import {
@@ -13,6 +16,8 @@ import {
 	TldrawAgentAppProvider,
 } from './agent/TldrawAgentAppProvider'
 import { ChatPanel } from './components/ChatPanel'
+import type { ComposerDraft } from './components/ChatInput'
+import { StudyStarters } from './components/StudyStarters'
 import { NotebookSplitLayout } from './components/NotebookSplitLayout'
 import { ChatPanelFallback } from './components/ChatPanelFallback'
 import { NotebookWorkspace, NotebookEditorProps } from './components/NotebookWorkspace'
@@ -57,6 +62,7 @@ const overrides: TLUiOverrides = {
 
 function NotebookEditor({ notebook, onReady }: NotebookEditorProps) {
 	const [app, setApp] = useState<TldrawAgentApp | null>(null)
+	const [draft, setDraft] = useState<ComposerDraft>()
 
 	const handleMount = useCallback((instance: TldrawAgentApp) => {
 		setApp(instance)
@@ -70,6 +76,7 @@ function NotebookEditor({ notebook, onReady }: NotebookEditorProps) {
 	// Custom components that need the agent app's React context
 	const components: TLComponents = useMemo(() => {
 		return {
+			StylePanel: ContextualStylePanel,
 			HelperButtons: () =>
 				app && (
 					<TldrawAgentAppContextProvider app={app}>
@@ -93,17 +100,27 @@ function NotebookEditor({ notebook, onReady }: NotebookEditorProps) {
 					>
 						<TldrawAgentAppProvider persistenceKey={conversationKey(notebook.id)} onMount={handleMount} onUnmount={handleUnmount} />
 					</Tldraw>
+					{app && <TldrawAgentAppContextProvider app={app}>
+						<StudyStarters onChoose={(text) => setDraft({ id: crypto.randomUUID(), text, append: true })} />
+					</TldrawAgentAppContextProvider>}
 				</div>
 				<ErrorBoundary fallback={ChatPanelFallback}>
 					{app && (
 						<TldrawAgentAppContextProvider app={app}>
-							<ChatPanel />
+							<ChatPanel requestedDraft={draft} />
 						</TldrawAgentAppContextProvider>
 					)}
 				</ErrorBoundary>
 			</NotebookSplitLayout>
 		</TldrawUiToastsProvider>
 	)
+}
+
+function ContextualStylePanel() {
+	const editor = useEditor()
+	const visible = useValue('board style panel is relevant', () => editor.getSelectedShapeIds().length > 0
+		|| ['draw', 'geo', 'arrow', 'text', 'note', 'line', 'highlight', 'frame'].includes(editor.getCurrentToolId()), [editor])
+	return visible ? <DefaultStylePanel /> : null
 }
 
 function App() {

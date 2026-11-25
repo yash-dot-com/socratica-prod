@@ -1,10 +1,10 @@
 # Socratica
 
-Socratica is a teaching notebook with a tldraw board, conversation, and optional hands-free lessons. Start with one of the example questions, or choose a model in the composer and ask your own. Saved lessons are available from the conversation header.
+Socratica is a teaching notebook with a tldraw board, a tutor pane, and optional hands-free lessons. Pick an example on a blank board or type a question. Open **Lessons** in the workspace bar to read notes or replay a lesson. The current notebook name opens notebook and page navigation.
 
 ## Local setup
 
-Copy `.dev.vars.example` to `.dev.vars` if you do not already have one. Set the API key for the model you plan to select in the composer. For voice, configure the selected speech providers in the same file. Keys stay in the local Worker. The selected model and speech providers still process your requests over the network. See [hands-free setup](docs/HANDS_FREE.md).
+Copy `.dev.vars.example` to `.dev.vars` if you do not already have one. Set the API key for the model you plan to select under **Tutor options**. For voice, configure the selected speech providers in the same file. Keys stay in the local Worker. The selected model and speech providers still process your requests over the network. See [hands-free setup](docs/HANDS_FREE.md).
 
 With the project dependencies available, `npm run dev` opens the web development app at `http://localhost:5173/`.
 
@@ -21,7 +21,7 @@ The Tauri v2 shell loads a separate local Socratica runtime at `http://127.0.0.1
 
 Copy `.socratica-mcp.example.json` to `.socratica-mcp.json` and enter the absolute executable path and argument array for an MCP server that is already installed. Use a server you trust. It runs with your system user's permissions. The configuration and provider secrets are ignored by Git.
 
-In the desktop workspace, open **Local connections**, select a server and choose **List tools**. Select a tool, review its arguments and choose **Run tool locally**. You can inspect the output and explicitly add it to a message draft. Review the draft before sending it to the selected model. Each request starts a fresh local stdio process, with JSON-RPC initialization and a 15-second deadline. Tools are invoked by the user. Remote MCP, persistent sessions, automatic tool selection and attaching non-text media are beyond this prototype.
+In the desktop workspace, open **Tutor options → Local connections**, select a server and choose **List tools**. Select a tool, review its arguments and choose **Run tool locally**. You can inspect the output and explicitly add it to a message draft. Review the draft before sending it to the selected model. Each request starts a fresh local stdio process, with JSON-RPC initialization and a 15-second deadline. Tools are invoked by the user. Remote MCP, persistent sessions, automatic tool selection and attaching non-text media are beyond this prototype.
 
 ## Agent overview
 

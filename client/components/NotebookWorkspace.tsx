@@ -126,6 +126,7 @@ export function NotebookWorkspace({ editor: Editor }: { editor: ComponentType<No
 	const ordered = library?.notebooks.toSorted((a, b) => Number(b.pinned) - Number(a.pinned))
 	return <SidebarProvider defaultOpen={false} className="notebook-workspace" style={{ '--sidebar-width': '14rem' } as React.CSSProperties}>
 		<Sidebar className="app-ui notebook-sidebar" aria-label="Notebook navigation">
+			<NotebookNavigation>
 			<SidebarHeader className="notebook-sidebar-header gap-4 p-4">
 				<div className="flex min-w-0 items-center justify-between gap-2"><h2 className="text-base font-semibold">Notebooks</h2><CloseNotebooks /></div>
 				<Button variant="outline" className="h-10 justify-start" disabled={!app} onClick={() => openName({ type: 'create' })}><Plus />New notebook</Button>
@@ -142,6 +143,7 @@ export function NotebookWorkspace({ editor: Editor }: { editor: ComponentType<No
 					))}</SidebarMenu></SidebarGroup>
 			</SidebarContent>
 			<SidebarFooter className="p-4 text-xs text-muted-foreground">Saved on this device</SidebarFooter>
+			</NotebookNavigation>
 		</Sidebar>
 		<main className="notebook-stage">
 			<WorkspaceBar title={notebook?.title} app={app} />
@@ -159,8 +161,16 @@ export function NotebookWorkspace({ editor: Editor }: { editor: ComponentType<No
 	</SidebarProvider>
 }
 function CloseNotebooks() {
-	const { toggleSidebar } = useSidebar()
-	return <Button type="button" variant="ghost" size="icon-sm" aria-label="Close notebooks" onClick={toggleSidebar}><X /></Button>
+	const { isMobile, toggleSidebar } = useSidebar()
+	return <Button type="button" variant="ghost" size="icon-sm" aria-label="Close notebooks" onClick={() => {
+		toggleSidebar()
+		if (!isMobile) requestAnimationFrame(() => document.querySelector<HTMLButtonElement>('.workspace-notebook')?.focus())
+	}}><X /></Button>
+}
+
+function NotebookNavigation({ children }: { children: React.ReactNode }) {
+	const { open, isMobile } = useSidebar()
+	return <div className="flex h-full min-h-0 flex-col" inert={!isMobile && !open}>{children}</div>
 }
 
 function WorkspaceBar({ title, app }: { title?: string; app: TldrawAgentApp | null }) {

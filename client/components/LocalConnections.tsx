@@ -1,5 +1,4 @@
 import { useEffect, useRef, useState } from 'react'
-import { Plug } from 'lucide-react'
 import { Button } from './ui/button'
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from './ui/dialog'
 import { Textarea } from './ui/textarea'
@@ -27,11 +26,9 @@ async function callLocal<T>(path: string, body: object | undefined, signal: Abor
 	return data
 }
 
-export function LocalConnections({ onUseResult }: { onUseResult(text: string): void }) {
-	const [open, setOpen] = useState(false)
-	return <Dialog open={open} onOpenChange={setOpen}>
-		<Button type="button" variant="ghost" size="icon-sm" aria-label="Local connections" title="Local connections" onClick={() => setOpen(true)}><Plug /></Button>
-		{open && <ConnectionDialog onUseResult={(text) => { onUseResult(text); setOpen(false) }} />}
+export function LocalConnections({ open, onOpenChange, onUseResult }: { open: boolean; onOpenChange(open: boolean): void; onUseResult(text: string): void }) {
+	return <Dialog open={open} onOpenChange={onOpenChange}>
+		{open && <ConnectionDialog onUseResult={(text) => { onUseResult(text); onOpenChange(false) }} />}
 	</Dialog>
 }
 

@@ -1,9 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { ArrowUpRight, Mic } from 'lucide-react'
 import { useValue } from 'tldraw'
 import { TldrawAgent } from '../../agent/TldrawAgent'
 import { ChatHistorySection, getAgentHistorySections } from './ChatHistorySection'
-import { Button } from '../ui/button'
 
 /*
 Chat history is stored as a list of history items.
@@ -32,15 +30,9 @@ Here's an example of how the UI might look:
 
 */
 
-const examples = [
-	{ label: 'Work through an equation', prompt: 'Teach me how to solve 2x + 3 = 11. Show one step at a time and ask me a question.' },
-	{ label: 'Draw how something works', prompt: 'Draw a simple circuit with a battery, switch, and bulb. Show what changes when the switch opens.' },
-]
-
-export function ChatHistory({ agent, onExample }: { agent: TldrawAgent; onExample?(text: string): void }) {
+export function ChatHistory({ agent }: { agent: TldrawAgent; onExample?(text: string): void }) {
 	const historyItems = useValue('chatHistory', () => agent.chat.getHistory(), [agent])
 	const sections = useMemo(() => getAgentHistorySections(historyItems), [historyItems])
-	const voiceActive = useValue('quick start microphone', () => agent.voice.getState().active, [agent])
 	const historyRef = useRef<HTMLDivElement>(null)
 	const contentRef = useRef<HTMLDivElement>(null)
 	const [hasScrolled, setHasScrolled] = useState(false)
@@ -104,18 +96,10 @@ export function ChatHistory({ agent, onExample }: { agent: TldrawAgent; onExampl
 
 	return (
 		<div className="chat-history-viewport" data-scroll-top={hasScrolled}>
-		<div className="chat-history flex min-h-0 flex-1 flex-col overflow-y-auto px-4 pb-2 pt-5" role="log" aria-label="Conversation" ref={historyRef} onScroll={handleScroll}>
-			<div ref={contentRef} className="flex min-h-0 grow shrink-0 flex-col gap-6">
+		<div className="chat-history flex min-h-0 flex-1 flex-col overflow-y-auto px-4 pb-3 pt-4" role="log" aria-label="Conversation" ref={historyRef} onScroll={handleScroll}>
+			<div ref={contentRef} className="flex min-h-0 grow shrink-0 flex-col gap-5">
 			{!sections.length && <div className="conversation-welcome">
-				<h3>What are we learning?</h3>
-				<p>Tell Socratica what you want to understand. Work it through together on the board.</p>
-				{onExample && <div className="welcome-examples" aria-label="Try a question">
-					{examples.map(({ label, prompt }) => <button key={label} type="button" onClick={() => onExample(prompt)}>
-						{label}<ArrowUpRight aria-hidden="true" />
-					</button>)}
-				</div>}
-				{!voiceActive && <Button type="button" variant="secondary" size="sm" onClick={() => void agent.voice.start()}><Mic /> Start hands-free</Button>}
-				<p className="welcome-hint">In hands-free mode, speak to ask a follow-up at any time. Find saved lessons under Lessons.</p>
+				<p>Ask me to explain a drawing, check your work, or show a step another way.</p>
 			</div>}
 			{sections.map((section, i) => {
 				return (

@@ -31,13 +31,19 @@ export function ChatHistorySection({
 		return !savedLessons.some((record) => (lesson.recordId ? record.id === lesson.recordId : record.state.plan.id === lesson.planId)
 			&& record.state.plan.steps.some((step) => step.id === lesson.stepId))
 	}), agent)
+	const messages = groups.filter((group) => group.items.some(({ action }) => action._type === 'message' || action._type === 'teach'))
+	const boardEdits = groups.filter((group) => group.withDiff && !messages.includes(group))
 	return (
 		<div className="flex shrink-0 flex-col gap-4">
 			<ChatHistoryPrompt item={section.prompt} editor={agent.editor} />
-			{groups.map((group, i) => {
+			{messages.map((group, i) => {
 				return <ChatHistoryGroup key={'chat-history-group-' + i} group={group} />
 			})}
-			{loading && <div role="status" className="chat-text-detail flex items-center gap-2"><LoaderCircle className="size-3 animate-spin motion-reduce:animate-none" />{groups.length ? 'Working through your request…' : 'Reading your question…'}</div>}
+			{!!boardEdits.length && <details className="board-edit-disclosure">
+				<summary>Board edits</summary>
+				<div className="grid gap-3 pt-2">{boardEdits.map((group, index) => <ChatHistoryGroup key={index} group={group} />)}</div>
+			</details>}
+			{loading && <div role="status" className="chat-text-detail flex items-center gap-2"><LoaderCircle className="size-3 animate-spin motion-reduce:animate-none" />Working on it…</div>}
 		</div>
 	)
 }
