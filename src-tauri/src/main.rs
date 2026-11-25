@@ -8,9 +8,33 @@ use std::{
     thread,
     time::Duration,
 };
-use tauri::{Manager, RunEvent, WebviewUrl, WebviewWindowBuilder};
+use tauri::{utils::config::FrontendDist, Manager, RunEvent, WebviewUrl, WebviewWindowBuilder};
 
 struct DesktopRuntime(Child);
+
+enum Launch {
+    Starting,
+    Ready(DesktopRuntime),
+    Closed,
+}
+
+const LAUNCH_STYLE: &str = include_str!("../../public/startup.css");
+const LAUNCH_HTML: &str = include_str!("launch.html");
+
+fn launch_page(failed: bool) -> String {
+    let (message, progress) = if failed {
+        ("Could not open the library. Quit other copies of Socratica or its development server, then reopen the app.", "")
+    } else {
+        (
+            "Opening library…",
+            "<span class=\"launch-track\" aria-hidden=\"true\"></span>",
+        )
+    };
+    LAUNCH_HTML
+        .replace("__STYLE__", LAUNCH_STYLE)
+        .replace("__MESSAGE__", message)
+        .replace("__PROGRESS__", progress)
+}
 
 impl Drop for DesktopRuntime {
     fn drop(&mut self) {
@@ -67,6 +91,16 @@ impl DesktopRuntime {
 
 fn main() {
     tauri::Builder::default()
+        .register_uri_scheme_protocol("socratica-start", |_context, request| {
+            tauri::http::Response::builder()
+                .header(
+                    tauri::http::header::CONTENT_TYPE,
+                    "text/html; charset=utf-8",
+                )
+                .header(tauri::http::header::CACHE_CONTROL, "no-store")
+                .body(launch_page(request.uri().path() == "/unavailable").into_bytes())
+                .expect("static launch response")
+        })
         .setup(|app| {
             let config = &app.config().app.windows[0];
             if config.create {
@@ -74,31 +108,52 @@ fn main() {
             }
             let resources = app.path().resource_dir()?.join("desktop-runtime");
             let data = app.path().app_data_dir()?;
-            match DesktopRuntime::start(&resources, &data) {
-                Ok(runtime) => {
-                    app.manage(Mutex::new(Some(runtime)));
-                    WebviewWindowBuilder::from_config(app, config)?.build()?;
+            let Some(FrontendDist::Url(runtime_url)) = &app.config().build.frontend_dist else {
+                return Err(io::Error::other("The standalone runtime URL is missing").into());
+            };
+            let runtime_url = runtime_url.clone();
+            app.manage(Mutex::new(Launch::Starting));
+            let mut startup = config.clone();
+            startup.url = WebviewUrl::CustomProtocol("socratica-start://localhost/".parse()?);
+            let unavailable = "socratica-start://localhost/unavailable".parse::<tauri::Url>()?;
+            let window = WebviewWindowBuilder::from_config(app, &startup)?.build()?;
+            thread::spawn(move || {
+                let result = DesktopRuntime::start(&resources, &data);
+                let state = window.state::<Mutex<Launch>>();
+                let Ok(mut launch) = state.lock() else { return };
+                if matches!(*launch, Launch::Closed) {
+                    return;
                 }
-                Err(error) => {
-                    eprintln!("Socratica startup: {error}");
-                    let mut fallback = config.clone();
-                    fallback.url = WebviewUrl::External("about:blank".parse()?);
-                    WebviewWindowBuilder::from_config(app, &fallback)?
-                        .on_page_load(|window, _| {
-                            let _ = window.eval("document.body.style = 'max-width:42rem;margin:12vh auto;padding:2rem;font:18px system-ui;color:#241c36'; document.body.innerHTML = '<h1>Socratica could not start</h1><p>Quit other copies of Socratica or its development server, then open the app again.</p>'");
-                        })
-                        .build()?;
+                match result {
+                    Ok(runtime) => {
+                        *launch = Launch::Ready(runtime);
+                        drop(launch);
+                        if let Err(error) = window.navigate(runtime_url) {
+                            eprintln!("Socratica navigation: {error}");
+                            let _ = window.navigate(unavailable.clone());
+                        }
+                    }
+                    Err(error) => {
+                        drop(launch);
+                        eprintln!("Socratica startup: {error}");
+                        let _ = window.navigate(unavailable.clone());
+                    }
                 }
-            }
+            });
             Ok(())
         })
         .build(tauri::generate_context!())
         .expect("could not open Socratica")
         .run(|app, event| {
             if matches!(event, RunEvent::Exit) {
-                if let Some(runtime) = app.try_state::<Mutex<Option<DesktopRuntime>>>() {
-                    if let Ok(mut slot) = runtime.lock() {
-                        drop(slot.take());
+                if let Some(launch) = app.try_state::<Mutex<Launch>>() {
+                    if let Ok(mut state) = launch.lock() {
+                        if let Launch::Ready(runtime) =
+                            std::mem::replace(&mut *state, Launch::Closed)
+                        {
+                            drop(state);
+                            drop(runtime);
+                        }
                     }
                 }
             }
