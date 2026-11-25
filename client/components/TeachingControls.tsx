@@ -27,7 +27,7 @@ export function TeachingControls() {
 	return <LessonStepPane stepKey={step?.id ?? draft?.id} caption={caption}>
 		<div className="composer-lesson-row">
 			<div className="active-lesson-copy">
-				<span>{caption}</span>
+				<span aria-hidden="true">{caption}</span>
 				<strong>{draft?.title ?? step?.intent}</strong>
 			</div>
 			<Button type="button" variant="secondary" size="sm" disabled={generating && !playing}
