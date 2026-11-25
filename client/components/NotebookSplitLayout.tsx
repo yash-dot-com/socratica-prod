@@ -4,7 +4,7 @@ const WIDTH_KEY = 'socratica:chat-panel-width'
 const MIN_CHAT_WIDTH = 280
 const MIN_CANVAS_WIDTH = 320
 
-export function NotebookSplitLayout({ children }: { children: ReactNode }) {
+export function NotebookSplitLayout({ children, collapsed = false }: { children: ReactNode; collapsed?: boolean }) {
 	const containerRef = useRef<HTMLDivElement>(null)
 	const dragRef = useRef<{ pointerId: number; x: number; width: number } | null>(null)
 	const [availableWidth, setAvailableWidth] = useState(0)
@@ -69,7 +69,7 @@ export function NotebookSplitLayout({ children }: { children: ReactNode }) {
 		rememberWidth(value)
 	}
 
-	return <div ref={containerRef} className="tldraw-agent-container" data-resizing={dragging || undefined}
+	return <div ref={containerRef} className="tldraw-agent-container" data-chat-collapsed={collapsed || undefined} data-resizing={dragging || undefined}
 		style={{ '--chat-panel-width': `${width}px` } as CSSProperties}>
 		{children}
 		<div className="chat-panel-resizer" role="separator" tabIndex={0} aria-label="Resize chat panel" aria-orientation="vertical"

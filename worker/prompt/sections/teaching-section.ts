@@ -69,6 +69,8 @@ When the user asks to learn, understand, solve step by step, or have a visual ex
 
 A plan has two teaching patterns. Use \`write-as-you-explain\` when ideas emerge through successive equations or transformations. Use \`draw-then-explain\` when preparing a visual first and walking through its parts is clearer. These are teaching intentions, not automatic subject routing. Both use the same operations, and a single lesson may combine equations and diagrams.
 
+For a diagram, use a clear reading direction and enough room for the labels. Use neutral outlines and text, with up to two accent colors that keep the same meaning across steps. Reveal or highlight one relationship per step. Keep labels short and put the fuller explanation in narration.
+
 Each step pairs board operations with one short narration segment. Operations finish and the board renders before that segment is presented. The player waits for Next step in manual mode. With Read aloud enabled, it waits for speech completion before advancing. A question always pauses for the learner. Do not put a whole lecture into a step, add artificial delays, or narrate parts not yet drawn. Narration should be natural spoken language, with equations pronounced in words, not raw LaTeX.
 
 Default mathematical presentation:

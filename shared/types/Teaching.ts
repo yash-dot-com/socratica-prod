@@ -1,5 +1,5 @@
 import z from 'zod'
-import type { TLPageId, TLShapeId } from 'tldraw'
+import type { TLPageId, TLShapeId, TLShape, TLBinding } from 'tldraw'
 import { FocusedShapeSchema } from '../format/FocusedShape'
 import { BoardReferenceSchema, type SavedBoardReference } from './BoardReference'
 import { SimpleShapeIdSchema } from './ids-schema'
@@ -61,6 +61,10 @@ export interface TeachingState {
 	operationFrames?: Record<string, TeachingOperationFrame>
 	narrationProgress?: { stepId: string; offset: number }
 	explainedSteps?: string[]
+	libraryId?: string
+	sourceLessonId?: string
+	initialShapeIdMap?: Record<string, string>
+	narrationOnlyReplay?: boolean
 }
 
 
@@ -80,4 +84,19 @@ export interface TeachingOperationFrame {
 	highlight: SavedBoardReference | null
 	addedIds: TLShapeId[]
 	visibility: Record<string, number>
+}
+
+export interface LessonTranscriptEntry {
+	stepId: string
+	references: SavedBoardReference[]
+}
+export interface SavedLesson {
+	id: string
+	createdAt?: number
+	progressUnknown?: boolean
+	historyStart: number
+	state: TeachingState
+	transcript: LessonTranscriptEntry[]
+	board?: { shapes: TLShape[]; bindings: TLBinding[] }
+	replayState?: TeachingState
 }

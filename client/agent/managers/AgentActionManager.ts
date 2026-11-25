@@ -117,9 +117,14 @@ export class AgentActionManager extends BaseAgentManager {
 		// Add the action to chat history
 		if (util.savesToHistory()) {
 			const lesson = this.agent.teaching.getState()
+			const prompt = action._type === 'message' && action.complete
+				? this.agent.chat.getHistory().findLast((item) => item.type === 'prompt' && item.promptSource === 'user') : undefined
+			const discussion = prompt?.type === 'prompt' ? prompt.lesson : undefined
+			const discussedPlan = discussion ? this.agent.teaching.getLibrary().find((record) => record.id === discussion.recordId)?.state.plan : undefined
 			const historyItem: ChatHistoryItem = {
 				...(action._type === 'message' && action.complete && lesson?.status === 'playing' && lesson.phase === 'narration'
-					? { lesson: { planId: lesson.plan.id, stepId: lesson.plan.steps[lesson.stepIndex].id } } : {}),
+					? { lesson: { planId: lesson.plan.id, stepId: lesson.plan.steps[lesson.stepIndex].id, recordId: lesson.libraryId, kind: 'narration' as const } }
+					: discussion && discussedPlan ? { lesson: { ...discussion, planId: discussedPlan.id, kind: 'discussion' as const } } : {}),
 				type: 'action',
 				action,
 				diff,

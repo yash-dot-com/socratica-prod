@@ -1,28 +1,27 @@
-# tldraw agent
+# Socratica
 
-This starter kit demonstrates how to build an agent that can manipulate the [tldraw](https://github.com/tldraw/tldraw) canvas.
+Socratica is a teaching notebook with a tldraw board, conversation, and optional hands-free lessons. Start with one of the example questions, or choose a model in the composer and ask your own. Saved lessons are available from the conversation header.
 
-A chat panel on the right side of the screen lets users communicate with the agent, add context, and see chat history.
+## Local setup
 
-## Environment setup
+Copy `.dev.vars.example` to `.dev.vars` if you do not already have one. Set the API key for the model you plan to select in the composer. For voice, configure the selected speech providers in the same file. Keys stay in the local Worker. The selected model and speech providers still process your requests over the network. See [hands-free setup](docs/HANDS_FREE.md).
 
-Create a `.dev.vars` file in the root directory and add API keys for any model providers you want to use.
+With the project dependencies available, `npm run dev` opens the web development app at `http://localhost:5173/`.
 
-```
-ANTHROPIC_API_KEY=your_anthropic_api_key_here
-GOOGLE_API_KEY=your_google_api_key_here
-OPENAI_API_KEY=your_openai_api_key_here
-```
+## Desktop prototype
 
-We recommend using Anthropic for best results. Get your API key from the [Anthropic dashboard](https://console.anthropic.com/settings/keys).
+The Tauri v2 shell loads a separate local Socratica runtime at `http://127.0.0.1:17437/`. It uses the same origin for the frontend, model streaming, and speech sockets. The loopback origin has its own notebook storage. Existing notebooks at `localhost:5173` retain their data there.
 
-## Local development
+- Run `npm run desktop:dev` to try the desktop workspace in a browser with the existing project dependencies.
+- Run `cargo tauri dev` once the Tauri v2 CLI and Rust dependencies are available. Tauri starts the local runtime for the window. Stop any separate desktop runtime first so the port is free.
+- To test production web assets, run `npm run desktop:build`, then `npm run desktop:serve`.
+- This is a developer prototype. The native shell and microphone permissions need verification. A standalone installer still needs a bundled runtime, portable app data and platform signing.
 
-Install dependencies with `yarn` or `npm install`.
+## Local MCP tools
 
-Run the development server with `yarn dev` or `npm run dev`.
+Copy `.socratica-mcp.example.json` to `.socratica-mcp.json` and enter the absolute executable path and argument array for an MCP server that is already installed. Use a server you trust. It runs with your system user's permissions. The configuration and provider secrets are ignored by Git.
 
-Open `http://localhost:5173/` in your browser to see the app.
+In the desktop workspace, open **Local connections**, select a server and choose **List tools**. Select a tool, review its arguments and choose **Run tool locally**. You can inspect the output and explicitly add it to a message draft. Review the draft before sending it to the selected model. Each request starts a fresh local stdio process, with JSON-RPC initialization and a 15-second deadline. Tools are invoked by the user. Remote MCP, persistent sessions, automatic tool selection and attaching non-text media are beyond this prototype.
 
 ## Agent overview
 

@@ -160,6 +160,7 @@ export class AgentAppPersistenceManager extends BaseAgentAppManager {
 			agent.debug.getDebugFlags()
 			agent.teaching.getState()
 			agent.teaching.getDraft()
+			agent.teaching.getLibrary()
 
 			// Save if not currently loading
 			if (!this.isLoadingState) {

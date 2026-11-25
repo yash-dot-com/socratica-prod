@@ -1,5 +1,7 @@
 import { isVoiceLanguage } from '../../shared/types/Voice'
 import type { Environment } from '../environment'
+import { voiceProvider } from '../voice/provider'
+import { gnaniVoice } from '../voice/gnani'
 
 function error(message: string, status: number) {
 	return Response.json({ error: message }, { status, headers: { 'Cache-Control': 'no-store' } })
@@ -11,8 +13,9 @@ export async function voice(request: Request, env: Environment): Promise<Respons
 	const origin = request.headers.get('Origin')
 	if (origin && origin !== url.origin) return error('Voice connections must come from this app.', 403)
 	if (request.method !== 'GET') return error('Method not allowed.', 405)
-	if (!env.SARVAM_API_KEY) return error('SARVAM_API_KEY is not configured on the server.', 503)
 	if (url.pathname === '/api/voice/config') {
+		try { voiceProvider(env, 'stt'); voiceProvider(env, 'tts') }
+		catch (cause) { return error((cause as Error).message, 503) }
 		return Response.json({ available: true }, { headers: { 'Cache-Control': 'no-store' } })
 	}
 	if (request.headers.get('Upgrade')?.toLowerCase() !== 'websocket') return error('A WebSocket connection is required.', 426)
@@ -20,6 +23,10 @@ export async function voice(request: Request, env: Environment): Promise<Respons
 	const channel = url.searchParams.get('channel')
 	const language = url.searchParams.get('language') ?? 'en-IN'
 	if ((channel !== 'stt' && channel !== 'tts') || !isVoiceLanguage(language)) return error('Unsupported voice settings.', 400)
+	try {
+		if (voiceProvider(env, channel) === 'gnani') return await gnaniVoice(env, channel, language)
+	} catch (cause) { return error((cause as Error).message, 503) }
+	if (!env.SARVAM_API_KEY) return error('SARVAM_API_KEY is not configured on the server.', 503)
 
 	const upstreamUrl = new URL(channel === 'stt'
 		? 'https://api.sarvam.ai/speech-to-text-realtime/ws'

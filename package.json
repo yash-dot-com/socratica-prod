@@ -12,7 +12,10 @@
 	"scripts": {
 		"build": "vite build",
 		"dev": "vite --host",
-		"preview": "vite preview"
+		"preview": "vite preview",
+		"desktop:dev": "vite --mode desktop --host 127.0.0.1 --port 17437 --strictPort",
+		"desktop:build": "vite build --mode desktop",
+		"desktop:serve": "vite preview --mode desktop --host 127.0.0.1 --port 17437 --strictPort"
 	},
 	"dependencies": {
 		"@ai-sdk/anthropic": "^2.0.80",

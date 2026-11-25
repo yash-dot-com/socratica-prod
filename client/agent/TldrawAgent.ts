@@ -26,7 +26,7 @@ import { AgentRequestManager } from './managers/AgentRequestManager'
 import { AgentTodoManager } from './managers/AgentTodoManager'
 import { AgentVoiceManager } from './managers/AgentVoiceManager'
 import { AgentTeachingManager } from './managers/AgentTeachingManager'
-import type { TeachingDraft, TeachingState } from '../../shared/types/Teaching'
+import type { SavedLesson, TeachingDraft, TeachingState } from '../../shared/types/Teaching'
 import { AgentUserActionTracker } from './managers/AgentUserActionTracker'
 
 /**
@@ -42,6 +42,7 @@ export interface PersistedAgentState {
 	debugFlags?: AgentDebugFlags
 	teaching?: TeachingState
 	teachingDraft?: TeachingDraft
+	lessonLibrary?: SavedLesson[]
 }
 
 export interface TldrawAgentOptions {
@@ -178,6 +179,7 @@ export class TldrawAgent {
 			debugFlags: this.debug.getDebugFlags(),
 			teaching: this.teaching.getState() ?? undefined,
 			teachingDraft: this.teaching.getDraft() ?? undefined,
+			lessonLibrary: this.teaching.getLibrary(),
 		}
 	}
 
@@ -208,6 +210,7 @@ export class TldrawAgent {
 		if (state.debugFlags) {
 			this.debug.setDebugFlags(state.debugFlags)
 		}
+		this.teaching.loadLibrary(state.lessonLibrary ?? [])
 	}
 
 	/**
@@ -597,6 +600,7 @@ export class TldrawAgent {
 	 */
 	private requestAgentActions(request: AgentRequest) {
 		const { editor } = this
+		const lessonContext = request.source === 'user' ? this.teaching.getQuestionContext() : null
 
 		// Add user prompt to chat history
 		const promptHistoryItem: ChatHistoryPromptItem = {
@@ -605,6 +609,7 @@ export class TldrawAgent {
 			agentFacingMessage: request.agentMessages.join('\n'),
 			userFacingMessage: request.userMessages.length > 0 ? request.userMessages.join('\n') : null,
 			contextItems: structuredClone(request.contextItems),
+			...(lessonContext ? { lesson: { recordId: lessonContext.record.id, stepId: lessonContext.record.state.plan.steps[lessonContext.stepIndex].id } } : {}),
 			selectedShapes: this.editor
 				.getSelectedShapes()
 				.map((shape) => convertTldrawShapeToFocusedShape(this.editor, structuredClone(shape))),

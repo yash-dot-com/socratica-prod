@@ -1,5 +1,5 @@
 import { atom, createShapeId, structuredClone, type TLShapeId } from 'tldraw'
-import { TeachingPlanSchema, type TeachingPlan, type TeachingState, type TeachingOperation, type TeachingDraft, type TeachingOperationFrame } from '../../../shared/types/Teaching'
+import { TeachingPlanSchema, type TeachingPlan, type TeachingState, type TeachingOperation, type TeachingDraft, type TeachingOperationFrame, type SavedLesson } from '../../../shared/types/Teaching'
 import { BoardReferenceSchema, type SavedBoardReference } from '../../../shared/types/BoardReference'
 import { AgentHelpers } from '../../AgentHelpers'
 import { getBoardReferenceTarget, saveBoardReferences } from '../../boardReferences'
@@ -7,10 +7,16 @@ import { AgentHighlightOverlayUtil } from '../../overlays/AgentHighlightOverlayU
 import { balancedTokens, writeEquationRow, prepareEquationRow, type PreparedEquationRow } from '../../teaching/equations'
 import { prepareMathShapes, applyMathMeasurements } from '../../math/prepareMathShapes'
 import type { LessonNarrator } from '../../../shared/types/Voice'
+import { captureLessonBoard, createLessonReplay } from '../../teaching/lessonLibrary'
 import { BaseAgentManager } from './BaseAgentManager'
 
 export class AgentTeachingManager extends BaseAgentManager {
 	private $state = atom<TeachingState | null>('teaching state', null)
+	private $library = atom<SavedLesson[]>('saved lesson library', [])
+	private $panel = atom<'lessons' | 'transcript' | null>('lesson library panel', null)
+	private $viewed = atom<string | null>('viewed saved lesson', null)
+	private $review = atom<{ lessonId: string; stepIndex: number } | null>('lesson question context', null)
+	private deferredLibrary: { id: string; command: 'open' | 'replay' | 'resume' | 'ask'; stepId?: string } | null = null
 	private $draft = atom<TeachingDraft | null>('lesson preparation checkpoint', null)
 	private $outline = atom<string | null>('expanded lesson outline', null)
 	private $readAloud = atom('teaching read aloud', false)
@@ -24,6 +30,167 @@ export class AgentTeachingManager extends BaseAgentManager {
 	getDraft() { return this.$draft.get() }
 	getOpenOutline() { return this.$outline.get() }
 	setOpenOutline(id: string | null) { this.$outline.set(id) }
+
+	getPanel() { return this.$panel.get() }
+	getViewedLessonId() { return this.$viewed.get() }
+	getReviewContext() { return this.$review.get() }
+	getLibrary() {
+		const active = this.getState()
+		return this.$library.get().map((record) => active?.libraryId !== record.id ? record
+			: active.sourceLessonId ? { ...record, replayState: active } : { ...record, state: active })
+	}
+	openLibrary(panel: 'lessons' | 'transcript' = 'lessons', id?: string) {
+		this.$viewed.set(id ?? this.$viewed.get() ?? this.getState()?.libraryId ?? this.getLibrary()[0]?.id ?? null)
+		this.$panel.set(panel)
+	}
+	closeLibrary() { this.$panel.set(null) }
+
+	private transcript(state: TeachingState, historyStart: number, end?: number) {
+		const history = this.agent.chat.getHistory().slice(historyStart, end)
+		return state.plan.steps.map((step) => {
+			const text = step.narration + (step.question ? `\n\n${step.question}` : '')
+			const item = history.findLast((item) => item.type === 'action' && item.action._type === 'message'
+				&& item.action.complete && (item.lesson?.recordId === state.libraryId || (!item.lesson?.recordId && item.action.text === text))
+				&& (!item.lesson || item.lesson.stepId === step.id) && (!item.lesson?.kind || item.lesson.kind === 'narration'))
+			return { stepId: step.id, references: item?.type === 'action' ? item.boardReferences ?? [] : [] }
+		})
+	}
+
+	private archiveCurrent() {
+		const state = this.getState()
+		if (!state?.libraryId) return
+		this.$library.update((records) => records.map((record) => {
+			if (record.id !== state.libraryId) return record
+			if (state.sourceLessonId) return { ...record, replayState: state }
+			const transcript = this.transcript(state, record.historyStart)
+			return { ...record, state, transcript, board: this.agent.editor.isDisposed ? record.board : captureLessonBoard(this.agent.editor, state, transcript.flatMap((entry) => entry.references)) }
+		}))
+	}
+
+	loadLibrary(records: SavedLesson[]) {
+		const valid = records.filter((record) => record && typeof record.id === 'string' && TeachingPlanSchema.safeParse(record.state?.plan).success)
+		this.$library.set(valid.map((record) => ({ ...record, transcript: Array.isArray(record.transcript) ? record.transcript : [] })))
+		// Recover earlier completed teach actions without inventing completion or timestamps.
+		const history = this.agent.chat.getHistory()
+		const recovered = [...this.$library.get()]
+		history.forEach((item, index) => {
+			if (item.type !== 'action' || item.action._type !== 'teach' || !item.action.complete) return
+			if (recovered.some((record) => record.historyStart === index)) return
+			const parsed = TeachingPlanSchema.safeParse(item.action.plan)
+			if (!parsed.success) return
+			const id = `saved-${index}-${parsed.data.id}`
+			const active = this.getState()
+			const useActive = active?.plan.id === parsed.data.id && !active.libraryId && history.findLastIndex((entry) => entry.type === 'action' && entry.action._type === 'teach' && entry.action.complete && entry.action.plan.id === active.plan.id) === index
+			const later = history.findIndex((entry, i) => i > index && entry.type === 'action' && entry.action._type === 'teach')
+			const messages = history.slice(index + 1, later < 0 ? undefined : later)
+			const references = messages.flatMap((entry) => entry.type === 'action' ? entry.boardReferences ?? [] : [])
+			const state: TeachingState = useActive && active ? { ...active, libraryId: id } : {
+				plan: parsed.data, libraryId: id, pageId: references[0]?.pageId ?? this.agent.editor.getCurrentPageId(), offset: { x: 0, y: 0 },
+				stepIndex: 0, operationIndex: 0, status: 'paused', phase: 'board', shapeIdMap: {}, createdShapeIds: [], equations: {}, highlight: null, presentedSteps: [],
+			}
+			const transcript = this.transcript(state, index, later < 0 ? undefined : later)
+			recovered.push({ id, historyStart: index, progressUnknown: !useActive, state, transcript, board: captureLessonBoard(this.agent.editor, state, references) })
+			if (useActive) this.$state.set(state)
+		})
+		const active = this.getState()
+		if (active && !active.sourceLessonId && !recovered.some((record) => record.id === active.libraryId)) {
+			const state = { ...active, libraryId: active.libraryId ?? crypto.randomUUID() }
+			this.$state.set(state)
+			recovered.push({ id: state.libraryId, historyStart: 0, state, transcript: this.transcript(state, 0) })
+		}
+		this.$library.set(recovered.sort((a, b) => b.historyStart - a.historyStart))
+	}
+
+	getTranscript(id: string) {
+		const record = this.getLibrary().find((record) => record.id === id)
+		if (!record) return []
+		const active = this.getState()
+		return active?.libraryId === id && !active.sourceLessonId ? this.transcript(active, record.historyStart) : record.transcript
+	}
+
+	getQuestionContext() {
+		const review = this.$review.get()
+		const active = this.getState()
+		const recordId = review?.lessonId ?? active?.libraryId
+		const record = this.getLibrary().find((record) => record.id === recordId)
+		if (!record) return null
+		const stepIndex = review?.stepIndex ?? active?.stepIndex ?? 0
+		return { record, stepIndex }
+	}
+
+	private selectLesson(id: string) {
+		const record = this.getLibrary().find((record) => record.id === id)
+		if (!record) throw new Error('This saved lesson is not available.')
+		return record
+	}
+
+	resumeLesson(id: string) {
+		if (this.agent.requests.isGenerating()) return
+		this.selectLesson(id)
+		this.agent.voice.cancelReply()
+		this.pause()
+		this.archiveCurrent()
+		this.$review.set(null)
+		this.$draft.set(null)
+		const record = this.selectLesson(id)
+		const state = record.replayState?.status === 'complete' ? record.state : record.replayState ?? record.state
+		if ((record.progressUnknown && !state.sourceLessonId) || state.status === 'complete' || !this.agent.editor.getPages().some((page) => page.id === state.pageId)) { this.replayLesson(id); return }
+		this.$state.set({ ...state, status: 'paused' })
+		this.agent.editor.setCurrentPage(state.pageId)
+		this.$viewed.set(id)
+		if (!this.agent.voice.getState().active) this.$readAloud.set(true)
+		this.resume()
+	}
+
+	replayLesson(id: string, stepIndex = 0) {
+		if (this.agent.requests.isGenerating()) return
+		const record = this.selectLesson(id)
+		this.agent.voice.cancelReply()
+		this.pause()
+		this.archiveCurrent()
+		let replay = createLessonReplay(this.agent.editor, this.selectLesson(record.id))
+		this.$review.set(null)
+		this.$draft.set(null)
+		// Seek by restoring saved operations, without speaking preceding steps.
+		seek: for (let index = 0; !replay.narrationOnlyReplay && index < Math.min(stepIndex, replay.plan.steps.length); index++) {
+			for (let op = 0; op < replay.plan.steps[index].operations.length; op++) {
+				const frame = replay.operationFrames?.[`${replay.plan.steps[index].id}:${op}`]
+				if (!frame && !replay.narrationOnlyReplay) { stepIndex = index; break seek }
+				if (frame) {
+					this.$state.set(replay)
+					this.mutate(() => this.restoreFrame(frame))
+					replay = { ...replay, equations: frame.equations, shapeIdMap: frame.shapeIdMap, createdShapeIds: frame.createdShapeIds, highlight: frame.highlight }
+				}
+			}
+		}
+		this.$state.set({ ...replay, stepIndex: Math.max(0, Math.min(stepIndex, replay.plan.steps.length - 1)) })
+		this.$viewed.set(id)
+		if (!this.agent.voice.getState().active) this.$readAloud.set(true)
+		this.resume()
+	}
+
+	askAboutLesson(id: string, stepIndex = 0) {
+		this.hold()
+		const record = this.selectLesson(id)
+		const index = Math.max(0, Math.min(stepIndex, record.state.plan.steps.length - 1))
+		this.$review.set({ lessonId: id, stepIndex: index })
+		this.openLibrary('transcript', id)
+		const reference = this.getTranscript(id).find((entry) => entry.stepId === record.state.plan.steps[index].id)?.references[0]
+		if (reference && getBoardReferenceTarget(this.agent.editor, reference)) {
+			this.agent.editor.setCurrentPage(reference.pageId)
+			this.showHighlight(reference)
+		}
+	}
+
+	libraryControl(id: string, command: 'open' | 'replay' | 'resume' | 'ask', stepId?: string) {
+		const record = this.selectLesson(id)
+		const step = stepId ? record.state.plan.steps.findIndex((step) => step.id === stepId) : 0
+		if (step < 0) throw new Error('This lesson step is not available.')
+		if (this.agent.requests.isGenerating()) { this.deferredLibrary = { id, command, stepId }; return }
+		if (command === 'replay') this.replayLesson(id, step)
+		else if (command === 'resume') this.resumeLesson(id)
+		else this.askAboutLesson(id, step)
+	}
 
 	captureDraft(raw: unknown) {
 		const head = TeachingPlanSchema.pick({ id: true, title: true, strategy: true }).safeParse(raw)
@@ -88,7 +255,7 @@ export class AgentTeachingManager extends BaseAgentManager {
 			}))
 		})
 		this.patch({ stepIndex: 0, operationIndex: 0, phase: 'board', status: 'paused', equations: {},
-			shapeIdMap: {}, createdShapeIds: [], presentedSteps: [], highlight: null, error: undefined, narrationProgress: undefined, explainedSteps: [] })
+			shapeIdMap: state.initialShapeIdMap ?? {}, createdShapeIds: [], presentedSteps: [], highlight: null, error: undefined, narrationProgress: undefined, explainedSteps: [] })
 		this.resume()
 	}
 
@@ -118,13 +285,21 @@ export class AgentTeachingManager extends BaseAgentManager {
 			throw new Error('Teaching step IDs must be unique.')
 		}
 		this.pause()
+		this.archiveCurrent()
+		this.$review.set(null)
 		this.$draft.set(null)
 		this.clearHighlight()
-		this.$state.set({ plan: parsed, pageId: this.agent.editor.getCurrentPageId(),
+		const libraryId = crypto.randomUUID()
+		const history = this.agent.chat.getHistory()
+		const last = history.at(-1)
+		const historyStart = last?.type === 'action' && !last.action.complete ? history.length - 1 : history.length
+		this.$state.set({ plan: parsed, libraryId, pageId: this.agent.editor.getCurrentPageId(),
 			offset: { ...helpers.offset }, stepIndex: 0, operationIndex: 0,
 			status: 'queued', phase: 'board', shapeIdMap: {}, createdShapeIds: [],
 			equations: {}, highlight: null, presentedSteps: [], ownedShapeIds: [], operationFrames: {}, explainedSteps: [],
 		})
+		this.$library.update((records) => [{ id: libraryId, createdAt: Date.now(), historyStart, state: this.getState()!, transcript: [] }, ...records])
+		this.$viewed.set(libraryId)
 		if (!this.agent.requests.isGenerating()) queueMicrotask(() => this.resume())
 	}
 
@@ -132,6 +307,7 @@ export class AgentTeachingManager extends BaseAgentManager {
 		const draft = this.getDraft()
 		if (draft?.status === 'preparing') this.$draft.set({ ...draft, status: 'paused' })
 		this.deferredCommand = null
+		this.deferredLibrary = null
 		this.generation++
 		this.stopSpeech()
 		const state = this.getState()
@@ -141,11 +317,13 @@ export class AgentTeachingManager extends BaseAgentManager {
 	stop() {
 		this.pause()
 		this.$draft.set(null)
+		this.archiveCurrent()
+		this.$review.set(null)
 		this.clearHighlight()
 		this.$state.set(null)
 	}
 
-	reset() { this.stop(); this.$draft.set(null); this.$outline.set(null) }
+	reset() { this.stop(); this.$library.set([]); this.$panel.set(null); this.$draft.set(null); this.$outline.set(null) }
 	override dispose() { this.stop(); super.dispose() }
 
 	setReadAloud(value: boolean) {
@@ -157,8 +335,10 @@ export class AgentTeachingManager extends BaseAgentManager {
 	/** A temporary interruption retains any control already chosen for this request. */
 	hold() {
 		const command = this.deferredCommand
+		const library = this.deferredLibrary
 		this.pause()
 		this.deferredCommand = command
+		this.deferredLibrary = library
 	}
 
 	pauseForSpeechError(message: string) {
@@ -175,6 +355,11 @@ export class AgentTeachingManager extends BaseAgentManager {
 	}
 
 	private executeControl(command: 'pause' | 'resume' | 'next' | 'stop' | 'continue' | 'repeat' | 'restart') {
+		const review = this.$review.get()
+		if (review && command !== 'pause' && command !== 'stop') {
+			this.replayLesson(review.lessonId, command === 'restart' ? 0 : review.stepIndex)
+			return
+		}
 		if (command === 'continue') this.continueLesson()
 		else if (command === 'repeat') {
 			const state = this.getState()
@@ -188,13 +373,26 @@ export class AgentTeachingManager extends BaseAgentManager {
 	}
 
 	onRequestEnd() {
+		const library = this.deferredLibrary
+		this.deferredLibrary = null
+		if (library) {
+			this.deferredCommand = null
+			try { this.libraryControl(library.id, library.command, library.stepId) }
+			catch (error) { this.agent.onError(error) }
+			return
+		}
 		const command = this.deferredCommand
 		this.deferredCommand = null
-		if (command) this.executeControl(command)
+		if (command) {
+			try { this.executeControl(command) }
+			catch (error) { this.agent.onError(error) }
+		}
 		else if (this.getState()?.status === 'queued') this.resume()
 	}
 
 	private continueLesson() {
+		const review = this.$review.get()
+		if (review) { this.replayLesson(review.lessonId, review.stepIndex); return }
 		if (this.getDraft()) { this.resumeDraft(); return }
 		const state = this.getState()
 		if (!state) { this.resumeDraft(); return }
@@ -247,7 +445,7 @@ export class AgentTeachingManager extends BaseAgentManager {
 			this.agent.editor.setCurrentPage(state.pageId)
 			this.clearHighlight()
 			let lastYield = performance.now()
-			for (let index = state.operationIndex; index < step.operations.length; index++) {
+			for (let index = state.narrationOnlyReplay ? step.operations.length : state.operationIndex; index < step.operations.length; index++) {
 				if (generation !== this.generation) return
 				if (performance.now() - lastYield >= 8) {
 					await new Promise<void>((resolve) => setTimeout(resolve, 0))
@@ -288,6 +486,14 @@ export class AgentTeachingManager extends BaseAgentManager {
 						highlight: current.highlight, addedIds, visibility,
 					} },
 				})
+			}
+			if (state.narrationOnlyReplay && state.sourceLessonId) {
+				const original = this.getTranscript(state.sourceLessonId).find((entry) => entry.stepId === step.id)?.references[0]
+				if (original) {
+					const reference: SavedBoardReference = original.type === 'shapes' ? { ...original, pageId: state.pageId,
+						shapeIds: original.shapeIds.map((id) => createShapeId(state.initialShapeIdMap?.[id.slice(6)] ?? id.slice(6))) } : { ...original, pageId: state.pageId }
+					if (getBoardReferenceTarget(this.agent.editor, reference)) this.patch({ highlight: reference })
+				}
 			}
 			const measured = await prepareMathShapes(this.agent.editor,
 				this.getState()!.createdShapeIds.map((id) => createShapeId(id)))

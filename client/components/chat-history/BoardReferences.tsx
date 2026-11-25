@@ -6,17 +6,17 @@ import { getBoardReferenceTarget } from '../../boardReferences'
 import { AgentHighlightOverlayUtil } from '../../overlays/AgentHighlightOverlayUtil'
 import { Button } from '../ui/button'
 
-export function BoardReferences({ references }: { references: SavedBoardReference[] }) {
+export function BoardReferences({ references, onNavigate }: { references: SavedBoardReference[]; onNavigate?(): void }) {
 	return (
 		<div className="mt-3 flex flex-wrap gap-2" role="group" aria-label="Board references">
 			{references.map((reference, index) => (
-				<BoardReferenceChip key={index} reference={reference} />
+				<BoardReferenceChip key={index} reference={reference} onNavigate={onNavigate} />
 			))}
 		</div>
 	)
 }
 
-function BoardReferenceChip({ reference }: { reference: SavedBoardReference }) {
+function BoardReferenceChip({ reference, onNavigate }: { reference: SavedBoardReference; onNavigate?(): void }) {
 	const { editor } = useAgent()
 	const available = useValue('board reference available',
 		() => getBoardReferenceTarget(editor, reference) !== null, [editor, reference])
@@ -26,6 +26,7 @@ function BoardReferenceChip({ reference }: { reference: SavedBoardReference }) {
 	function navigate() {
 		const target = getBoardReferenceTarget(editor, reference)
 		if (!target) return
+		onNavigate?.()
 		const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches
 		editor.setCurrentPage(target.pageId)
 		editor.zoomToBounds(target.bounds.clone().expandBy(40), {

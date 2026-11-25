@@ -12,6 +12,7 @@ import {
 	TldrawAgentAppContextProvider,
 	TldrawAgentAppProvider,
 } from './agent/TldrawAgentAppProvider'
+import { HandsFreeExperience } from './components/HandsFreeExperience'
 import { ChatPanel } from './components/ChatPanel'
 import { NotebookSplitLayout } from './components/NotebookSplitLayout'
 import { ChatPanelFallback } from './components/ChatPanelFallback'
@@ -93,6 +94,7 @@ function NotebookEditor({ notebook, onReady, onNewNotebook }: NotebookEditorProp
 					>
 						<TldrawAgentAppProvider persistenceKey={conversationKey(notebook.id)} onMount={handleMount} onUnmount={handleUnmount} />
 					</Tldraw>
+					{app && <TldrawAgentAppContextProvider app={app}><HandsFreeExperience /></TldrawAgentAppContextProvider>}
 				</div>
 				<ErrorBoundary fallback={ChatPanelFallback}>
 					{app && (

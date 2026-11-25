@@ -1,0 +1,19 @@
+# Copy to .dev.vars and supply the keys needed by your chosen providers.
+# Never prefix speech credentials with VITE_: they belong only in the Worker.
+# Set the key for the model provider you select in the composer.
+ANTHROPIC_API_KEY=
+GOOGLE_API_KEY=
+OPENAI_API_KEY=
+
+VOICE_STT_PROVIDER=sarvam
+VOICE_TTS_PROVIDER=sarvam
+SARVAM_API_KEY=
+SARVAM_STT_MODEL=saaras:v3-realtime
+SARVAM_TTS_MODEL=bulbul:v3
+SARVAM_TTS_SPEAKER=shubh
+
+# Set either provider switch to gnani independently; keep Sarvam keys for Sarvam channels.
+GNANI_API_KEY=
+GNANI_STT_MODEL=prisma-v2.5
+# Optional Timbre v2.5 override; unset to choose a voice for the selected language.
+# GNANI_TTS_VOICE=Kaveri

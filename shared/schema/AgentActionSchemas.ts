@@ -405,3 +405,10 @@ export const VoiceControlAction = z.object({
 	_type: z.literal('voice-control'), command: z.enum(['end', 'mute', 'retry-speech']),
 }).meta({ title: 'Voice control', description: 'End hands-free mode, mute the microphone, or retry speech output while preserving the saved lesson. Use when the learner asks; do not ask them to click a control.' })
 export type VoiceControlAction = z.infer<typeof VoiceControlAction>
+
+
+export const SavedLessonAction = z.object({
+	_type: z.literal('saved-lesson'), lessonId: z.string().min(1),
+	command: z.enum(['open', 'replay', 'resume', 'ask']), stepId: z.string().optional(),
+}).meta({ title: 'Saved lesson', description: 'Open, read, replay, resume or ask about a saved lesson. Use the exact lesson ID supplied in SAVED LESSON LIBRARY. Optional stepId selects a step to replay or discuss. Do not recreate the lesson with a teach action.' })
+export type SavedLessonAction = z.infer<typeof SavedLessonAction>

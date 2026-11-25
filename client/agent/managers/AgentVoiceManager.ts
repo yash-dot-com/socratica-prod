@@ -1,9 +1,11 @@
 import { atom } from 'tldraw'
 import { VOICE_LANGUAGES, type VoiceLanguage, type VoiceState, type SpeechPlaybackOptions } from '../../../shared/types/Voice'
-import { SpeechServiceError, speechError } from '../../voice/errors'
+import { SpeechServiceError, providerSpeechError, speechError } from '../../voice/errors'
 import { SarvamSpeaker } from '../../voice/SarvamSpeaker'
 import { openVoiceSocket, pcmToBase64 } from '../../voice/socket'
 import { BaseAgentManager } from './BaseAgentManager'
+
+const TURN_SETTLE_MS = 400
 
 /** Ephemeral voice session. Only final questions enter the existing chat history. */
 export class AgentVoiceManager extends BaseAgentManager {
@@ -61,35 +63,43 @@ export class AgentVoiceManager extends BaseAgentManager {
 			// Unlock playback during the Start button gesture, before network/permission awaits.
 			const context = new AudioContext()
 			this.context = context
-			await context.resume()
-			if (session !== this.session) return
 			this.startup = new AbortController()
-			const response = await fetch('/api/voice/config', { signal: this.startup.signal })
+			const [response] = await Promise.all([
+				fetch('/api/voice/config', { signal: this.startup.signal }),
+				context.resume(),
+			])
 			if (!response.ok) {
 				const data = await response.json() as { error?: string }
 				throw new Error(data.error || 'Voice is not configured on the server.')
 			}
 			if (session !== this.session) return
-			const stream = await navigator.mediaDevices.getUserMedia({ audio: {
+			const microphone = navigator.mediaDevices.getUserMedia({ audio: {
 				channelCount: 1, echoCancellation: true, noiseSuppression: true, autoGainControl: true,
-			} })
-			if (session !== this.session) { stream.getTracks().forEach((track) => track.stop()); return }
-			this.microphone = stream
-			for (const track of stream.getTracks()) track.onended = () => {
-				if (session === this.session) this.fail(new Error('Microphone disconnected. Connect it and start again.'))
-			}
-			await context.audioWorklet.addModule(new URL('../../voice/capture.worklet.js', import.meta.url).href)
-			if (session !== this.session) return
+			} }).then((stream) => {
+				if (session === this.session) this.microphone = stream
+				else stream.getTracks().forEach((track) => track.stop())
+				return stream
+			})
+			const worklet = context.audioWorklet.addModule(new URL('../../voice/capture.worklet.js', import.meta.url).href)
 			const speaker = new SarvamSpeaker(context, this.getState().language,
 				(error) => { if (session === this.session) this.noteSpeechError(error) },
-				() => { if (session === this.session) { if (this.speechFailed) { this.speechFailed = false; this.patch({ error: null }) }; this.watchQuestion(); this.trace('audio_scheduled') } })
+				() => {
+					if (session !== this.session) return
+					this.patch({ phase: 'speaking', ...(this.speechFailed ? { error: null } : {}) })
+					this.speechFailed = false
+					this.watchQuestion()
+					this.trace('audio_scheduled')
+				})
 			this.speaker = speaker
 			// Listening must not depend on TTS availability.
 			void speaker.prepare().catch((error) => {
 				if (session === this.session && !(error instanceof Error && error.name === 'AbortError')) this.noteSpeechError(error instanceof Error ? error : new Error('Speech unavailable.'))
 			})
-			await this.connectMicrophone(session)
+			const [stream] = await Promise.all([microphone, worklet, this.connectMicrophone(session)])
 			if (session !== this.session) return
+			for (const track of stream.getTracks()) track.onended = () => {
+				if (session === this.session) this.fail(new Error('Microphone disconnected. Connect it and start again.'))
+			}
 			this.source = context.createMediaStreamSource(stream)
 			this.capture = new AudioWorkletNode(context, 'voice-capture')
 			this.silent = context.createGain()
@@ -114,7 +124,7 @@ export class AgentVoiceManager extends BaseAgentManager {
 					}
 					this.stt.socket.send(JSON.stringify({ event: 'audio_input', audio: pcmToBase64(audio) }))
 					const busy = this.speaker?.isSpeaking() || this.agent.requests.isGenerating() || this.agent.teaching.getState()?.status === 'playing'
-					if (busy && rms > Math.max(0.018, this.noiseFloor * 4)) this.loudFrames++
+					if ((busy || this.pendingSegments.length > 0) && rms > Math.max(0.018, this.noiseFloor * 4)) this.loudFrames++
 					else this.loudFrames = 0
 					if (this.loudFrames >= 3) this.speechStart()
 					if (!busy && !this.userSpeaking && rms < 0.025) this.noiseFloor = this.noiseFloor * 0.97 + rms * 0.03
@@ -177,7 +187,10 @@ export class AgentVoiceManager extends BaseAgentManager {
 	private receive(message: any) {
 		if (!this.getState().active || this.getState().muted) return
 		if (message.event === 'error') {
-			this.fail(new Error('Speech recognition stopped. Your lesson is saved; reconnect voice.'))
+			const failure = providerSpeechError(message)
+			this.fail(new Error(this.isProviderAccountError(failure)
+				? 'Your speech provider stopped listening. Check account access or quota, or continue by typing.'
+				: 'Speech recognition stopped. Your lesson is saved. Reconnect voice or continue by typing.'))
 			return
 		}
 		if (message.event === 'vad.speech_start') this.speechStart()
@@ -192,7 +205,11 @@ export class AgentVoiceManager extends BaseAgentManager {
 		this.userSpeaking = false
 		this.loudFrames = 0
 		if (text) this.pendingSegments.push(text)
-		if (!this.pendingSegments.length) { this.patch({ partial: '', phase: this.agent.requests.isGenerating() ? 'thinking' : 'listening' }); return }
+		if (!this.pendingSegments.length) {
+			this.clearUtterance()
+			this.patch({ partial: '', phase: this.agent.requests.isGenerating() ? 'thinking' : 'listening' })
+			return
+		}
 		this.utteranceId ??= crypto.randomUUID()
 		this.utteranceStartedAt ||= Date.now()
 		this.trace('transcript_final', this.utteranceId)
@@ -205,7 +222,7 @@ export class AgentVoiceManager extends BaseAgentManager {
 			const receivedAt = this.utteranceStartedAt
 			this.clearUtterance()
 			if (question && this.getState().active && !this.getState().muted) this.submitQuestion(question, id, receivedAt)
-		}, 650)
+		}, TURN_SETTLE_MS)
 	}
 
 	private clearUtterance() {
@@ -334,7 +351,7 @@ export class AgentVoiceManager extends BaseAgentManager {
 			if (turn !== this.turn || !this.getState().active || this.getState().muted || !speaker) return
 			if (kind === 'lesson' && narrationVersion !== this.narrationVersion) return
 			this.playingKind = kind
-			this.patch({ phase: 'speaking' })
+			this.patch({ phase: 'thinking' })
 			try {
 				await speaker.speak(text, options)
 				if (turn === this.turn && this.getState().active) this.patch({ phase: 'listening' })
@@ -372,13 +389,20 @@ export class AgentVoiceManager extends BaseAgentManager {
 	/** Committed user input invalidates actions; transient barge-in invalidates only audio. */
 	supersedeRequest() { this.requestVersion++; this.cancelReply() }
 
+	private isProviderAccountError(error: SpeechServiceError) {
+		return error.status === 401 || error.status === 402 || error.status === 403
+			|| /^(?:speech_http_)?40[123]$|quota|unauthori[sz]ed/i.test(error.code)
+	}
+
 	private noteSpeechError(error: Error) {
 		if (!this.getState().active) return
 		const failure = speechError(error)
 		this.speechFailed = true
 		console.warn('[voice-output]', { code: failure.code, status: failure.status, requestId: failure.requestId, message: failure.message })
 		const listening = this.microphoneReady && this.context?.state === 'running'
-		this.patch({ error: listening
+		this.patch({ error: this.isProviderAccountError(failure)
+			? `Speech output is unavailable. Check your speech provider's account access or quota.${listening ? ' The microphone is still listening.' : ''}`
+			: listening
 			? 'Speech output paused. I’m still listening — say continue to retry the lesson, or ask your question.'
 			: 'Audio output was interrupted. Return to the app or reconnect voice if it does not resume; your lesson is saved.',
 			...(!this.userSpeaking && listening ? { phase: 'listening' as const } : {}) })

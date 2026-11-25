@@ -42,7 +42,7 @@ export function LessonPlanCard({ action }: { action: Streaming<TeachAction> }) {
 		</Button></CollapsibleTrigger>
 		<CollapsibleContent><ol className="space-y-2 border-t px-3 py-3">
 			{steps.map((step, index) => {
-				const entry = messages.findLast((message) => message.lesson?.stepId === step.id || (!message.lesson && message.action._type === 'message' && message.action.text === step.narration + (step.question ? `\n\n${step.question}` : '')))
+				const entry = messages.findLast((message) => message.lesson?.kind !== 'discussion' && (message.lesson?.stepId === step.id || (!message.lesson && message.action._type === 'message' && message.action.text === step.narration + (step.question ? `\n\n${step.question}` : ''))))
 				const presented = !!entry || current?.presentedSteps.includes(step.id)
 				const completed = !!current && (current.status === 'complete' || index < current.stepIndex)
 				return <li key={step.id} className="min-w-0">

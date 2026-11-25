@@ -1,0 +1,22 @@
+{
+  "$schema": "https://schema.tauri.app/config/2",
+  "productName": "Socratica",
+  "version": "0.1.0",
+  "identifier": "app.socratica.notebook",
+  "build": {
+    "beforeDevCommand": "npm run desktop:dev",
+    "devUrl": "http://127.0.0.1:17437",
+    "frontendDist": "http://127.0.0.1:17437"
+  },
+  "app": {
+    "windows": [{
+      "label": "main",
+      "title": "Socratica",
+      "width": 1320,
+      "height": 880,
+      "minWidth": 720,
+      "minHeight": 580
+    }]
+  },
+  "bundle": { "active": false }
+}

@@ -8,3 +8,5 @@ dist/
 .env.local
 .env.*.local
 *.tsbuildinfo
+.socratica-mcp.json
+/src-tauri/target/

@@ -6,15 +6,36 @@ Start hands-free in the chat panel, allow microphone access, then ask a question
 
 Set `SARVAM_API_KEY` in `.dev.vars` locally or as a Worker secret in production. The key is never sent to the browser. Restart the development server after changing Worker variables.
 
+Sarvam remains the default for both channels. Copy `.dev.vars.example` for a speech configuration example. Set `VOICE_STT_PROVIDER` and `VOICE_TTS_PROVIDER` independently to `sarvam` or `gnani`. Mixed configurations are supported. Only the selected provider's key is required for each channel; both selected channels must be configured to start hands-free mode. Invalid provider/model settings fail explicitly instead of silently selecting another provider.
+
+For Gnani, set `GNANI_API_KEY` as a Worker secret (`npx wrangler secret put GNANI_API_KEY`) or in the ignored `.dev.vars` for local development. Provider switches and non-secret model/voice settings can go in `.dev.vars` locally or `[vars]` in `wrangler.toml` for deployment. Keep the existing Sarvam secret when a Sarvam channel is selected. Never use `VITE_` variables for speech keys. No provider credentials are included in `/api/voice/config`, browser URLs, or audio/transcript events.
+
 Optional Worker variables:
 
 | Variable | Default |
 | --- | --- |
+| `VOICE_STT_PROVIDER` | `sarvam` |
+| `VOICE_TTS_PROVIDER` | `sarvam` |
 | `SARVAM_STT_MODEL` | `saaras:v3-realtime` |
 | `SARVAM_TTS_MODEL` | `bulbul:v3` |
 | `SARVAM_TTS_SPEAKER` | `shubh` for Bulbul v3; provider default for other models |
+| `GNANI_STT_MODEL` | `prisma-v2.5`; also accepts `prisma-v3.0` |
+| `GNANI_TTS_VOICE` | A Timbre v2.5 voice matched to the selected UI language |
 
 An alternate TTS model must accept the streaming PCM configuration and use a compatible speaker ID. The Sarvam account must have access to the configured models. Use localhost or HTTPS for browser microphone access.
+
+### Gnani adapter behavior and limits
+
+All Gnani protocol translation lives in `worker/voice/gnani.ts`; provider validation lives in `worker/voice/provider.ts`. The Sarvam route retains its existing WebSocket relay, models, settings, packets and events. No browser, reasoning, agent, drawing or canvas changes are needed.
+
+- Prisma v2.5/v3.0 use the official `wss://api.vachana.ai/stt/v3/stream` API with `x-api-key-id`, model and language headers. Gnani uses the selected UI language for recognition, unlike Sarvam's automatic input-language detection. The Worker waits for `connected`, translates `speech_start` to `vad.speech_start` and `transcript` to `transcript.final`. The documented API does not emit partial transcripts; Gnani captions therefore show completed segments. `processing` is an end-of-speech acknowledgment, not a partial transcript.
+- Browser capture remains 16 kHz mono PCM16 in 50 ms / 1,600-byte packets. Only Gnani's Worker adapter reframes these into binary 32 ms / 1,024-byte frames, paced by a timer rather than sent in bursts. The queue is bounded to 200 ms and stale/backlogged audio fails the socket so the existing microphone recovery can reconnect. Reframing adds buffering latency; timer delivery depends on Worker scheduling. Closing or reconnecting discards the old queue.
+- Timbre v2.5 uses `wss://api.vachana.ai/api/v1/tts`. Each flushed text segment becomes one synthesis request, requesting raw 24 kHz mono PCM16. Ordered chunks are aggregated into a single valid WAV, followed by the existing playback-complete protocol event. This checkout's playback implementation is named `SarvamSpeaker`, rather than `AudioPlayback`; it already supports WAV and remains unchanged. Its segment ordering, cancellation, retries, language selection and actual playback-drain checks still apply. Closing during synthesis discards buffered audio and prevents late playback.
+- Default voices: English Kaveri, Hindi Nalini, Marathi Zahira, Tamil Asmita, Telugu Suhana, Kannada Saanvi, Malayalam Reshma, Bengali Kirra, Gujarati Falak, Punjabi Mehuli. `GNANI_TTS_VOICE` overrides all languages; choose a compatible Timbre v2.5 voice for the language you use. Timbre v3.0 is outside this adapter's scope.
+- WAV aggregation delays first audio until that segment finishes generating. The existing browser's 30-second generation timeout still applies. PCM buffering is limited to 120 seconds per segment and text to the existing 2,000-character socket budget. No word-level synchronization is added.
+- Gnani STT sessions have a provider limit of 15 minutes and use a 900-second idle timeout. Socket termination follows the existing bounded recovery flow; provider error events can require restarting hands-free mode. No undocumented JSON ping/end messages are forwarded to Gnani. The browser's heartbeat is consumed locally and does not extend Gnani's idle/session limits.
+
+Regression checks: `npx tsc --noEmit`, `node --test tests/*.test.mjs`, and `npm run build`. Voice tests exercise both relays with mocked WebSockets, provider selection, protocol conversion, frame cadence, WAV headers, interruption cleanup and credential redaction. Live provider calls, account/model access, pronunciation, actual audio devices and Cloudflare network timing still need verification with configured credentials. Historical testing notes below refer to earlier iterations.
 
 ## Interaction loop
 
@@ -43,16 +64,20 @@ No build, automated tests, browser tests or live provider calls were run for thi
 
 - [Sarvam realtime STT](https://docs.sarvam.ai/api-reference/speech-to-text/transcribe/realtime/ws)
 - [Sarvam streaming TTS](https://docs.sarvam.ai/api-reference/text-to-speech/stream)
+- [Gnani documentation index](https://docs.gnani.ai/llms.txt)
+- [Gnani realtime STT](https://docs.gnani.ai/api/STT/stt-websocket)
+- [Gnani realtime TTS](https://docs.gnani.ai/api/TTS/tts-websocket)
+- [Gnani voice catalog](https://docs.gnani.ai/api/TTS/available-voices)
 - [Cloudflare Worker WebSockets](https://developers.cloudflare.com/workers/examples/websockets/)
 
 
 ## Integrated composer and recovery
 
-Voice and lesson playback now share the existing composer. Starting voice collapses the textarea; Type expands it, retaining any text draft. The compact lesson row opens the collapsible outline in the conversation. Presented steps include explanations and their existing board-reference buttons. Pause/next, restart, browser Read aloud and close remain available without separate pinned cards.
+Voice and lesson playback share the existing composer. Start voice to speak or type in the same conversation. Mute and end controls stay beside the composer. The lesson row opens its outline and shows the current question when a lesson waits for an answer. Open Lessons in the conversation header for saved progress, notes and replay.
 
 New lessons record operation checkpoints. Restart reuses existing drawing objects and reveals them in sequence; it does not duplicate equation rows. Lessons saved before operation checkpoints existed retain their normal resume/next controls, with restart unavailable. New preparation checkpoints save only whole validated steps, excluding the potentially incomplete final streamed step. If interrupted, the model receives the checkpoint and original goal; completing the plan regenerates the unfinished step rather than attempting to continue broken JSON.
 
-Microphone capture now bounds its pending worklet packets to 200 ms and timestamps them. Old or missing audio triggers a fresh STT connection and a repeat-question notice. It is never flushed as a delayed question. Automatic recovery has a bounded retry count. Voice errors and ending voice release audio resources and hold lesson playback without cancelling model preparation. A finalized utterance waits a further 650 ms for another speech segment before submission. There is no transcript keyword matching.
+Microphone capture now bounds its pending worklet packets to 200 ms and timestamps them. Old or missing audio triggers a fresh STT connection and a repeat-question notice. It is never flushed as a delayed question. Automatic recovery has a bounded retry count. Voice errors and ending voice release audio resources and hold lesson playback without cancelling model preparation. A finalized utterance waits 400 ms for another speech segment before submission. Local audio onset can extend that window before the speech provider reports a new segment. There is no transcript keyword matching.
 
 Browser console `[voice]` events carry a question ID and timestamps for queued questions, agent activity and first audio scheduling. Worker terminal `[voice]` events use the same question ID for model start, first action and stream end/cancellation. The events do not log audio or transcript contents. Inspect both logs when investigating latency; audio scheduled is not proof that sound was heard.
 

@@ -7,4 +7,9 @@ export interface Environment {
 	SARVAM_STT_MODEL?: string
 	SARVAM_TTS_MODEL?: string
 	SARVAM_TTS_SPEAKER?: string
+	VOICE_STT_PROVIDER?: 'sarvam' | 'gnani'
+	VOICE_TTS_PROVIDER?: 'sarvam' | 'gnani'
+	GNANI_API_KEY?: string
+	GNANI_STT_MODEL?: 'prisma-v2.5' | 'prisma-v3.0'
+	GNANI_TTS_VOICE?: string
 }

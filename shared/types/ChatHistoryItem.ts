@@ -21,6 +21,7 @@ export interface ChatHistoryPromptItem {
 	userFacingMessage: string | null
 	contextItems: ContextItem[]
 	selectedShapes: FocusedShape[]
+	lesson?: { recordId: string; stepId: string }
 }
 
 /**
@@ -30,7 +31,7 @@ export interface ChatHistoryActionItem {
 	type: 'action'
 	action: Streaming<AgentAction>
 	boardReferences?: SavedBoardReference[]
-	lesson?: { planId: string; stepId: string }
+	lesson?: { planId: string; stepId: string; recordId?: string; kind?: 'narration' | 'discussion' }
 	diff: RecordsDiff<TLRecord>
 	acceptance: 'pending' | 'accepted' | 'rejected'
 }

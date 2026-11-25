@@ -22,7 +22,7 @@ import { SendToBackActionUtil } from '../actions/SendToBackActionUtil'
 import { SetMyViewActionUtil } from '../actions/SetMyViewActionUtil'
 import { StackActionUtil } from '../actions/StackActionUtil'
 import { ThinkActionUtil } from '../actions/ThinkActionUtil'
-import { TeachActionUtil, LessonControlActionUtil, VoiceControlActionUtil } from '../actions/TeachActionUtil'
+import { TeachActionUtil, LessonControlActionUtil, VoiceControlActionUtil, SavedLessonActionUtil } from '../actions/TeachActionUtil'
 import { UnknownActionUtil } from '../actions/UnknownActionUtil'
 import { UpdateActionUtil } from '../actions/UpdateActionUtil'
 import { UpsertTodoListItemActionUtil } from '../actions/UpsertTodoListItemActionUtil'
@@ -141,6 +141,7 @@ export const AGENT_MODE_DEFINITIONS = [
 			TeachActionUtil.type,
 			LessonControlActionUtil.type,
 			VoiceControlActionUtil.type,
+			SavedLessonActionUtil.type,
 
 			// Planning
 			ThinkActionUtil.type,

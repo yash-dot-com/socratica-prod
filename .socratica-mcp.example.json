@@ -1,0 +1,8 @@
+{
+  "mcpServers": {
+    "example": {
+      "command": "/absolute/path/to/your-installed-mcp-server",
+      "args": []
+    }
+  }
+}

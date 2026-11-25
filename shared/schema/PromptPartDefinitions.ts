@@ -13,6 +13,7 @@ import { SimpleShapeId } from '../types/ids-schema'
 import type { PromptPart, PromptPartDefinition } from '../types/PromptPart'
 import { TodoItem } from '../types/TodoItem'
 import type { TeachingPlan, TeachingState } from '../types/Teaching'
+import type { SavedBoardReference } from '../types/BoardReference'
 
 // ============================================================================
 // Prompt Part Type Interfaces
@@ -538,8 +539,11 @@ export const DebugPartDefinition: PromptPartDefinition<DebugPart> = {
 export interface TeachingPart {
 	type: 'teaching'
 	draft?: import('../types/Teaching').TeachingDraft | null
+	library?: { id: string; title: string; status: TeachingState['status']; stepIndex: number; pageId: string; createdAt?: number; progressUnknown?: boolean; steps: { id: string; intent: string }[] }[]
+	review?: { lessonId: string; stepIndex: number } | null
 	lesson: null | {
 		id: string
+		recordId?: string
 		title: string
 		strategy: TeachingPlan['strategy']
 		status: TeachingState['status']
@@ -551,12 +555,16 @@ export interface TeachingPart {
 		currentStepExplained?: boolean
 		availableControls?: string[]
 		question?: string
+		boardReferences?: SavedBoardReference[]
 		equationTargets: Record<string, Record<string, string>>
 	}
 }
 export const TeachingPartDefinition: PromptPartDefinition<TeachingPart> = {
 	type: 'teaching', priority: 20,
-	buildContent: ({ lesson, draft }) => [...(lesson ? [
+	buildContent: ({ lesson, draft, library, review }) => [
+		...(library?.length ? ['[SAVED LESSON LIBRARY]: ' + JSON.stringify(library), 'Use saved-lesson actions with these exact IDs to open/replay/resume an earlier lesson or select a step for discussion. The list is newest-first. Ask which lesson if the request is ambiguous. Never generate a duplicate teach plan for a saved lesson. progressUnknown means an older plan was recovered without a reliable playback checkpoint; offer replay rather than claiming its saved position or completion.'] : []),
+		...(review ? ['[REVIEW QUESTION CONTEXT]: ' + JSON.stringify(review), 'The learner is asking about this saved lesson/step. Answer using that lesson and its diagram references. Continue returns to replay of the reviewed step; do not continue an unrelated newer lesson.'] : []),
+		...(lesson ? [
 		'[CURRENT LESSON]: ' + JSON.stringify(lesson),
 		'This is the saved lesson position. Earlier steps have run. For the current step, narration is non-empty only after its board operations rendered and the narration appeared in chat; speech may have been interrupted midway. A new user message pauses playback. Answer interruptions using the visible step; Use lesson-control continue when the learner requests continuation; this executes playback without a UI click. Use repeat for a repeat request and restart for a restart request. Do not merely promise to continue. The client chooses resume versus advance from actual narration progress. Do not regenerate completed work or assume unplayed steps were taught.',
 	] : []), ...(draft ? ['[SAVED LESSON PREPARATION]: ' + JSON.stringify(draft), 'This is unfinished preparation, not board work already taught. Whole validated steps are saved; the partial final step is excluded. If asked to continue this lesson, keep its ID and reuse the saved steps in a complete teach plan, adding the remaining steps. For a clarification or greeting, answer briefly and retain this draft. If the learner still wants the lesson to proceed, finish the saved plan after the brief answer rather than only promising to work on it. For a different lesson, use a new ID. Do not claim preparation resumed unless you emit a teach plan.'] : [])],
