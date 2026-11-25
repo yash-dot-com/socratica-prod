@@ -10,3 +10,4 @@ dist/
 *.tsbuildinfo
 .socratica-mcp.json
 /src-tauri/target/
+/src-tauri/gen/schemas/
