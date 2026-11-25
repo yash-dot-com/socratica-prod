@@ -16,14 +16,13 @@ Copy `.dev.vars.example` to `.dev.vars` if you do not already have one. Set the 
 
 With the project dependencies available, `npm run dev` opens the web development app at `http://localhost:5173/`.
 
-## Desktop prototype
+## Desktop app
 
-The Tauri v2 shell loads a separate local Socratica runtime at `http://127.0.0.1:17437/`. It uses the same origin for the frontend, model streaming, and speech sockets. The loopback origin has its own notebook storage. Existing notebooks at `localhost:5173` retain their data there.
+The macOS app starts its bundled Node and Cloudflare Worker runtimes when opened and shuts them down when quit. It uses `http://127.0.0.1:17437/` for the frontend, model streaming, and speech sockets. The loopback origin has its own notebook storage. Existing notebooks at `localhost:5173` retain their data there.
 
 - Run `npm run desktop:dev` to try the desktop workspace in a browser with the existing project dependencies.
 - Run `cargo tauri dev` once the Tauri v2 CLI and Rust dependencies are available. Tauri starts the local runtime for the window. Stop any separate desktop runtime first so the port is free.
-- To test production web assets, run `npm run desktop:build`, then `npm run desktop:serve`.
-- The native Mac development build uses the local runtime. A standalone installer still needs a bundled runtime, portable app data and platform signing.
+- With the project dependencies, Tauri CLI and Rust crates already available, `npm run desktop:app -- --debug --no-sign -- --locked` builds a local macOS app under `src-tauri/target/debug/bundle/macos`. Quit any development server using port 17437 before opening the app. Distribution to other Macs needs signing and notarization.
 
 ## Local MCP tools
 

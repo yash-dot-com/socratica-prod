@@ -11,3 +11,5 @@ dist/
 .socratica-mcp.json
 /src-tauri/target/
 /src-tauri/gen/schemas/
+/src-tauri/binaries/
+/src-tauri/desktop-runtime/
