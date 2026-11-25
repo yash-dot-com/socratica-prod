@@ -28,9 +28,9 @@ On first launch you can save a model API key or go straight to the board. Reopen
 
 ## Local MCP tools
 
-Copy `.socratica-mcp.example.json` to `.socratica-mcp.json` and enter the absolute executable path and argument array for an MCP server that is already installed. Use a server you trust. It runs with your system user's permissions. The configuration and provider secrets are ignored by Git.
+Open **Tutor options → Local connections**. Socratica detects enabled local stdio servers from your user-level Claude Code and Codex settings. You can also add an installed server by entering its executable and arguments. Only connect to servers you trust. They run with your system user's permissions.
 
-In the desktop workspace, open **Tutor options → Local connections**, select a server and choose **List tools**. Select a tool, review its arguments and choose **Run tool locally**. You can inspect the output and explicitly add it to a message draft. Review the draft before sending it to the selected model. Each request starts a fresh local stdio process, with JSON-RPC initialization and a 15-second deadline. Tools are invoked by the user. Remote MCP, persistent sessions, automatic tool selection and attaching non-text media are beyond this prototype.
+Choose a server and select **Connect** to list its tools. Choose a tool, review its arguments and select **Run tool locally**. You can inspect the output and add it to a message draft. Sending the draft shares its contents with the tutor provider. Each request starts a fresh local stdio process with a 15-second deadline. This flow supports local stdio servers and explicit tool runs. Web development can still use `.socratica-mcp.example.json` as a template for `.socratica-mcp.json`.
 
 ## Agent overview
 

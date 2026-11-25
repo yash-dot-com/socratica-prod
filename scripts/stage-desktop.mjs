@@ -22,6 +22,7 @@ await Promise.all([
 	cp(join(root, 'dist/client'), join(runtime, 'client'), { recursive: true, filter: source => !source.endsWith('/.assetsignore') }),
 	cp(join(root, 'dist/agent_template/index.js'), join(runtime, 'index.js')),
 	cp(join(root, 'scripts/desktop-runtime.mjs'), join(runtime, 'desktop-runtime.mjs')),
+	cp(join(root, 'scripts/desktop-discovery.mjs'), join(runtime, 'desktop-discovery.mjs')),
 	cp(join(root, 'scripts/desktop-settings.mjs'), join(runtime, 'desktop-settings.mjs')),
 	cp(join(root, 'scripts/vite-local-connections.mjs'), join(runtime, 'vite-local-connections.mjs')),
 	cp(join(root, 'scripts/local-mcp.mjs'), join(runtime, 'local-mcp.mjs')),

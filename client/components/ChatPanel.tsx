@@ -17,7 +17,7 @@ export function ChatPanel({ requestedDraft }: { onNewNotebook?: () => void; forc
 	useEffect(() => {
 		if (import.meta.env.MODE !== 'desktop') return
 		const controller = new AbortController()
-		void getConnectionStatus(controller.signal).then((settings) => {
+		void getConnectionStatus(controller.signal, true).then((settings) => {
 			if (!settings.canSaveKeys || localStorage.getItem('socratica:connections-intro')) return
 			const selected = getAgentModelDefinition(agent.modelName.getModelName()).provider
 			const available = (Object.keys(tutorModels) as (keyof typeof tutorModels)[]).find(provider => settings.providers[provider])

@@ -5,6 +5,7 @@ import { createServer, request } from 'node:http'
 import { homedir, tmpdir } from 'node:os'
 import { extname, join, resolve, sep } from 'node:path'
 import { fileURLToPath } from 'node:url'
+import { desktopSearchPath, discoverMcpServers, normalizeMcpServer } from './desktop-discovery.mjs'
 import { editKey, isObject, readObject, workerEnvironment, writePrivateObject } from './desktop-settings.mjs'
 import { createLocalConnections } from './vite-local-connections.mjs'
 
@@ -18,6 +19,7 @@ const origin = `http://${host}:${parentPort}`
 const binary = process.argv[2]
 const data = process.env.SOCRATICA_APP_DATA ?? join(homedir(), 'Library', 'Application Support', 'app.socratica.notebook')
 const settingsFile = 'providers.json'
+const mcpFile = 'mcp.json'
 const workers = new Set()
 
 async function startWorker(settings) {
@@ -51,6 +53,7 @@ async function startWorker(settings) {
 let settings = await readObject(join(data, settingsFile))
 let worker
 let keyUpdates = Promise.resolve()
+let serverUpdates = Promise.resolve()
 async function switchWorker(next) {
 	const candidate = await startWorker(next)
 	try { await writePrivateObject(data, settingsFile, next) }
@@ -69,9 +72,21 @@ setWorker(await startWorker(settings))
 const connections = createLocalConnections({
 	origin,
 	getKeys: () => workerEnvironment(settings),
-	getServers: async () => {
-		const config = await readObject(join(data, 'mcp.json'))
-		return isObject(config.mcpServers) ? config.mcpServers : {}
+	getServers: () => discoverMcpServers(data),
+	addServer(input) {
+		const update = serverUpdates.then(async () => {
+			const name = typeof input.name === 'string' ? input.name.trim() : ''
+			if (!name || name.length > 80) throw new Error('Enter a short name for this MCP server.')
+			const config = await readObject(join(data, mcpFile))
+			const servers = isObject(config.mcpServers) ? config.mcpServers : {}
+			if (Object.hasOwn(servers, name)) throw new Error('An MCP server already has that name.')
+			const server = await normalizeMcpServer(input, await desktopSearchPath())
+			if (!server) throw new Error('Enter the command for an already installed MCP server.')
+			await writePrivateObject(data, mcpFile, { ...config, mcpServers: { ...servers, [name]: { command: server.command, args: server.args } } })
+			return name
+		})
+		serverUpdates = update.catch(() => {})
+		return update
 	},
 	saveKey(provider, key) {
 		const update = keyUpdates.then(() => switchWorker(editKey(settings, provider, key)))

@@ -10,6 +10,7 @@ interface Connections {
 	providers: Record<string, boolean>
 	speech: Record<string, boolean>
 	canSaveKeys: boolean
+	canAddServers: boolean
 }
 const providerLabels = { openai: 'OpenAI', anthropic: 'Anthropic', google: 'Google', sarvam: 'Sarvam', gnani: 'Gnani' }
 type Provider = keyof typeof providerLabels
@@ -32,7 +33,7 @@ async function callLocal<T>(path: string, body: object | undefined, signal: Abor
 	return data
 }
 
-export const getConnectionStatus = (signal: AbortSignal) => callLocal<Connections>('status', undefined, signal)
+export const getConnectionStatus = (signal: AbortSignal, quick = false) => callLocal<Connections>(quick ? 'status?quick=1' : 'status', undefined, signal)
 
 export function LocalConnections({ open, onOpenChange, onUseResult, onUseModel }: {
 	open: boolean; onOpenChange(open: boolean): void; onUseResult(text: string): void; onUseModel(model: AgentModelName): void
@@ -108,16 +109,23 @@ function ConnectionDialog({ onUseResult, onUseModel, onClose }: {
 				: settings && <p className="text-sm text-muted-foreground">For development, set provider keys in <code>.dev.vars</code> and select a tutor model.</p>}
 		</section>
 		<section className="space-y-3 border-t pt-4">
-			<h3 className="text-sm font-semibold">MCP tools</h3>
-			{settings && !settings.servers.length && <p className="text-sm text-muted-foreground">Add an installed server to <code>.socratica-mcp.json</code>, then reopen this dialog.</p>}
+			<h3 className="text-sm font-semibold">Local MCP tools</h3>
+			{!settings && !error && <p className="text-sm text-muted-foreground" role="status">Looking for local tools…</p>}
+			{settings && !settings.servers.length && <p className="text-sm text-muted-foreground">{settings.canAddServers
+				? 'No installed servers found. Add one below, or configure it in Claude Code or Codex.'
+				: 'Add an installed server to .socratica-mcp.json, then reopen this dialog.'}</p>}
 			{!!settings?.servers.length && <div className="flex items-end gap-2">
 				<label className="grid min-w-0 flex-1 gap-1 text-sm">Server
 					<select className="rounded-md border bg-background p-2" value={server} disabled={busy} onChange={(event) => { setServer(event.target.value); setTools([]); setToolName(''); setResult(''); setListing(''); setError(''); setArgs('{}') }}>
 						{settings.servers.map((name) => <option key={name}>{name}</option>)}
 					</select>
 				</label>
-				<Button type="button" variant="outline" disabled={busy} onClick={() => void listTools()}>List tools</Button>
+				<Button type="button" variant="outline" disabled={busy} onClick={() => void listTools()}>{tools.length ? 'Refresh tools' : 'Connect'}</Button>
 			</div>}
+			{settings?.canAddServers && <AddLocalServer onAdd={async (name, signal) => {
+				setSettings(await getConnectionStatus(signal))
+				setServer(name); setTools([]); setResult(''); setListing(''); setToolName(''); setArgs('{}')
+			}} />}
 			{listing && <p className="text-sm text-muted-foreground">{listing}</p>}
 			{tool && <>
 				<label className="grid gap-1 text-sm">Tool
@@ -144,6 +152,37 @@ function ConnectionDialog({ onUseResult, onUseModel, onClose }: {
 		</section>
 		<div className="flex justify-end"><Button type="button" variant="ghost" onClick={onClose}>Back to board</Button></div>
 	</DialogContent>
+}
+
+function AddLocalServer({ onAdd }: { onAdd(name: string, signal: AbortSignal): Promise<void> }) {
+	const [error, setError] = useState('')
+	const [working, setWorking] = useState(false)
+	const [open, setOpen] = useState(false)
+	const pending = useRef<AbortController | null>(null)
+	useEffect(() => () => pending.current?.abort(), [])
+	return <details className="text-sm" open={open} onToggle={(event) => setOpen(event.currentTarget.open)}>
+		<summary className="cursor-pointer">Add an installed server</summary>
+		<form className="mt-3 grid gap-2" onSubmit={async (event) => {
+			event.preventDefault()
+			const form = new FormData(event.currentTarget)
+			const controller = new AbortController()
+			pending.current = controller
+			setWorking(true); setError('')
+			try {
+				const { name } = await callLocal<{ name: string }>('servers', { name: form.get('name'), command: form.get('command'),
+					args: String(form.get('args')).split('\n').map(value => value.trim()).filter(Boolean) }, controller.signal)
+				await onAdd(name, controller.signal)
+				setOpen(false)
+			} catch (cause) { if (!controller.signal.aborted) setError(cause instanceof Error ? cause.message : 'Could not add the server.') }
+			finally { if (!controller.signal.aborted) setWorking(false) }
+		}}>
+			<label className="grid gap-1">Server name<Input name="name" required maxLength={80} disabled={working} /></label>
+			<label className="grid gap-1">Command<Input name="command" required placeholder="Executable name or full path" disabled={working} /></label>
+			<label className="grid gap-1">Arguments, one per line<Textarea name="args" rows={2} disabled={working} /></label>
+			{error && <p className="text-destructive" role="alert">{error}</p>}
+			<Button className="justify-self-start" type="submit" variant="outline" size="sm" disabled={working}>Add server</Button>
+		</form>
+	</details>
 }
 
 function ProviderKeyForm({ settings, onChange, onUseModel }: {

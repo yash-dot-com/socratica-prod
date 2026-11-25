@@ -11,10 +11,12 @@ export async function runLocalMcp(server, method, params, signal) {
 		throw new Error('Set an absolute command path and an args array in .socratica-mcp.json.')
 	}
 	signal?.throwIfAborted()
-	// Pass only the basic process environment. Provider keys stay in the local Worker.
+	// Pass the basic process environment and the server's own explicit configuration.
 	const env = Object.fromEntries(['PATH', 'HOME', 'USERPROFILE', 'SYSTEMROOT', 'TMPDIR', 'TMP', 'TEMP', 'LANG']
 		.filter(name => process.env[name] !== undefined).map(name => [name, process.env[name]]))
-	const child = spawn(server.command, server.args, { shell: false, windowsHide: true, env, stdio: ['pipe', 'pipe', 'ignore'] })
+	const child = spawn(server.command, server.args, {
+		shell: false, windowsHide: true, cwd: server.cwd, env: { ...env, ...server.env }, stdio: ['pipe', 'pipe', 'ignore'],
+	})
 	const pending = new Map()
 	const decoder = new StringDecoder('utf8')
 	let nextId = 0

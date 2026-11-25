@@ -18,7 +18,7 @@ export function localConnections() {
 	}
 }
 
-export function createLocalConnections({ origin, getKeys, getServers, saveKey }) {
+export function createLocalConnections({ origin, getKeys, getServers, saveKey, addServer }) {
 	const host = new URL(origin).host
 	let running = false
 	return async (req, res, next) => {
@@ -32,11 +32,11 @@ export function createLocalConnections({ origin, getKeys, getServers, saveKey })
 			reply(403, { error: 'Open connections from the local Socratica workspace.' })
 			return
 		}
-		if (req.method === 'GET' && req.url === '/api/local-connections/status') {
+		if (req.method === 'GET' && ['/api/local-connections/status', '/api/local-connections/status?quick=1'].includes(req.url)) {
 			try {
-				const servers = await getServers()
+				const servers = req.url.endsWith('?quick=1') ? {} : await getServers()
 				const vars = await getKeys()
-				reply(200, { servers: Object.keys(servers), canSaveKeys: !!saveKey,
+				reply(200, { servers: Object.keys(servers), canSaveKeys: !!saveKey, canAddServers: !!addServer,
 					providers: { anthropic: !!vars.ANTHROPIC_API_KEY, google: !!vars.GOOGLE_API_KEY, openai: !!vars.OPENAI_API_KEY },
 					speech: { sarvam: !!vars.SARVAM_API_KEY, gnani: !!vars.GNANI_API_KEY } })
 			} catch { reply(422, { error: 'Socratica could not read its local connection settings.' }) }
@@ -48,6 +48,11 @@ export function createLocalConnections({ origin, getKeys, getServers, saveKey })
 				await saveKey(provider, key)
 				reply(200, { saved: true })
 			} catch (cause) { reply(422, { error: cause instanceof Error ? cause.message : 'Could not save the API key.' }) }
+			return
+		}
+		if (addServer && req.method === 'POST' && req.url === '/api/local-connections/servers' && req.headers.origin === origin) {
+			try { reply(200, { name: await addServer(await readRequest(req)) }) }
+			catch (cause) { reply(422, { error: cause instanceof Error ? cause.message : 'Could not add the MCP server.' }) }
 			return
 		}
 		if (req.method !== 'POST' || req.url !== '/api/local-connections/mcp' || req.headers.origin !== origin) {
