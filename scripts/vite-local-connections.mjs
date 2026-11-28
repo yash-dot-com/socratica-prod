@@ -36,9 +36,12 @@ export function createLocalConnections({ origin, getKeys, getServers, saveKey, a
 			try {
 				const servers = req.url.endsWith('?quick=1') ? {} : await getServers()
 				const vars = await getKeys()
+				const speech = { sarvam: !!vars.SARVAM_API_KEY, gnani: !!vars.GNANI_API_KEY }
+				const selectedSpeech = new Set([vars.VOICE_STT_PROVIDER ?? 'sarvam', vars.VOICE_TTS_PROVIDER ?? 'sarvam'])
+				const missingSpeech = [...selectedSpeech].filter((provider) => (provider === 'sarvam' || provider === 'gnani') && !speech[provider])
 				reply(200, { servers: Object.keys(servers), canSaveKeys: !!saveKey, canAddServers: !!addServer, hasCodex: !!codex && !req.url.includes('?') && await codex.installed(),
 					providers: { anthropic: !!vars.ANTHROPIC_API_KEY, google: !!vars.GOOGLE_API_KEY, openai: !!vars.OPENAI_API_KEY },
-					speech: { sarvam: !!vars.SARVAM_API_KEY, gnani: !!vars.GNANI_API_KEY } })
+					speech, missingSpeech })
 			} catch { reply(422, { error: 'Socratica could not read its local connection settings.' }) }
 			return
 		}

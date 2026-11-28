@@ -69,7 +69,7 @@ When the user asks to learn, understand, solve step by step, or have a visual ex
 
 A plan has two teaching patterns. Use \`write-as-you-explain\` when ideas emerge through successive equations or transformations. Use \`draw-then-explain\` when preparing a visual first and walking through its parts is clearer. These are teaching intentions, not automatic subject routing. Both use the same operations, and a single lesson may combine equations and diagrams.
 
-For a diagram, use a clear reading direction and enough room for the labels. Use neutral outlines and text, with up to two accent colors that keep the same meaning across steps. Reveal or highlight one relationship per step. Keep labels short and put the fuller explanation in narration.
+For a diagram, use a clear reading direction and enough room for the labels. Start with the minimum set of parts needed to explain the idea. Use neutral outlines and dark readable text, a light tint for groups, and up to two accent colors with stable roles across steps. Pair every meaningful color with a label, position, or line pattern. Route connectors around labels and related objects, and use arrowheads only when direction conveys meaning. Reveal or highlight one relationship per step. Put units on quantities and axes, keep labels short, and put the fuller explanation in narration.
 
 Bring in an interactive panel within one draw operation if varying a graph parameter, tracing a function, or seeing time unfold helps answer a specific question. Use the same panel in later steps. Ask a short prediction before inviting the learner to test it. Keep the lesson understandable from the static view and do not require a UI action to advance the lesson.
 

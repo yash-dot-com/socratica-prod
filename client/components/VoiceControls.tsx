@@ -19,7 +19,7 @@ export function VoiceStatus({ onEditQuestion }: { onEditQuestion?(text: string):
 			: lesson?.status === 'playing' && lesson.phase === 'narration' ? 'Getting the explanation ready…' : 'Thinking…')
 		: state.phase === 'speaking' ? (lesson?.status === 'paused' ? 'Answering your question' : 'Speaking. You can interrupt.')
 		: lesson?.status === 'playing' && lesson.phase === 'board' ? 'Drawing the next step…'
-		: 'Listening'
+		: 'Listening. Ask a question anytime.'
 	const working = state.phase === 'connecting' || state.phase === 'thinking' || state.phase === 'queued'
 		|| lesson?.status === 'playing' && lesson.phase === 'board'
 	return <div className="composer-voice-status" data-phase={state.muted ? 'muted' : state.phase}>
@@ -36,7 +36,7 @@ export function VoiceStatus({ onEditQuestion }: { onEditQuestion?(text: string):
 	</div>
 }
 
-export function VoiceControls({ primary = true }: { typing?: boolean; onToggleTyping?(): void; primary?: boolean } = {}) {
+export function VoiceControls({ primary = true, onBeforeStart }: { typing?: boolean; onToggleTyping?(): void; primary?: boolean; onBeforeStart?(): boolean } = {}) {
 	const agent = useAgent()
 	const state = useValue('composer microphone controls', () => {
 		const { active, muted, phase } = agent.voice.getState()
@@ -48,7 +48,9 @@ export function VoiceControls({ primary = true }: { typing?: boolean; onToggleTy
 				aria-label={state.muted ? 'Unmute microphone' : 'Mute microphone'} title={state.muted ? 'Unmute microphone' : 'Mute microphone'}
 				onClick={() => void agent.voice.toggleMute()}>{state.muted ? <MicOff /> : <Mic />}</Button>
 			<Button type="button" variant="ghost" size="lg" onClick={() => agent.voice.stop()}><Square />End</Button>
-		</> : <Button type="button" variant={primary ? 'secondary' : 'outline'} size="lg" onClick={() => void agent.voice.start()}><Mic />Talk</Button>}
+		</> : <Button type="button" variant={primary ? 'secondary' : 'outline'} size="lg" onClick={() => {
+			if (onBeforeStart?.() !== false) void agent.voice.start()
+		}}><Mic />Talk</Button>}
 	</div>
 }
 

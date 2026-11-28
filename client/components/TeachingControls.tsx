@@ -1,5 +1,5 @@
 import { LoaderCircle, MoreHorizontal, Pause, Play, RotateCcw, SkipForward, Volume2, X } from 'lucide-react'
-import { useLayoutEffect, useRef, useState, type ReactNode } from 'react'
+import { useLayoutEffect, useRef, type ReactNode } from 'react'
 import { useValue } from 'tldraw'
 import { useAgent } from '../agent/TldrawAgentAppProvider'
 import { Button } from './ui/button'
@@ -21,7 +21,7 @@ export function TeachingControls() {
 	const question = waiting ? step?.question : undefined
 	const narration = step?.narration
 	const caption = draft ? 'Finish this lesson' : `Step ${state!.stepIndex + 1} of ${state!.plan.steps.length}`
-	const action = playing ? 'Pause' : ready && !draft ? 'Next step' : 'Resume'
+	const action = playing ? 'Pause' : waiting ? 'Skip question' : ready && !draft ? 'Next step' : 'Resume'
 	const run = (fn: () => void) => { try { fn() } catch (error) { agent.onError(error) } }
 
 	return <LessonStepPane stepKey={step?.id ?? draft?.id} caption={caption}>
@@ -45,8 +45,10 @@ export function TeachingControls() {
 				</DropdownMenuContent>
 			</DropdownMenu>
 		</div>
-		{narration && <p className="active-lesson-narration">{narration}</p>}
 		{question && <p className="composer-lesson-question"><strong>Your turn</strong> {question}</p>}
+		{narration && (question
+			? <details className="lesson-recap"><summary>Review this step</summary><p className="active-lesson-narration">{narration}</p></details>
+			: <p className="active-lesson-narration">{narration}</p>)}
 		{state?.error && <p className="active-lesson-error" role="alert">{state.error}</p>}
 	</LessonStepPane>
 }
@@ -55,32 +57,20 @@ function LessonStepPane({ stepKey, caption, children }: { stepKey?: string; capt
 	const pane = useRef<HTMLElement>(null)
 	const card = useRef<HTMLDivElement>(null)
 	const previousStep = useRef(stepKey)
-	const [height, setHeight] = useState<number>()
-
-	useLayoutEffect(() => {
-		const element = card.current
-		if (!element) return
-		const measure = () => setHeight(element.offsetHeight)
-		measure()
-		const observer = new ResizeObserver(measure)
-		observer.observe(element)
-		return () => observer.disconnect()
-	}, [])
-
 	useLayoutEffect(() => {
 		if (previousStep.current === stepKey) return
 		previousStep.current = stepKey
 		if (pane.current) pane.current.scrollTop = 0
-		const reduceMotion = matchMedia('(prefers-reduced-motion: reduce)').matches
+		if (matchMedia('(prefers-reduced-motion: reduce)').matches) return
 		const animation = card.current?.animate([{ opacity: .55 }, { opacity: 1 }], {
-			duration: reduceMotion ? 120 : 220, easing: 'cubic-bezier(0.2, 0, 0, 1)',
+			duration: 160, easing: 'cubic-bezier(0.2, 0, 0, 1)',
 		})
 		return () => animation?.cancel()
 	}, [stepKey])
 
 	return <section className="active-lesson-slot" ref={pane} aria-label="Current lesson step"
-		tabIndex={0} style={{ blockSize: height }}>
+		tabIndex={0}>
 		<span className="sr-only" role="status">{caption}</span>
-		<div ref={card} className="active-lesson">{children}</div>
+		<div ref={card} className="active-lesson" key={stepKey}>{children}</div>
 	</section>
 }

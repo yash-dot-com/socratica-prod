@@ -1,5 +1,5 @@
 import { type ComponentType, type FormEvent, useCallback, useEffect, useRef, useState } from 'react'
-import { ArrowLeft, BookOpenText, ChevronDown } from 'lucide-react'
+import { ArrowLeft, BookOpenText, ChevronDown, Settings2 } from 'lucide-react'
 import { useValue } from 'tldraw'
 import type { TldrawAgentApp } from '../agent/TldrawAgentApp'
 import { DEFAULT_STUDY_PREFERENCES, type StudyPreferences } from '../../shared/types/StudyPreferences'
@@ -33,7 +33,8 @@ export function NotebookWorkspace({ editor: Editor }: { editor: ComponentType<No
 	const [preferences, setPreferences] = useState(readStudyPreferences)
 	const [setup, setSetup] = useState<'intro' | 'edit' | null>(() =>
 		!preferences && !initial.recent && initial.library?.notebooks.length === 1 ? 'intro' : null)
-	const [active, setActive] = useState('')
+	const [active, setActive] = useState(() =>
+		initial.library?.notebooks.find((item) => item.id === initial.recent)?.id ?? initial.library?.notebooks[0]?.id ?? '')
 	const [focusBook, setFocusBook] = useState('')
 	const [app, setApp] = useState<TldrawAgentApp | null>(null)
 	const appRef = useRef<TldrawAgentApp | null>(null)
@@ -63,7 +64,6 @@ export function NotebookWorkspace({ editor: Editor }: { editor: ComponentType<No
 		const schedule = () => { clearTimeout(timer); timer = setTimeout(take, 900) }
 		const stop = editor.store.listen(schedule, { scope: 'document' })
 		capture.current = take
-		schedule()
 		return () => { stop(); clearTimeout(timer); if (capture.current === take) capture.current = undefined }
 	}, [app, active])
 
@@ -76,11 +76,10 @@ export function NotebookWorkspace({ editor: Editor }: { editor: ComponentType<No
 		saveStudyPreferences(value)
 		setPreferences(value)
 		setSetup(null)
-		setFocusBook('library-heading')
 	})
 	const closeSetup = () => {
 		if (setup === 'intro') finishSetup(DEFAULT_STUDY_PREFERENCES)
-		else { setFocusBook('library-settings'); setSetup(null) }
+		else setSetup(null)
 	}
 	const checkpoint = () => {
 		const current = appRef.current
@@ -133,7 +132,7 @@ export function NotebookWorkspace({ editor: Editor }: { editor: ComponentType<No
 		return () => window.removeEventListener('storage', refresh)
 	}, [])
 	useEffect(() => {
-		if (!active) return
+		if (!active || setup || dialog) return
 		const shortcut = (event: KeyboardEvent) => {
 			if (event.key.toLowerCase() !== 'k' || !(event.metaKey || event.ctrlKey) || event.altKey || event.shiftKey) return
 			event.preventDefault()
@@ -141,12 +140,11 @@ export function NotebookWorkspace({ editor: Editor }: { editor: ComponentType<No
 		}
 		window.addEventListener('keydown', shortcut, { capture: true })
 		return () => window.removeEventListener('keydown', shortcut, { capture: true })
-	}, [active])
+	}, [active, setup, dialog])
 
 	return <div className="notebook-workspace">
-		{setup ? <StudySetup initial={preferences} editing={setup === 'edit'} onSave={finishSetup} onSkip={closeSetup} />
-		: notebook ? <main className="notebook-stage" key={notebook.id}>
-			<WorkspaceBar title={notebook.title} app={app} onLibrary={goToLibrary} onSwitch={() => setSwitching(true)} />
+		{notebook ? <main className="notebook-stage" key={notebook.id}>
+			<WorkspaceBar title={notebook.title} app={app} onLibrary={goToLibrary} onSwitch={() => setSwitching(true)} onSettings={() => setSetup('edit')} />
 			<Editor notebook={notebook} onReady={onReady} onNewNotebook={() => openName({ type: 'create' })} />
 	</main> : library && <NotebookShelf notebooks={library.notebooks}
 			focusBook={focusBook} onOpen={open} onCreate={() => openName({ type: 'create' })} onSettings={() => setSetup('edit')}
@@ -154,6 +152,9 @@ export function NotebookWorkspace({ editor: Editor }: { editor: ComponentType<No
 			onPin={(notebook) => attempt(() => setLibrary(updateLibrary(localStorage, (items) => items.map((item) =>
 				item.id === notebook.id ? { ...item, pinned: !item.pinned } : item))))} />}
 		{error && <div className="app-ui notebook-storage-error"><Alert variant="destructive" role="alert"><AlertDescription>{error}</AlertDescription></Alert></div>}
+		<Dialog open={setup !== null} onOpenChange={(open) => { if (!open) closeSetup() }}>
+			{setup && <StudySetup initial={preferences} editing={setup === 'edit'} onSave={finishSetup} onSkip={closeSetup} />}
+		</Dialog>
 		<Dialog open={switching} onOpenChange={setSwitching}>
 			{switching && <DialogContent className="app-ui notebook-switch-dialog" onCloseAutoFocus={(event) => {
 				event.preventDefault()
@@ -175,7 +176,9 @@ export function NotebookWorkspace({ editor: Editor }: { editor: ComponentType<No
 	</div>
 }
 
-function WorkspaceBar({ title, app, onLibrary, onSwitch }: { title: string; app: TldrawAgentApp | null; onLibrary(): void; onSwitch(): void }) {
+function WorkspaceBar({ title, app, onLibrary, onSwitch, onSettings }: {
+	title: string; app: TldrawAgentApp | null; onLibrary(): void; onSwitch(): void; onSettings(): void
+}) {
 	const agent = app?.agents.getAgent()
 	const lessonsOpen = useValue('study workspace lessons open', () => !!agent?.teaching.getPanel(), [agent])
 	return <header className="app-ui workspace-bar">
@@ -193,6 +196,7 @@ function WorkspaceBar({ title, app, onLibrary, onSwitch }: { title: string; app:
 				onClick={() => lessonsOpen ? agent?.teaching.closeLibrary() : agent?.teaching.openLibrary()}>
 				<BookOpenText /> Lessons
 			</Button>
+			<Button type="button" variant="ghost" size="icon-sm" className="workspace-study-settings" aria-label="Study settings" title="Study settings" onClick={onSettings}><Settings2 /></Button>
 		</div>
 	</header>
 }

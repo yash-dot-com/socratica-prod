@@ -1,6 +1,6 @@
 # Socratica
 
-Socratica opens to a local notebook library. Hover over or focus a cover to peek at saved lessons and board previews. Click a cover to open it. Inside a board, use the notebook title or **⌘K / Ctrl+K** to switch directly to another notebook. **Library** returns to the shelf and **Lessons** opens saved lessons in the current notebook.
+Socratica opens your most recent board. Select **Talk** to start a hands-free tutoring session, or type a question in the same side panel. **Lessons** opens saved lessons for the current notebook. Use the notebook title or **⌘K / Ctrl+K** to switch notebooks. **Library** opens the shelf, where hovering or focusing a cover previews its contents.
 
 ## Interactive diagrams
 

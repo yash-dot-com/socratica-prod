@@ -15,10 +15,11 @@ import {
 
 export interface ComposerDraft { id: string; text: string; append?: boolean }
 
-export function ChatInput({ handleSubmit, inputRef, requestedDraft, onConnections, onBeforeSend }: {
+export function ChatInput({ handleSubmit, inputRef, requestedDraft, onConnections, onBeforeSend, onBeforeTalk }: {
 	requestedDraft?: ComposerDraft
 	onConnections?(): void
 	onBeforeSend?(): boolean
+	onBeforeTalk?(): boolean
 	forceTyping?: boolean
 	onNewChat?: () => void
 	newChatLabel?: string
@@ -49,7 +50,10 @@ export function ChatInput({ handleSubmit, inputRef, requestedDraft, onConnection
 		requestAnimationFrame(() => editor.focus())
 	}
 	return <div className="chat-composer">
-		<VoiceStatus onEditQuestion={(text) => { setInputValue(text); inputRef.current?.focus() }} />
+		<VoiceStatus onEditQuestion={(text) => {
+			setInputValue((draft) => draft.trim() && draft.trim() !== text ? `${draft}\n\n${text}` : text)
+			inputRef.current?.focus()
+		}} />
 		<form onSubmit={(event) => {
 			if (inputValue.trim() && onBeforeSend?.() === false) { event.preventDefault(); return }
 			handleSubmit(event); setInputValue('')
@@ -93,7 +97,7 @@ export function ChatInput({ handleSubmit, inputRef, requestedDraft, onConnection
 						{onConnections && <DropdownMenuItem onSelect={onConnections}><Plug />Local connections</DropdownMenuItem>}
 					</DropdownMenuContent>
 				</DropdownMenu>
-				<VoiceControls />
+				<VoiceControls onBeforeStart={onBeforeTalk} />
 				<Button type="submit" size="icon-lg" disabled={!inputValue.trim() && !isGenerating} aria-label={stop ? 'Stop response' : 'Send message'} title={stop ? 'Stop response' : 'Send message'}>
 					{stop ? <Square /> : <ArrowUp />}
 				</Button>

@@ -14,6 +14,7 @@ export function ChatPanel({ requestedDraft }: { onNewNotebook?: () => void; forc
 	const inputRef = useRef<HTMLTextAreaElement>(null)
 	const [draft, setDraft] = useState<ComposerDraft>()
 	const [connectionsOpen, setConnectionsOpen] = useState(false)
+	const [speechSetup, setSpeechSetup] = useState<'sarvam' | 'gnani'>()
 	const [connectionStatus, setConnectionStatus] = useState<Awaited<ReturnType<typeof getConnectionStatus>>>()
 	useEffect(() => {
 		if (import.meta.env.MODE !== 'desktop' || connectionsOpen) return
@@ -29,6 +30,24 @@ export function ChatPanel({ requestedDraft }: { onNewNotebook?: () => void; forc
 	}, [agent, connectionsOpen])
 	useEffect(() => { if (requestedDraft) setDraft(requestedDraft) }, [requestedDraft])
 	const lessonPanel = useValue('conversation lesson panel', () => agent.teaching.getPanel(), [agent])
+	const openConnections = (speech?: 'sarvam' | 'gnani') => {
+		setSpeechSetup(speech)
+		setConnectionsOpen(true)
+	}
+	const requireTutor = () => {
+		if (!connectionStatus?.canSaveKeys) return true
+		const provider = getAgentModelDefinition(agent.modelName.getModelName()).provider
+		if (provider === 'codex' || connectionStatus.providers[provider]) return true
+		openConnections()
+		return false
+	}
+	const canStartTalking = () => {
+		if (!requireTutor()) return false
+		const missing = connectionStatus?.canSaveKeys ? connectionStatus.missingSpeech?.[0] : undefined
+		if (!missing) return true
+		openConnections(missing)
+		return false
+	}
 
 	const handleSubmit = useCallback<FormEventHandler<HTMLFormElement>>(
 		async (e) => {
@@ -67,16 +86,10 @@ export function ChatPanel({ requestedDraft }: { onNewNotebook?: () => void; forc
 				{!lessonPanel && <TeachingControls />}
 				<div className="composer-tray">
 					<ChatInput requestedDraft={draft} handleSubmit={handleSubmit} inputRef={inputRef}
-					onBeforeSend={() => {
-						if (!connectionStatus?.canSaveKeys) return true
-						const provider = getAgentModelDefinition(agent.modelName.getModelName()).provider
-						if (provider === 'codex' || connectionStatus.providers[provider]) return true
-						setConnectionsOpen(true)
-						return false
-					}}
-						onConnections={import.meta.env.MODE === 'desktop' ? () => setConnectionsOpen(true) : undefined} />
+						onBeforeSend={requireTutor} onBeforeTalk={canStartTalking}
+						onConnections={import.meta.env.MODE === 'desktop' ? () => openConnections() : undefined} />
 				</div>
-				{import.meta.env.MODE === 'desktop' && <LocalConnections open={connectionsOpen} onOpenChange={(open) => {
+				{import.meta.env.MODE === 'desktop' && <LocalConnections open={connectionsOpen} speechSetup={speechSetup} onOpenChange={(open) => {
 					setConnectionsOpen(open)
 					if (!open) requestAnimationFrame(() => inputRef.current?.focus())
 				}} onUseModel={(model) => {

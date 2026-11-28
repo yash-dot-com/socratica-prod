@@ -109,7 +109,8 @@ body { margin: 0; font-family: "Avenir Next", "Segoe UI", system-ui, sans-serif;
 .active-lesson-slot { flex: none; max-block-size: 47%; margin: 0 14px 3px; overflow-y: auto; overscroll-behavior: contain; border-radius: 12px; scrollbar-width: thin; }
 .active-lesson-slot:focus-visible { outline: 2px solid var(--ring); outline-offset: 2px; }
 .active-lesson { padding: 12px 11px; background: var(--accent); }
-@media (prefers-reduced-motion: no-preference) { .active-lesson-slot { transition: block-size 240ms cubic-bezier(.2, 0, 0, 1); } }
+.lesson-recap { margin-top: 7px; font-size: 12px; }
+.lesson-recap summary { cursor: pointer; color: var(--muted-foreground); }
 .composer-lesson-row { display: flex; align-items: center; gap: 4px; min-width: 0; }
 .active-lesson-copy { flex: 1; min-width: 0; }
 .active-lesson-copy > span { display: block; color: var(--muted-foreground); font-size: 12px; font-variant-numeric: tabular-nums; }
@@ -122,7 +123,7 @@ body { margin: 0; font-family: "Avenir Next", "Segoe UI", system-ui, sans-serif;
 .composer-voice-status:is([data-phase=listening], [data-phase=hearing], [data-phase=speaking]) > [role=status] { color: inherit; }
 .lesson-plan-card { min-width: 0; border: 1px solid var(--border); border-radius: 14px; background: var(--card); }
 .lesson-plan-card summary::-webkit-details-marker { display: none; }
-.composer-lesson-question { padding: 8px 4px 2px 0; font-size: 13px; line-height: 1.45; overflow-wrap: anywhere; }
+.composer-lesson-question { padding: 8px 4px 2px 0; font-size: 15px; line-height: 1.45; overflow-wrap: anywhere; }
 .composer-lesson-question strong { display: block; font-size: 11px; color: var(--muted-foreground); }
 .chat-composer textarea[hidden] { display: none; }
 
@@ -263,7 +264,7 @@ body { margin: 0; font-family: "Avenir Next", "Segoe UI", system-ui, sans-serif;
 .lab-controls button svg { width: 13px; height: 13px; }
 .lab-equations { display: grid; gap: 2px; }
 .lab-equation { display: flex; min-width: 0; align-items: center; gap: 5px; font-weight: 650; font-size: 13px; }
-.lab-equation > span { width: 24px; }
+.lab-equation-key { display: inline-flex; flex: 0 0 43px; align-items: center; gap: 4px; white-space: nowrap; }
 .lab-equation input {
  flex: 1; min-width: 0; height: 26px; border: 1px solid #ddd4e9; border-radius: 5px; padding: 3px 7px;
  background: #fcfbff; color: #29203b; font: 13px/1.3 ui-monospace, monospace;

@@ -23,10 +23,10 @@ const LAUNCH_HTML: &str = include_str!("launch.html");
 
 fn launch_page(failed: bool) -> String {
     let (message, progress) = if failed {
-        ("Could not open the library. Quit other copies of Socratica or its development server, then reopen the app.", "")
+        ("Could not open the workspace. Quit other copies of Socratica or its development server, then reopen the app.", "")
     } else {
         (
-            "Opening library…",
+            "Opening your workspace…",
             "<span class=\"launch-track\" aria-hidden=\"true\"></span>",
         )
     };

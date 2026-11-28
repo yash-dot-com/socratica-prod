@@ -267,6 +267,7 @@ export class AgentVoiceManager extends BaseAgentManager {
 	}
 
 	retryQuestion() {
+		if (!this.getState().active || this.getState().muted || this.isInputPending()) return
 		const question = this.getState().question
 		if (question && (question.status === 'failed' || question.slow)) this.submitQuestion(question.text)
 	}

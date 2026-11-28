@@ -1,6 +1,7 @@
-import { ArrowLeft, Zap } from 'lucide-react'
-import { useEffect, useRef, useState } from 'react'
+import { Zap } from 'lucide-react'
+import { useRef, useState } from 'react'
 import { APPROACHES, DEFAULT_STUDY_PREFERENCES, DIAGRAM_STYLES, LEVELS, type StudyPreferences } from '../../shared/types/StudyPreferences'
+import { DialogContent, DialogDescription, DialogTitle } from './ui/dialog'
 
 export function StudySetup({ initial, editing, onSave, onSkip }: {
 	initial: StudyPreferences | null; editing: boolean
@@ -8,16 +9,16 @@ export function StudySetup({ initial, editing, onSave, onSkip }: {
 }) {
 	const [draft, setDraft] = useState(initial ?? DEFAULT_STUDY_PREFERENCES)
 	const title = useRef<HTMLHeadingElement>(null)
-	useEffect(() => title.current?.focus({ preventScroll: true }), [])
-	return <main className="app-ui study-setup">
-		<header className="library-top"><div className="library-inner">
-			{editing ? <button type="button" className="study-back" onClick={onSkip}><ArrowLeft size={16} /> Library</button>
-				: <span className="study-settings-title">Socratica</span>}
-		</div></header>
-		<div className="library-inner study-setup-layout">
+	return <DialogContent className="app-ui study-setup"
+		onOpenAutoFocus={(event) => { event.preventDefault(); title.current?.focus({ preventScroll: true }) }}
+		onCloseAutoFocus={(event) => {
+			event.preventDefault()
+			document.querySelector<HTMLElement>(editing ? '.workspace-study-settings, .library-settings' : '.workspace-notebook')?.focus({ preventScroll: true })
+		}}>
+		<div className="study-setup-layout">
 			<form onSubmit={(event) => { event.preventDefault(); onSave(draft) }} className="study-setup-form">
-				<div className="study-setup-intro"><h1 tabIndex={-1} ref={title}>{editing ? 'Study settings' : 'Set up Socratica'}</h1>
-					<p>{editing ? 'These choices apply to new explanations and diagrams.' : 'Choose defaults for explanations and diagrams. You can change them later in Study settings.'}</p></div>
+				<div className="study-setup-intro"><DialogTitle tabIndex={-1} ref={title}>{editing ? 'Study settings' : 'How do you like to learn?'}</DialogTitle>
+					<DialogDescription>{editing ? 'These choices apply to new explanations and diagrams.' : 'Choose how Socratica explains ideas. You can change this anytime.'}</DialogDescription></div>
 				<fieldset>
 					<legend>Learning level</legend>
 					<div className="study-choice-chips">{LEVELS.map(({ id, label }) => <label className="study-choice" key={id}>
@@ -41,8 +42,8 @@ export function StudySetup({ initial, editing, onSave, onSkip }: {
 					</label>)}</div>
 				</fieldset>
 				<div className="study-setup-actions">
-					<button type="submit" className="library-primary">{editing ? 'Save settings' : 'Open library'}</button>
-					{!editing && <button type="button" className="study-use-default" onClick={onSkip}>Use defaults</button>}
+					<button type="submit" className="library-primary">{editing ? 'Save settings' : 'Start studying'}</button>
+					<button type="button" className="study-use-default" onClick={onSkip}>{editing ? 'Cancel' : 'Use defaults'}</button>
 				</div>
 			</form>
 			<aside className="study-setup-preview" aria-label="Diagram preview">
@@ -59,5 +60,5 @@ export function StudySetup({ initial, editing, onSave, onSkip }: {
 					</div>
 			</aside>
 		</div>
-	</main>
+	</DialogContent>
 }

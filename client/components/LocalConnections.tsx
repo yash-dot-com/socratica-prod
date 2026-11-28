@@ -9,6 +9,7 @@ interface Connections {
 	servers: string[]
 	providers: Record<string, boolean>
 	speech: Record<string, boolean>
+	missingSpeech?: ('sarvam' | 'gnani')[]
 	canSaveKeys: boolean
 	canAddServers: boolean
 	hasCodex: boolean
@@ -36,17 +37,19 @@ async function callLocal<T>(path: string, body: object | undefined, signal: Abor
 
 export const getConnectionStatus = (signal: AbortSignal, quick = false) => callLocal<Connections>(quick ? 'status?quick=1' : 'status', undefined, signal)
 
-export function LocalConnections({ open, onOpenChange, onUseResult, onUseModel }: {
+export function LocalConnections({ open, onOpenChange, onUseResult, onUseModel, speechSetup }: {
 	open: boolean; onOpenChange(open: boolean): void; onUseResult(text: string): void; onUseModel(model: AgentModelName): void
+	speechSetup?: 'sarvam' | 'gnani'
 }) {
 	return <Dialog open={open} onOpenChange={onOpenChange}>
-		{open && <ConnectionDialog onClose={() => onOpenChange(false)} onUseModel={onUseModel}
+		{open && <ConnectionDialog onClose={() => onOpenChange(false)} onUseModel={onUseModel} speechSetup={speechSetup}
 			onUseResult={(text) => { onUseResult(text); onOpenChange(false) }} />}
 	</Dialog>
 }
 
-function ConnectionDialog({ onUseResult, onUseModel, onClose }: {
+function ConnectionDialog({ onUseResult, onUseModel, onClose, speechSetup }: {
 	onUseResult(text: string): void; onUseModel(model: AgentModelName): void; onClose(): void
+	speechSetup?: 'sarvam' | 'gnani'
 }) {
 	const [settings, setSettings] = useState<Connections>()
 	const [server, setServer] = useState('')
@@ -101,13 +104,13 @@ function ConnectionDialog({ onUseResult, onUseModel, onClose }: {
 
 	return <DialogContent className="app-ui max-h-[min(720px,90dvh)] overflow-y-auto sm:max-w-lg">
 		<DialogHeader>
-			<DialogTitle>Connect your tutor</DialogTitle>
-			<DialogDescription>Connect a model to ask questions, or explore the board first.</DialogDescription>
+			<DialogTitle>{speechSetup ? 'Connect voice' : 'Local connections'}</DialogTitle>
+			<DialogDescription>{speechSetup ? 'Add a speech provider key to start talking with your tutor.' : 'Connect a tutor model, speech provider, or local MCP server.'}</DialogDescription>
 		</DialogHeader>
-		{settings?.hasCodex && <CodexConnection onUse={() => onUseModel('codex-cli')} />}
+		{!speechSetup && settings?.hasCodex && <CodexConnection onUse={() => onUseModel('codex-cli')} />}
 		<section className="space-y-2">
 			{settings?.canSaveKeys
-				? <ProviderKeyForm settings={settings} onChange={setSettings} onUseModel={onUseModel} />
+				? <ProviderKeyForm settings={settings} onChange={setSettings} onUseModel={onUseModel} initialProvider={speechSetup} />
 				: settings && <p className="text-sm text-muted-foreground">For development, set provider keys in <code>.dev.vars</code> and select a tutor model.</p>}
 		</section>
 		<section className="space-y-3 border-t pt-4">
@@ -229,10 +232,11 @@ function AddLocalServer({ onAdd }: { onAdd(name: string, signal: AbortSignal): P
 	</details>
 }
 
-function ProviderKeyForm({ settings, onChange, onUseModel }: {
+function ProviderKeyForm({ settings, onChange, onUseModel, initialProvider = 'openai' }: {
 	settings: Connections; onChange(settings: Connections): void; onUseModel(model: AgentModelName): void
+	initialProvider?: Provider
 }) {
-	const [provider, setProvider] = useState<Provider>('openai')
+	const [provider, setProvider] = useState<Provider>(initialProvider)
 	const [key, setKey] = useState('')
 	const [feedback, setFeedback] = useState('')
 	const [error, setError] = useState('')

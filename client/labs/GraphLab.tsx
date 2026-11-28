@@ -4,7 +4,8 @@ import type { GraphConfig } from '../../shared/types/InteractiveShape'
 import { axisTicks, compileExpression, plotSamples } from './graphMath'
 import { LabRange } from './LabRange'
 
-const colors = ['#673ab2', '#0b7562', '#a5471d']
+const colors = ['#3157a1', '#087264', '#964918']
+const linePatterns = [undefined, '8 4', '2 5']
 type Curve = { formula: string; graph?: ReturnType<typeof compileExpression>; error?: string }
 const W = 468, H = 224
 const left = 38, right = W - 17, top = 10, bottom = H - 24
@@ -21,11 +22,14 @@ function compileCurves(formulas: string[]): Curve[] {
 export function GraphPlot({ config, curves, a, trace }: { config: GraphConfig; curves?: Curve[]; a?: number; trace?: number }) {
 	const clip = useId()
 	const parameter = a ?? config.a
-	const getX = (x: number) => left + (x - config.xMin) / (config.xMax - config.xMin) * (right - left)
-	const getY = (y: number) => bottom - (y - config.yMin) / (config.yMax - config.yMin) * (bottom - top)
+	const { xMin, xMax, yMin, yMax } = config
+	const { getX, getY } = useMemo(() => ({
+		getX: (x: number) => left + (x - xMin) / (xMax - xMin) * (right - left),
+		getY: (y: number) => bottom - (y - yMin) / (yMax - yMin) * (bottom - top),
+	}), [xMin, xMax, yMin, yMax])
 	const xs = axisTicks(config.xMin, config.xMax)
 	const ys = axisTicks(config.yMin, config.yMax)
-	const plots = (curves ?? compileCurves(config.expressions)).map((curve, i) => {
+	const plots = useMemo(() => (curves ?? compileCurves(config.expressions)).map((curve) => {
 		if (!curve.graph) return null
 		let started = false
 		const path = plotSamples(curve.graph.evaluate, parameter, config).map((sample) => {
@@ -34,24 +38,27 @@ export function GraphPlot({ config, curves, a, trace }: { config: GraphConfig; c
 			started = true
 			return `${command}${getX(sample.x).toFixed(1)},${getY(sample.y).toFixed(1)}`
 		}).join(' ')
-		const atTrace = trace === undefined ? undefined : curve.graph.evaluate(trace, parameter)
-		return { color: colors[i], path, atTrace }
-	})
+		return { path, evaluate: curve.graph.evaluate }
+	}), [config, curves, parameter, getX, getY])
 	return <svg className="lab-drawing" viewBox={`0 0 ${W} ${H}`} width={W} height={H} role="img"
 		aria-label={`Coordinate graph of ${config.expressions.join(', ')}`}>
 		<defs><clipPath id={clip}><rect x={left} y={top} width={right - left} height={bottom - top} /></clipPath></defs>
-		<rect x={left} y={top} width={right - left} height={bottom - top} fill="#fbfafc" stroke="#e1dbea" />
-		<g stroke="#e9e4ee" fill="#625a73" fontSize={10} fontFamily="system-ui">
+		<rect x={left} y={top} width={right - left} height={bottom - top} fill="#fcfcfb" stroke="#dce2e8" />
+		<g stroke="#e5e9ee" fill="#4c5868" fontSize={10} fontFamily="system-ui">
 			{xs.map((x) => <g key={x}><path d={`M${getX(x)} ${top}V${bottom}`} /><text stroke="none" x={getX(x)} y={bottom + 14} textAnchor="middle">{x}</text></g>)}
 			{ys.map((y) => <g key={y}><path d={`M${left} ${getY(y)}H${right}`} /><text stroke="none" x={left - 5} y={getY(y) + 3} textAnchor="end">{y}</text></g>)}
 		</g>
 		<g clipPath={`url(#${clip})`}>
-			<path d={`M${left} ${getY(0)}H${right}M${getX(0)} ${top}V${bottom}`} fill="none" stroke="#787084" strokeWidth={1.2} />
-			{trace !== undefined && <path d={`M${getX(trace)} ${top}V${bottom}`} stroke="#706782" strokeDasharray="4 4" />}
-			{plots.map((plot, index) => plot && <g key={index}>
-				<path d={plot.path} stroke={plot.color} strokeWidth={2.6} fill="none" strokeLinecap="round" strokeLinejoin="round" />
-				{trace !== undefined && plot.atTrace !== undefined && Number.isFinite(plot.atTrace) && <circle cx={getX(trace)} cy={getY(plot.atTrace)} r={4} stroke="#fff" fill={plot.color} />}
-			</g>)}
+			<path d={`M${left} ${getY(0)}H${right}M${getX(0)} ${top}V${bottom}`} fill="none" stroke="#667587" strokeWidth={1.2} />
+			{trace !== undefined && <path d={`M${getX(trace)} ${top}V${bottom}`} stroke="#778495" strokeDasharray="4 4" />}
+			{plots.map((plot, index) => {
+				if (!plot) return null
+				const atTrace = trace === undefined ? NaN : plot.evaluate(trace, parameter)
+				return <g key={index}>
+					<path d={plot.path} stroke={colors[index]} strokeDasharray={linePatterns[index]} strokeWidth={2.6} fill="none" strokeLinecap="round" strokeLinejoin="round" />
+					{trace !== undefined && Number.isFinite(atTrace) && <circle cx={getX(trace)} cy={getY(atTrace)} r={4} stroke="#fff" fill={colors[index]} />}
+				</g>
+			})}
 		</g>
 		<text x={right + 7} y={bottom + 13} fontSize={11} fill="#4e4560">x</text>
 		<text x={left - 5} y={8} fontSize={11} fill="#4e4560">y</text>
@@ -85,7 +92,9 @@ export function GraphLab({ config, onSave }: { config: GraphConfig; onSave(confi
 		<div className="lab-controls">
 			<div className="lab-equations">
 				{curves.map(({ formula, error }, index) => <div className="lab-equation" key={index}>
-					<span aria-hidden="true" style={{ color: colors[index] }}>y =</span>
+					<span className="lab-equation-key" aria-hidden="true" style={{ color: colors[index] }}>
+						<svg width="17" height="5" viewBox="0 0 17 5"><path d="M1 2.5H16" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeDasharray={linePatterns[index]} /></svg>y =
+					</span>
 					<input type="text" spellCheck={false} autoComplete="off" maxLength={140} aria-label={`Equation ${index + 1}`} aria-invalid={!!error}
 						value={formula} onChange={(event) => setFormulas(formulas.map((value, i) => i === index ? event.target.value : value))}
 						onBlur={() => save(formulas)} onKeyDown={(event) => { if (event.key === 'Enter') event.currentTarget.blur() }} />
