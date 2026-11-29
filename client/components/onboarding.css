@@ -30,7 +30,6 @@
 	animation: onboarding-drift 8s ease-in-out infinite;
 }
 .onboarding-figures svg:nth-child(even) { animation-direction: reverse; }
-.onboarding-figures [pathLength] { animation: onboarding-draw 1.1s ease-out backwards; }
 .onboarding-figures .hidden-edge { opacity: .65; stroke-width: 1; stroke-dasharray: 2 4; }
 .onboarding-figures .axis-letters { fill: currentColor; stroke: none; font: italic 11px Georgia, serif; }
 .onboarding-brand { position: relative; text-align: center; }
@@ -59,15 +58,11 @@
 	55% { transform: translate(0, var(--drift-y)) rotate(5deg); }
 	80% { transform: translate(calc(-1 * var(--drift-x)), 0) rotate(-1deg); }
 }
-@keyframes onboarding-draw {
-	from { stroke-dasharray: 1; stroke-dashoffset: 1; }
-	to { stroke-dasharray: 1; stroke-dashoffset: 0; }
-}
 @media (max-width: 600px) {
 	.onboarding-figures svg:nth-child(6) { visibility: hidden; }
 }
 @media (prefers-reduced-motion: reduce) {
-	.onboarding-figures svg, .onboarding-figures [pathLength] { animation: none; }
+	.onboarding-figures svg { animation: none; }
 }
 
 .onboarding-questions[data-slot=dialog-content] { display: block; overflow-y: auto; background: var(--background); color: var(--foreground); }

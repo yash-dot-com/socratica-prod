@@ -51,6 +51,7 @@ import {
 	TldrawAgentAppContextProvider,
 	TldrawAgentAppProvider,
 } from './agent/TldrawAgentAppProvider'
+import { OnboardingLoading } from './components/OnboardingLoading'
 import { ChatPanel } from './components/ChatPanel'
 import type { ComposerDraft } from './components/ChatInput'
 import { StudyStarters } from './components/StudyStarters'
@@ -158,7 +159,7 @@ function NotebookEditor({ notebook, sessionStorageKey }: NotebookEditorProps) {
 						<TldrawAgentAppContextProvider app={app}>
 							<ChatPanel requestedDraft={draft} />
 						</TldrawAgentAppContextProvider>
-					) : <ConversationLoading />}
+					) : <><ConversationLoading /><OnboardingLoading /></>}
 				</ErrorBoundary>
 			</NotebookSplitLayout>
 		</TldrawUiToastsProvider>

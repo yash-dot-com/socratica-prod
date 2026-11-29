@@ -1,6 +1,6 @@
 import { FlashIcon } from '@hugeicons/core-free-icons'
 import { HugeiconsIcon } from '@hugeicons/react'
-import { useEffect, useRef, useState, useSyncExternalStore } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { APPROACHES, DEFAULT_STUDY_PREFERENCES, DIAGRAM_STYLES, LEVELS, type StudyPreferences } from '../../shared/types/StudyPreferences'
 import type { Appearance } from '../appearance'
 import { getAgentModelDefinition, type AgentModelName } from '../../shared/models'
@@ -12,12 +12,9 @@ import { Button, buttonVariants } from './ui/button'
 import { Dialog, DialogTrigger, DialogContent, DialogDescription, DialogTitle } from './ui/dialog'
 import { RadioGroup, RadioGroupItem } from './ui/radio-group'
 
-import './study-setup.css'
+import { useOnboardingPreview } from './OnboardingLoading'
 
-function subscribeToPreviewFlag(listener: () => void) {
-	window.addEventListener('hashchange', listener)
-	return () => window.removeEventListener('hashchange', listener)
-}
+import './study-setup.css'
 
 interface TutorSetupProps {
 	model: AgentModelName
@@ -30,7 +27,7 @@ interface TutorSetupProps {
 }
 
 export default function OnboardingPreview(props: TutorSetupProps) {
-	const enabled = useSyncExternalStore(subscribeToPreviewFlag, () => window.location.hash === '#onboarding')
+	const enabled = useOnboardingPreview()
 	return enabled ? <PreviewDialog {...props} /> : null
 }
 
