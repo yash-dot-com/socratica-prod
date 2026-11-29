@@ -308,21 +308,23 @@ export class AgentHighlightOverlayUtil extends OverlayUtil<AgentHighlightOverlay
 		}
 	): void {
 		const bounds = Box.From(pageBounds).expandBy(8 / zoom)
+		const cornerRadius = generating ? 0 : Math.min(AREA_CORNER_RADIUS / zoom, bounds.w / 2, bounds.h / 2)
 		ctx.save()
 		ctx.strokeStyle = color
 		ctx.lineWidth = (generating ? 1 : 1.5) / zoom
 		ctx.lineCap = 'round'
 		if (generating) {
+			ctx.lineJoin = 'miter'
 			ctx.setLineDash([4 / zoom, 4 / zoom])
 			ctx.lineDashOffset = dashOffset
 		}
 		ctx.beginPath()
-		ctx.roundRect(bounds.x, bounds.y, bounds.w, bounds.h, Math.min(AREA_CORNER_RADIUS / zoom, bounds.w / 2, bounds.h / 2))
+		ctx.roundRect(bounds.x, bounds.y, bounds.w, bounds.h, cornerRadius)
 		ctx.stroke()
 		ctx.restore()
 
 		if (label) {
-			this.renderLabel(ctx, bounds, label, zoom)
+			this.renderLabel(ctx, bounds, label, zoom, cornerRadius)
 		}
 	}
 
@@ -361,7 +363,8 @@ export class AgentHighlightOverlayUtil extends OverlayUtil<AgentHighlightOverlay
 		ctx: CanvasRenderingContext2D,
 		bounds: Box,
 		label: string,
-		zoom: number
+		zoom: number,
+		cornerRadius: number
 	): void {
 		const scale = 1 / zoom
 		const height = 20
@@ -385,10 +388,9 @@ export class AgentHighlightOverlayUtil extends OverlayUtil<AgentHighlightOverlay
 		const clamp = (value: number, min: number, max: number) => Math.min(Math.max(value, min), max)
 		const x = clamp(Math.min(bounds.x, bounds.midX - w / 2), viewport.minX, viewport.maxX - w)
 		const y = clamp(bounds.midY - h / 2, viewport.minY, viewport.maxY - h)
-		const areaRadius = Math.min(AREA_CORNER_RADIUS * scale, bounds.w / 2, bounds.h / 2)
 		// Slide along each edge to stay visible while keeping the straight edges in contact.
-		const fitsHorizontalEdge = x + w >= bounds.minX + areaRadius && x <= bounds.maxX - areaRadius
-		const fitsVerticalEdge = y + h >= bounds.minY + areaRadius && y <= bounds.maxY - areaRadius
+		const fitsHorizontalEdge = x + w >= bounds.minX + cornerRadius && x <= bounds.maxX - cornerRadius
+		const fitsVerticalEdge = y + h >= bounds.minY + cornerRadius && y <= bounds.maxY - cornerRadius
 		const candidates = [
 			fitsHorizontalEdge && new Box(x, bounds.minY - h, w, h),
 			fitsVerticalEdge && new Box(bounds.maxX, y, w, h),
