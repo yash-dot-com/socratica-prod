@@ -41,6 +41,14 @@ const figures = {
 		</g>
 		<circle cx="60" cy="60" r="45" />
 	</>,
+	frustum: <>
+		<path className="hidden-edge" d="M55.7 26.4L51.4 63.3L15.6 84 M51.4 63.3L104.4 77.2" />
+		<path d="M55.7 26.4L82.2 33.4L104.4 77.2L68.6 98L15.6 84L37.8 36.8Z M37.8 36.8L64.3 43.8L82.2 33.4 M64.3 43.8L68.6 98" />
+	</>,
+	hemisphere: <>
+		<path className="hidden-edge" d="M15 73A45 17.6 0 0 1 105 73" />
+		<path d="M15 73A45 45 0 0 1 105 73A45 17.6 0 0 1 15 73Z" />
+	</>,
 	axes: <>
 		<path d="M59 63V17m-3.5 7L59 17l3.5 7 M59 63l43 11.3m-6-5.2 6 5.2-7.7 1.4 M59 63L30 79.8l4.3-6.5 M30 79.8l7.8-.5" />
 		<g className="axis-letters"><text x="56" y="12">z</text><text x="106" y="80">x</text><text x="20" y="89">y</text></g>
@@ -48,29 +56,29 @@ const figures = {
 }
 
 const positions = [
-	{ figure: 'sphere', x: 0, y: 0, size: 12 },
-	{ figure: 'pyramid', x: 94, y: 0, size: 10 },
-	{ figure: 'cone', x: 35, y: 20, size: 12 },
-	{ figure: 'cube', x: 76, y: 26, size: 11 },
-	{ figure: 'axes', x: 24, y: 62, size: 10 },
-	{ figure: 'pyramid', x: 70, y: 56, size: 9 },
-	{ figure: 'axes', x: 91, y: 63, size: 12 },
-	{ figure: 'cube', x: 12, y: 85, size: 10 },
-	{ figure: 'sphere', x: 52, y: 82, size: 12 },
-	{ figure: 'cylinder', x: 9, y: 32, size: 8 },
-	{ figure: 'octahedron', x: 31, y: 91, size: 8 },
-	{ figure: 'prism', x: 77, y: 83, size: 10 },
+	{ figure: 'frustum', x: 6, y: 9, size: 8, tilt: -17 },
+	{ figure: 'cone', x: 30, y: 20, size: 13, tilt: 9 },
+	{ figure: 'sphere', x: 63, y: 5, size: 9, tilt: 18 },
+	{ figure: 'cube', x: 87, y: 22, size: 12, tilt: -12 },
+	{ figure: 'cylinder', x: 3, y: 46, size: 11, tilt: 27 },
+	{ figure: 'pyramid', x: 95, y: 67, size: 8, tilt: -21 },
+	{ figure: 'axes', x: 19, y: 72, size: 10, tilt: -6 },
+	{ figure: 'octahedron', x: 39, y: 93, size: 8, tilt: 16 },
+	{ figure: 'hemisphere', x: 55, y: 79, size: 9, tilt: -15 },
+	{ figure: 'prism', x: 75, y: 83, size: 13, tilt: 11 },
 ] as const
 
 export function OnboardingSplash({ onStart }: { onStart(): void }) {
 	const title = useRef<HTMLHeadingElement>(null)
 	return <DialogContent className="app-ui onboarding-screen" showCloseButton={false} initialFocus={title}>
 		<div className="onboarding-figures" aria-hidden="true">
-			{positions.map(({ figure, x, y, size }, index) => (
-				<svg key={index} viewBox="0 0 120 120" focusable="false" style={{
+			{positions.map(({ figure, x, y, size, tilt }, index) => (
+				<svg key={figure} viewBox="0 0 120 120" focusable="false" style={{
 					left: x + '%', top: y + '%', width: `clamp(64px, ${size}vw, min(22vh, 208px))`,
 					animationDelay: -index * 1.7 + 's', animationDuration: (7 + index % 4) + 's',
-				}}>{figures[figure]}</svg>
+				}}>
+					<g transform={`rotate(${tilt} 60 60)`}>{figures[figure]}</g>
+				</svg>
 			))}
 		</div>
 		<div className="onboarding-brand">

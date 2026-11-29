@@ -60,9 +60,6 @@
 	55% { transform: translate(0, var(--drift-y)) rotate(5deg); }
 	80% { transform: translate(calc(-1 * var(--drift-x)), 0) rotate(-1deg); }
 }
-@media (max-width: 600px) {
-	.onboarding-figures svg:nth-child(6) { visibility: hidden; }
-}
 @media (prefers-reduced-motion: reduce) {
 	.onboarding-figures svg { animation: none; }
 }
