@@ -21,8 +21,7 @@ const figures = {
 		<ellipse cx="60" cy="35" rx="35" ry="13.7" />
 	</>,
 	octahedron: <>
-		<path className="hidden-edge" d="M20.2 49.5L86.8 44.5L60 104.2Z" />
-		<path d="M60 15.8L86.8 44.5L99.8 70.5L60 104.2L33.2 75.5L20.2 49.5Z M33.2 75.5L99.8 70.5 M33.2 75.5L60 15.8L99.8 70.5" />
+		<path d="M60 15L105 58L60 105L15 62Z M15 62L68 71L105 58 M60 15L68 71L60 105" />
 	</>,
 	prism: <>
 		<path className="hidden-edge" d="M77.9 15.7L51.4 59.7L104.4 73.7 M51.4 59.7L15.6 80.5" />
@@ -63,7 +62,7 @@ const positions = [
 	{ figure: 'cylinder', x: 3, y: 46, size: 11, tilt: 27 },
 	{ figure: 'pyramid', x: 95, y: 67, size: 8, tilt: -21 },
 	{ figure: 'axes', x: 19, y: 72, size: 10, tilt: -6 },
-	{ figure: 'octahedron', x: 39, y: 93, size: 8, tilt: 16 },
+	{ figure: 'octahedron', x: 39, y: 91, size: 8, tilt: -5 },
 	{ figure: 'hemisphere', x: 55, y: 79, size: 9, tilt: -15 },
 	{ figure: 'prism', x: 75, y: 83, size: 13, tilt: 11 },
 ] as const
