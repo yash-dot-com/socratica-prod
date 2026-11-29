@@ -175,14 +175,12 @@ function OnboardingConnection({ model, status, onUseModel, onChange, checking, f
 				: <TutorConnection view={view} settings={status} model={model} onChange={onChange}
 					onUseModel={onUseModel} checking={checking} refresh={refresh} selectCodexOnSignIn={false} enableApiSelection />)}
 		</>
-	if (voice) return <div className="onboarding-connection-form">{content}</div>
+	if (voice) return content
 	return <Tabs className="onboarding-tutor-tabs" value={view} onValueChange={setView}>
 		<TabsList aria-label="Tutor connection">
 			{connectionChoices.map(choice => <TabsTrigger value={choice.id} key={choice.id}>{choice.label}</TabsTrigger>)}
 		</TabsList>
-		<TabsContent key={view} value={view}>
-			<div className="onboarding-provider" data-cli={view !== 'tutor-api'}>{content}</div>
-		</TabsContent>
+		<TabsContent key={view} value={view}>{content}</TabsContent>
 	</Tabs>
 }
 
