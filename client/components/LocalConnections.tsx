@@ -264,7 +264,7 @@ export function TutorConnection({ settings, model, view, onUseModel, onChange, c
 
 function CodexConnection({ onUse, selectOnSignIn, children }: { onUse(): void; selectOnSignIn: boolean; children: ReactNode }) {
 	const [signedIn, setSignedIn] = useState<boolean>()
-	const [error, setError] = useState('')
+	const [failure, setFailure] = useState<{ action: 'opening' | 'checking'; detail: string }>()
 	const [busy, setBusy] = useState<'checking' | 'opening' | null>('checking')
 	const [opened, setOpened] = useState(false)
 	const pending = useRef<AbortController | null>(null)
@@ -274,7 +274,7 @@ function CodexConnection({ onUse, selectOnSignIn, children }: { onUse(): void; s
 		const controller = new AbortController()
 		pending.current = controller
 		setBusy(mode)
-		setError('')
+		setFailure(undefined)
 		try {
 			if (mode === 'checking') {
 				const result = await callLocal<{ signedIn: boolean }>('codex', undefined, controller.signal)
@@ -288,7 +288,7 @@ function CodexConnection({ onUse, selectOnSignIn, children }: { onUse(): void; s
 		} catch (cause) {
 			if (!controller.signal.aborted) {
 				if (mode === 'checking') setSignedIn(undefined)
-				setError(message(cause, 'Could not connect to Codex.'))
+				setFailure({ action: mode, detail: message(cause, 'Could not connect to Codex.') })
 			}
 		} finally {
 			if (!controller.signal.aborted) setBusy(null)
@@ -301,16 +301,29 @@ function CodexConnection({ onUse, selectOnSignIn, children }: { onUse(): void; s
 
 	if (signedIn && !busy) return children
 
+	if (failure) return <div className={actions}>
+		<p className="text-sm" role="alert">{failure.action === 'checking' ? 'Couldn’t check Codex sign-in.' : 'Couldn’t open browser sign-in.'}</p>
+		<Popover>
+			<PopoverTrigger aria-label="Codex sign-in help" render={<Button type="button" variant="ghost" size="icon-sm" />}>
+				<HugeiconsIcon icon={InformationCircleIcon} aria-hidden="true" />
+			</PopoverTrigger>
+			<PopoverContent aria-label="Codex sign-in help" align="start" className="app-ui max-w-[var(--available-width)]">
+				<p>{failure.detail}</p>
+				<p className={note}>To sign in from Terminal, run <code>codex login</code>.</p>
+				{failure.action === 'opening' && <Button type="button" size="sm" variant="outline" onClick={() => void action('checking')}>Check sign-in</Button>}
+			</PopoverContent>
+		</Popover>
+		<Button type="button" size="sm" variant="outline" onClick={() => void action(failure.action)}>Retry</Button>
+	</div>
+
 	return <>
 		<p className={note} role="status">{busy ? busy === 'opening' ? 'Opening sign-in in your browser…' : 'Checking the Codex CLI account…'
-			: error ? 'Check the Codex installation and retry. You can also run codex login in Terminal.'
-			: opened ? 'Finish signing in in your browser, then return here and check sign-in.'
-			: 'Sign in with ChatGPT in your browser. Codex manages its own credentials.'}</p>
+			: opened ? 'Finish signing in in your browser, then check sign-in here.'
+			: 'Connect your ChatGPT account to use Codex.'}</p>
 		{!busy && <div className={actions}>
 			{signedIn === false && <Button type="button" size="sm" disabled={!!busy} onClick={() => void action('opening')}>{opened ? 'Reopen browser sign-in' : 'Sign in with ChatGPT'}</Button>}
 			<Button type="button" size="sm" variant="outline" disabled={!!busy} onClick={() => void action('checking')}>Check sign-in</Button>
 		</div>}
-		{error && <p className="text-sm text-destructive" role="alert">{error}</p>}
 	</>
 }
 
