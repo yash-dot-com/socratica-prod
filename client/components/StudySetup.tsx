@@ -132,7 +132,6 @@ function StudyQuestions({ onFinish, onBack, ...tutor }: TutorSetupProps & { onFi
 	return <DialogContent className="app-ui onboarding-screen onboarding-questions" showCloseButton={false} initialFocus={title}>
 		<div className="onboarding-page">
 			<header className="onboarding-navigation">
-				<Button variant="ghost" onClick={() => step ? setStep(step - 1) : onBack()}>Back</Button>
 				<Button variant="ghost" onClick={onFinish}>Skip setup</Button>
 			</header>
 			<div className="onboarding-form">
@@ -148,8 +147,11 @@ function StudyQuestions({ onFinish, onBack, ...tutor }: TutorSetupProps & { onFi
 							{option.label}
 						</label>)}
 					</RadioGroup>}
+					<div className="onboarding-actions">
+						<Button variant="ghost" onClick={() => step ? setStep(step - 1) : onBack()}>Back</Button>
+						<Button onClick={() => last ? onFinish() : setStep(step + 1)}>{last ? 'Open my notebook' : 'Continue'}</Button>
+					</div>
 				</div>
-				<div className="onboarding-next"><Button type="button" onClick={() => last ? onFinish() : setStep(step + 1)}>{last ? 'Open my notebook' : 'Continue'}</Button></div>
 			</div>
 		</div>
 	</DialogContent>
