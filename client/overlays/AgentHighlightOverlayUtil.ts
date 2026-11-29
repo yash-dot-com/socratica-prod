@@ -28,6 +28,7 @@ interface AgentAreaHighlightOverlay extends TLOverlay {
 		bounds: BoxModel
 		color: AgentHighlightColor
 		generating: boolean
+		dashed?: boolean
 		label?: string
 	}
 }
@@ -96,7 +97,7 @@ export class AgentHighlightOverlayUtil extends OverlayUtil<AgentHighlightOverlay
 				type: 'agent-highlight',
 				props: {
 					kind: 'area', bounds: reference.bounds, label: reference.label,
-					color: 'selected', generating: false,
+					color: 'selected', generating: false, dashed: true,
 				},
 			})
 		}
@@ -147,8 +148,8 @@ export class AgentHighlightOverlayUtil extends OverlayUtil<AgentHighlightOverlay
 			if (overlay.props.kind === 'area') {
 				this.renderArea(ctx, overlay.props.bounds, {
 					color,
-					generating: overlay.props.generating,
-					dashOffset,
+					dashed: overlay.props.generating || overlay.props.dashed === true,
+					dashOffset: overlay.props.generating ? dashOffset : 0,
 					label: overlay.props.label,
 					zoom,
 				})
@@ -295,25 +296,25 @@ export class AgentHighlightOverlayUtil extends OverlayUtil<AgentHighlightOverlay
 		pageBounds: BoxModel,
 		{
 			color,
-			generating,
+			dashed,
 			dashOffset,
 			label,
 			zoom,
 		}: {
 			color: string
-			generating: boolean
+			dashed: boolean
 			dashOffset: number
 			label?: string
 			zoom: number
 		}
 	): void {
 		const bounds = Box.From(pageBounds).expandBy(8 / zoom)
-		const cornerRadius = generating ? 0 : Math.min(AREA_CORNER_RADIUS / zoom, bounds.w / 2, bounds.h / 2)
+		const cornerRadius = dashed ? 0 : Math.min(AREA_CORNER_RADIUS / zoom, bounds.w / 2, bounds.h / 2)
 		ctx.save()
 		ctx.strokeStyle = color
-		ctx.lineWidth = (generating ? 1 : 1.5) / zoom
+		ctx.lineWidth = (dashed ? 1 : 1.5) / zoom
 		ctx.lineCap = 'round'
-		if (generating) {
+		if (dashed) {
 			ctx.lineJoin = 'miter'
 			ctx.setLineDash([4 / zoom, 4 / zoom])
 			ctx.lineDashOffset = dashOffset
