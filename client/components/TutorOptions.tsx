@@ -1,4 +1,4 @@
-import { ArrowDown01Icon, ArrowRight01Icon, Settings02Icon, ChatGptIcon, ClaudeIcon, GoogleGeminiIcon } from '@hugeicons/core-free-icons'
+import { ArrowDown01Icon, Settings02Icon, ChatGptIcon, ClaudeIcon, GoogleGeminiIcon } from '@hugeicons/core-free-icons'
 import { HugeiconsIcon } from '@hugeicons/react'
 import { AGENT_MODEL_DEFINITIONS, getAgentModelDefinition, isLocalTutor, type AgentModelName } from '../../shared/models'
 import { PromptInputButton } from './ai-elements/prompt-input'
@@ -52,14 +52,14 @@ export function TutorModelPicker({ model, open, desktop, needsSetup, status, pen
 				const hint = setup ? local ? 'Set up local connection' : 'Add provider API key' : undefined
 				return <li key={item.name}>
 					<Button type="button" variant="ghost" size="sm" className="composer-option picker-choice"
-						aria-pressed={item.name === model && !setup} aria-description={hint} title={hint}
+						aria-pressed={item.name === model && !setup} aria-description={hint}
 						onClick={() => {
 							if (item.provider === 'codex') onConnections('select-codex')
 							else if (item.provider === 'claude-code' && (!status || setup || failed)) onConnections('claude-code')
 							else onModelChange(item.name)
 						}}>
 						<ProviderMark provider={item.provider} /><span className="composer-option-label">{tutorNames[item.name]}</span>
-						{setup ? <HugeiconsIcon icon={ArrowRight01Icon} aria-hidden="true" /> : <ComposerChoiceMark />}
+						<ComposerChoiceMark />
 					</Button>
 				</li>
 			})}
