@@ -164,7 +164,6 @@ function StudyQuestions({ onFinish, onBack, title, ...tutor }: TutorSetupProps &
 
 	return <div className="onboarding-page">
 		<header className="onboarding-navigation">
-			<span className="onboarding-wordmark">Socratica</span>
 			<Button variant="ghost" onClick={onFinish}>Skip setup</Button>
 		</header>
 		<div className="onboarding-form">

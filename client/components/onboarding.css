@@ -106,14 +106,9 @@
 }
 .onboarding-navigation {
 	display: flex;
-	flex-wrap: wrap;
-	align-items: center;
-	justify-content: space-between;
-	gap: var(--space-8);
+	justify-content: flex-end;
 	margin-block-end: var(--space-16);
-	font-weight: 600;
 }
-.onboarding-wordmark { font-family: var(--onboarding-brand-font); }
 .onboarding-form { flex: 1; display: flex; flex-direction: column; }
 .onboarding-question {
 	width: 100%;
