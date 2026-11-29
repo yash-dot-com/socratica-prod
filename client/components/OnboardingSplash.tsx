@@ -22,8 +22,8 @@ const figures = {
 		<ellipse cx="60" cy="23" rx="35" ry="13.7" />
 	</>,
 	pyramid: <>
-		<path className="hidden-edge" d="M16 77L53 53L105 78 M60.5 15L53 53" />
-		<path d="M60.5 15L16 77L68 102L105 78Z M60.5 15L68 102" />
+		<path className="hidden-edge" d="M15 78L60 52.02L105 78" />
+		<path d="M60 14L15 78L60 103.98L105 78Z M60 14V103.98" />
 	</>,
 	sphere: <>
 		<path className="hidden-edge" d="M15 60A45 17.6 0 0 1 105 60" />
@@ -49,7 +49,7 @@ const upperFigures = [
 
 const lowerFigures = [
 	{ figure: 'parabola', x: 24, y: 30, tilt: 0 },
-	{ figure: 'pyramid', x: 51, y: 39, tilt: 4 },
+	{ figure: 'pyramid', x: 51, y: 39, tilt: 0 },
 	{ figure: 'cylinder', x: 76, y: 28, tilt: -5 },
 ] as const
 
@@ -58,7 +58,7 @@ type FigurePosition = { figure: keyof typeof figures; x: number; y: number; tilt
 function SplashFigures({ positions }: { positions: readonly FigurePosition[] }) {
 	return <div className="onboarding-figures" aria-hidden="true">
 		{positions.map(({ figure, x, y, tilt }, index) => (
-			<svg key={figure} viewBox="0 0 120 120" focusable="false" style={{
+			<svg key={figure} data-figure={figure} viewBox="0 0 120 120" focusable="false" style={{
 				left: x + '%', top: y + '%', animationDelay: -index * 1.7 + 's',
 			}}>
 				<g transform={`rotate(${tilt} 60 60)`}>{figures[figure]}</g>

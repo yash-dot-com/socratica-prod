@@ -77,6 +77,7 @@
 	color: var(--muted-foreground);
 }
 .onboarding-figures svg {
+	--figure-rock: 3deg;
 	position: absolute;
 	inline-size: clamp(2.5rem, 15%, 4.75rem);
 	max-block-size: 40%;
@@ -90,13 +91,14 @@
 	animation: onboarding-drift 8s ease-in-out infinite alternate;
 }
 .onboarding-figures svg:nth-child(even) { animation-direction: alternate-reverse; }
+.onboarding-figures [data-figure=pyramid] { --figure-rock: 0deg; }
 .onboarding-figures :is(path, ellipse, circle) { vector-effect: non-scaling-stroke; }
 .onboarding-figures .surface-line { opacity: .8; stroke-width: 1.1; }
 .onboarding-figures .hidden-edge { opacity: .65; stroke-width: 1; stroke-dasharray: 2 4; }
 .onboarding-figures .axis-letters { fill: currentColor; stroke: none; font: italic 11px Georgia, serif; }
 @keyframes onboarding-drift {
-	from { transform: translateY(calc(-1 * var(--space-4))) rotate(-3deg); }
-	to { transform: translateY(var(--space-4)) rotate(3deg); }
+	from { transform: translateY(calc(-1 * var(--space-4))) rotate(calc(-1 * var(--figure-rock))); }
+	to { transform: translateY(var(--space-4)) rotate(var(--figure-rock)); }
 }
 .onboarding-credit {
 	margin: var(--space-8) 0 0;
