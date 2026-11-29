@@ -76,11 +76,11 @@ export function OnboardingSplash({ onStart, title }: { onStart(): void; title: R
 				<DialogTitle tabIndex={-1} ref={title}>Socratica</DialogTitle>
 				<p className="onboarding-credit">powered by tldraw</p>
 				<div className="onboarding-splash-actions">
-					<Button className="onboarding-start" onClick={onStart}>Get started</Button>
 					<a className={cn(buttonVariants({ variant: 'outline' }), 'no-underline')} data-button-variant="outline"
 						href="https://www.tldraw.com/" target="_blank" rel="noreferrer">
 						Check out tldraw
 					</a>
+					<Button className="onboarding-start" onClick={onStart}>Get started</Button>
 				</div>
 			</div>
 			<SplashFigures positions={lowerFigures} />
