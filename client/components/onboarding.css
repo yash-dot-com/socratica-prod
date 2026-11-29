@@ -41,7 +41,7 @@
 	margin: 0;
 	color: #fff;
 	font: 400 clamp(3.5rem, 6vw, 8rem)/1.05 system-ui, sans-serif;
-	letter-spacing: -.045em;
+	letter-spacing: -.025em;
 	outline: none;
 }
 .onboarding-screen .onboarding-primary {

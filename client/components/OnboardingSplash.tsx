@@ -60,7 +60,7 @@ export function OnboardingSplash({ onStart }: { onStart(): void }) {
 		<div className="onboarding-figures" aria-hidden="true">
 			{positions.map(({ figure, x, y, size }, index) => (
 				<svg key={index} viewBox="0 0 120 120" focusable="false" style={{
-					left: x + '%', top: y + '%', width: 'clamp(54px, ' + size + 'vmin, 180px)',
+					left: x + '%', top: y + '%', width: `clamp(64px, ${size}vw, min(22vh, 208px))`,
 					animationDelay: -index * 1.7 + 's', animationDuration: (7 + index % 4) + 's',
 				}}>{figures[figure]}</svg>
 			))}
