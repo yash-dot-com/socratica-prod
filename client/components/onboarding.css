@@ -7,7 +7,7 @@
 }
 
 .onboarding-screen[data-slot=dialog-content] {
-	--onboarding-form-width: 21.25rem;
+	--onboarding-form-width: 21.875rem;
 	--onboarding-brand-font: 'Nunito', system-ui, sans-serif;
 	inset: 0;
 	translate: none;
