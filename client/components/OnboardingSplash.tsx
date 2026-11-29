@@ -24,16 +24,6 @@ const figures = {
 		</g>
 		<circle pathLength="1" cx="60" cy="60" r="46" />
 	</>,
-	globe: <>
-		<g className="hidden-edge">
-			<ellipse cx="58" cy="61" rx="36" ry="12" />
-			<ellipse cx="58" cy="61" rx="13" ry="36" transform="rotate(-13 58 61)" />
-			<path d="M58 61 39 88m19-27 24-25" />
-		</g>
-		<circle pathLength="1" cx="58" cy="61" r="36" />
-		<path className="construction" d="M58 98V9m-3 5 3-5 3 5 M13 78l91-30m-6-2 6 2-4 5 M91 81 18 42m2 5-2-5 5 1" />
-		<g className="axis-letters"><text x="55" y="7">z</text><text x="108" y="50">x</text><text x="10" y="42">y</text></g>
-	</>,
 	axes: <>
 		<path pathLength="1" d="M57 66 51 18l-3 9 8-1-5-8 M57 66l41 14-8-7-2 7 10 0 M57 66 22 91l9-2-4-6-5 8" />
 		<circle cx="57" cy="66" r="3" />
@@ -44,7 +34,6 @@ const figures = {
 const positions = [
 	{ figure: 'sphere', x: 0, y: 0, size: 12 },
 	{ figure: 'pyramid', x: 94, y: 0, size: 10 },
-	{ figure: 'globe', x: 10, y: 34, size: 13 },
 	{ figure: 'cone', x: 35, y: 20, size: 12 },
 	{ figure: 'cube', x: 76, y: 26, size: 11 },
 	{ figure: 'axes', x: 24, y: 62, size: 10 },
