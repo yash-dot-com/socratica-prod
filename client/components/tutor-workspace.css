@@ -349,6 +349,15 @@
 }
 .lesson-outline [data-slot=trace] [data-slot=trace-line] { gap: var(--space-8); }
 .lesson-outline [data-slot=trace] [data-slot=trace-icon] { inline-size: var(--step-icon-size); }
+.lesson-outline [data-slot=trace-line][aria-current=step] {
+	width: 100%;
+	border-radius: var(--control-radius);
+	background-color: color-mix(in srgb, var(--workspace-cyan) 14%, transparent);
+	box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--workspace-cyan) 55%, transparent);
+	color: var(--foreground);
+	font-weight: 600;
+}
+.lesson-outline [data-slot=trace-line][aria-current=step] > [data-slot=trace-icon] { color: var(--workspace-cyan); }
 .lesson-outline [data-slot=trace] [data-slot=trace-collapsible-trigger][aria-expanded=true] [data-slot=trace-title] { color: var(--foreground); }
 .lesson-outline > [data-slot=trace-collapsible-content] > [data-slot=trace-collapsible-content-inner] {
 	display: grid; gap: var(--space-8); border: 0; margin: 0; padding: var(--space-8);
