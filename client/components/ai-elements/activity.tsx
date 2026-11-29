@@ -29,13 +29,16 @@ export function QueueStep({ title, question, status, children }: {
 	status: 'done' | 'running' | 'pending' | 'current' | 'error'
 	children?: ReactNode
 }) {
-	const line = <TraceLine status={status === 'done' || status === 'current' ? undefined : status}
+	const completed = status === 'done'
+	const line = <TraceLine status={completed || status === 'current' ? undefined : status}
 		aria-current={status === 'running' || status === 'current' ? 'step' : undefined}>
-		<TraceIcon><HugeiconsIcon icon={question ? HelpCircleIcon : status === 'done' ? CheckmarkCircle02Icon : status === 'running' ? CircleDotIcon : CircleIcon}
-			strokeWidth={1.7} /></TraceIcon>
+		<TraceIcon className={completed ? 'text-[color:var(--workspace-green)]' : undefined}>
+			<HugeiconsIcon icon={completed ? CheckmarkCircle02Icon : question ? HelpCircleIcon : status === 'running' ? CircleDotIcon : CircleIcon}
+				strokeWidth={1.7} />
+		</TraceIcon>
 		{question && <span className="sr-only">Question awaiting your answer: </span>}
 		<TraceTitle className="whitespace-normal">{question ?? (status === 'running' ? <ProgressText>{title}</ProgressText> : title)}</TraceTitle>
-		<span className="sr-only">{status === 'done' ? 'Completed' : status === 'running' ? 'In progress' : status === 'error' ? 'Failed' : status === 'current' ? 'Current step' : 'Upcoming'}</span>
+		<span className="sr-only">{completed ? 'Completed' : status === 'running' ? 'In progress' : status === 'error' ? 'Failed' : status === 'current' ? 'Current step' : 'Upcoming'}</span>
 	</TraceLine>
 	return children ? <TraceCollapsible>
 		<TraceCollapsibleTrigger>{line}</TraceCollapsibleTrigger>
