@@ -1,6 +1,6 @@
 import { FlashIcon } from '@hugeicons/core-free-icons'
 import { HugeiconsIcon } from '@hugeicons/react'
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useRef, useState, type RefObject } from 'react'
 import { APPROACHES, DEFAULT_STUDY_PREFERENCES, DIAGRAM_STYLES, LEVELS, type StudyPreferences } from '../../shared/types/StudyPreferences'
 import type { Appearance } from '../appearance'
 import { getAgentModelDefinition, type AgentModelName } from '../../shared/models'
@@ -8,6 +8,7 @@ import { type ConnectionStatus } from './TutorOptions'
 import { DevelopmentApiSetup, TutorConnection, TutorConnectionLoading, VoiceConnection, type TutorConnectionView } from './LocalConnections'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from './ui/tabs'
 import { OnboardingSplash } from './OnboardingSplash'
+import { GradientASCII } from './GradientASCII'
 import { Button, buttonVariants } from './ui/button'
 import { Dialog, DialogTrigger, DialogContent, DialogDescription, DialogTitle } from './ui/dialog'
 import { RadioGroup, RadioGroupItem } from './ui/radio-group'
@@ -34,6 +35,7 @@ export default function OnboardingPreview(props: TutorSetupProps) {
 function PreviewDialog(props: TutorSetupProps) {
 	const [open, setOpen] = useState(true)
 	const [started, setStarted] = useState(false)
+	const title = useRef<HTMLHeadingElement>(null)
 	const changeOpen = (next: boolean) => {
 		setOpen(next)
 		if (!next) setStarted(false)
@@ -43,10 +45,21 @@ function PreviewDialog(props: TutorSetupProps) {
 		<div className="app-ui fixed top-2 left-1/2 z-40 -translate-x-1/2">
 			<DialogTrigger render={<Button type="button" size="sm" variant="secondary" />}>Preview onboarding</DialogTrigger>
 		</div>
-		{open && !started && <OnboardingSplash onStart={() => setStarted(true)} />}
-		{open && started && <StudyQuestions {...props} onFinish={close} onBack={() => setStarted(false)} />}
+		{open && <DialogContent className="app-ui onboarding-screen" showCloseButton={false} initialFocus={title}>
+			<div className="onboarding-content">
+				{started
+					? <StudyQuestions {...props} title={title} onFinish={close} onBack={() => setStarted(false)} />
+					: <OnboardingSplash title={title} onStart={() => setStarted(true)} />}
+			</div>
+			<div className="onboarding-art" aria-hidden="true">
+				<GradientASCII shape="eclipse" colors={onboardingPalette} cellSize={14} density={0.96}
+					glyphOpacity={1} gradientOpacity={0.28} flicker={0.08} grain={0.025} speed={0.55} dpr={1} />
+			</div>
+		</DialogContent>}
 	</Dialog>
 }
+
+const onboardingPalette = ['#24528c', '#397eca', '#81c6f4', '#e5f4ff'] as const
 
 export function StudySetup({ appearance, onSave, onSkip }: {
 	appearance: Appearance
@@ -117,41 +130,41 @@ const questions = [
 	{ key: 'approach', title: 'How do you like to learn?', options: [...APPROACHES, { id: 'flexible', label: 'Adapt to the question' }] },
 ] as const
 
-function StudyQuestions({ onFinish, onBack, ...tutor }: TutorSetupProps & { onFinish(): void, onBack(): void }) {
+function StudyQuestions({ onFinish, onBack, title, ...tutor }: TutorSetupProps & {
+	onFinish(): void; onBack(): void; title: RefObject<HTMLHeadingElement | null>
+}) {
 	const [step, setStep] = useState(0)
 	const [draft, setDraft] = useState(DEFAULT_STUDY_PREFERENCES)
-	const title = useRef<HTMLHeadingElement>(null)
 	const question = questions[step]
 	const connection = step >= questions.length
 	const last = step === questions.length + 1
-	useEffect(() => { title.current?.focus() }, [step])
+	useEffect(() => { title.current?.focus() }, [step, title])
 
-	return <DialogContent className="app-ui onboarding-screen onboarding-questions" showCloseButton={false} initialFocus={title}>
-		<div className="onboarding-page">
-			<header className="onboarding-navigation">
-				<Button variant="ghost" onClick={onFinish}>Skip setup</Button>
-			</header>
-			<div className="onboarding-form">
-				<div className="onboarding-question" key={last ? 'voice' : connection ? 'tutor' : question.key}>
-					<p className="onboarding-progress">Step {step + 1} of {questions.length + 2}</p>
-					<DialogTitle id="onboarding-question-title" tabIndex={-1} ref={title}>{last ? 'Set up voice' : connection ? 'Connect your tutor' : question.title}</DialogTitle>
-					{connection ? <OnboardingConnection {...tutor} voice={last} /> : <RadioGroup className="onboarding-options" aria-labelledby="onboarding-question-title"
-						name={question.key} value={draft[question.key]} onValueChange={value => setDraft({ ...draft, [question.key]: value })}>
-						{question.options.map(option => <label key={option.id} className={buttonVariants({
-							variant: draft[question.key] === option.id ? 'secondary' : 'outline', size: 'sm',
-						})}>
-							<RadioGroupItem value={option.id} aria-label={option.label} />
-							{option.label}
-						</label>)}
-					</RadioGroup>}
-					<div className="onboarding-actions">
-						<Button variant="ghost" onClick={() => step ? setStep(step - 1) : onBack()}>Back</Button>
-						<Button onClick={() => last ? onFinish() : setStep(step + 1)}>{last ? 'Open my notebook' : 'Continue'}</Button>
-					</div>
+	return <div className="onboarding-page">
+		<header className="onboarding-navigation">
+			<span>Socratica</span>
+			<Button variant="ghost" onClick={onFinish}>Skip setup</Button>
+		</header>
+		<div className="onboarding-form">
+			<div className="onboarding-question" key={last ? 'voice' : connection ? 'tutor' : question.key}>
+				<p className="onboarding-progress">Step {step + 1} of {questions.length + 2}</p>
+				<DialogTitle id="onboarding-question-title" tabIndex={-1} ref={title}>{last ? 'Set up voice' : connection ? 'Connect your tutor' : question.title}</DialogTitle>
+				{connection ? <OnboardingConnection {...tutor} voice={last} /> : <RadioGroup className="onboarding-options" aria-labelledby="onboarding-question-title"
+					name={question.key} value={draft[question.key]} onValueChange={value => setDraft({ ...draft, [question.key]: value })}>
+					{question.options.map(option => <label key={option.id} className={buttonVariants({
+						variant: draft[question.key] === option.id ? 'secondary' : 'outline', size: 'sm',
+					})}>
+						<RadioGroupItem value={option.id} aria-label={option.label} />
+						{option.label}
+					</label>)}
+				</RadioGroup>}
+				<div className="onboarding-actions">
+					<Button variant="ghost" onClick={() => step ? setStep(step - 1) : onBack()}>Back</Button>
+					<Button onClick={() => last ? onFinish() : setStep(step + 1)}>{last ? 'Open my notebook' : 'Continue'}</Button>
 				</div>
 			</div>
 		</div>
-	</DialogContent>
+	</div>
 }
 
 const connectionChoices = [
