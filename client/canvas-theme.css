@@ -52,6 +52,7 @@
 	padding-block: var(--space-4);
 	margin: 0;
 }
+.tldraw-canvas .tlui-menu { padding-inline: var(--space-8); }
 .tldraw-canvas .tlui-dialog__header { height: 32px; }
 
 /* A swatch, a stroke option and a size option occupy the same column. */
