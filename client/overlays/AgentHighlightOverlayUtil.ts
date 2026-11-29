@@ -364,13 +364,13 @@ export class AgentHighlightOverlayUtil extends OverlayUtil<AgentHighlightOverlay
 		zoom: number
 	): void {
 		const scale = 1 / zoom
-		const height = 28
+		const height = 20
 		const fontFamily = this.editor.getCurrentTheme().fonts.sans.fontFamily
 		const viewport = this.editor.getViewportPageBounds().clone().expandBy(-12 * scale)
 
 		ctx.save()
 		ctx.font = `500 12px ${fontFamily}`
-		const padding = 8
+		const padding = 6
 		const maxWidth = Math.max(40, Math.min(320, viewport.w * zoom))
 		let text = label
 		if (ctx.measureText(text).width + 2 * padding > maxWidth) {
