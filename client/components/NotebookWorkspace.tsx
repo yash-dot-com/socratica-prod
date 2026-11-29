@@ -1,9 +1,7 @@
-import { type ComponentType, lazy, Suspense, useState } from 'react'
+import { type ComponentType, useState } from 'react'
 import { ACTIVE_KEY, conversationKey, type Notebook, readLibrary } from '../notebooks/library'
 import { readSessions, sessionKey, sessionsForNotebook } from '../notebooks/sessions'
 import { Alert, AlertDescription } from './ui/alert'
-
-const OnboardingPreview = import.meta.env.DEV ? lazy(() => import('./StudySetup')) : null
 
 export interface NotebookEditorProps {
 	notebook: Notebook
@@ -33,6 +31,5 @@ export function NotebookWorkspace({ editor: Editor }: { editor: ComponentType<No
 			<Editor notebook={notebook} sessionStorageKey={persistenceKey} />
 		</main>}
 		{error && <div className="app-ui notebook-storage-error"><Alert variant="destructive" role="alert"><AlertDescription>{error}</AlertDescription></Alert></div>}
-		{OnboardingPreview && <Suspense fallback={null}><OnboardingPreview /></Suspense>}
 	</div>
 }

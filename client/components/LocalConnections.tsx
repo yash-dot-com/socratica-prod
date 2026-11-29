@@ -196,9 +196,9 @@ export function LocalConnections({ onUseResult, onStatusChange, setup, model, on
 	</Dialog>
 }
 
-export function TutorConnection({ settings, model, view, onUseModel, onChange, checking, refresh, selectCodexOnSignIn = true }: {
+export function TutorConnection({ settings, model, view, onUseModel, onChange, checking, refresh, selectCodexOnSignIn = true, enableApiSelection }: {
 	settings: Connections; model: AgentModelName; view: TutorConnectionView; onUseModel(model: AgentModelName): void
-	onChange(status: Connections): void; checking: boolean; refresh(): void; selectCodexOnSignIn?: boolean
+	onChange(status: Connections): void; checking: boolean; refresh(): void; selectCodexOnSignIn?: boolean; enableApiSelection?: boolean
 }) {
 	const cli = view === 'codex' ? 'codex' : 'claude'
 	const cliModel = cli === 'codex' ? 'codex-cli' : 'claude-code-cli'
@@ -236,6 +236,8 @@ export function TutorConnection({ settings, model, view, onUseModel, onChange, c
 	</Button>
 
 	if (view === 'tutor-api') return <ProviderKeyForm provider={apiProvider} choices={['openai', 'anthropic', 'google']}
+		onUseProvider={enableApiSelection ? id => onUseModel(tutorModels[id]) : undefined}
+		activeProvider={selectedProvider}
 		settings={settings} onChange={onChange} />
 
 	if (view === 'codex') return <div className="connection-stack">
@@ -305,8 +307,20 @@ function CodexConnection({ onUse, selectOnSignIn, children }: { onUse(): void; s
 	</>
 }
 
-function ProviderKeyForm({ settings, onChange, provider: initialProvider, choices }: {
+export function DevelopmentApiSetup() {
+	const [provider, setProvider] = useState<keyof typeof tutorModels>('openai')
+	const info = providers[provider]
+	return <div className="connection-stack">
+		<ConnectionChoice<keyof typeof tutorModels> title="API provider" value={provider} options={['openai', 'anthropic', 'google'] as const} disabled={false}
+			optionLabel={id => providers[id].label} onChange={setProvider} />
+		<p className={note}>Set <code>{info.variable}</code> in <code>.dev.vars</code> and restart the development server.</p>
+		<ExternalLink href={info.url}>Get {info.label === 'Google' ? 'a' : 'an'} {info.label} API key</ExternalLink>
+	</div>
+}
+
+function ProviderKeyForm({ settings, onChange, provider: initialProvider, choices, activeProvider, onUseProvider }: {
 	settings: Connections; onChange(settings: Connections): void; provider: Provider; choices?: Provider[]
+	activeProvider?: string; onUseProvider?(id: keyof typeof tutorModels): void
 }) {
 	const [provider, setProvider] = useState(initialProvider)
 	const keyId = useId()
@@ -377,6 +391,9 @@ function ProviderKeyForm({ settings, onChange, provider: initialProvider, choice
 				: <>For development, set <code>{info.variable}</code> in <code>.dev.vars</code> and restart the server. The installed Mac app lets you save it here.</>}</p>
 			{keyLink}
 		</>}
+		{connected && onUseProvider && (provider === 'openai' || provider === 'anthropic' || provider === 'google') &&
+			(activeProvider === provider ? <p className={note}>Selected for tutoring</p>
+				: <Button type="button" size="sm" variant="secondary" disabled={!!saving} onClick={() => onUseProvider(provider)}>Use for tutoring</Button>)}
 		{feedback && <p role="status" className="text-sm">{feedback}</p>}
 		{error && <p role="alert" className="text-sm text-destructive">{error}</p>}
 	</form>

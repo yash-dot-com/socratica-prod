@@ -1,4 +1,4 @@
-import { type FormEventHandler, useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { type FormEventHandler, lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useValue } from 'tldraw'
 import { convertTldrawShapeToFocusedShape } from '../../shared/format/convertTldrawShapeToFocusedShape'
 import { getAgentModelDefinition, isLocalTutor, type AgentModelName } from '../../shared/models'
@@ -13,6 +13,8 @@ import { TooltipProvider } from './ui/tooltip'
 import './tutor-workspace.css'
 
 const desktop = import.meta.env.MODE === 'desktop'
+const OnboardingPreview = import.meta.env.DEV || (desktop && import.meta.env.VITE_PREVIEW_ONBOARDING === '1')
+	? lazy(() => import('./StudySetup')) : null
 
 export function ChatPanel({ requestedDraft }: { requestedDraft?: ComposerDraft }) {
 	const agent = useAgent()
@@ -158,6 +160,9 @@ export function ChatPanel({ requestedDraft }: { requestedDraft?: ComposerDraft }
 						onConnections={() => openConnections('mcp')} />} />
 			</section>
 		</aside>
+		{OnboardingPreview && <Suspense fallback={null}><OnboardingPreview model={model} onUseModel={useConnectedModel}
+			status={connectionStatus} checking={statusPending} failed={statusFailed} onChange={updateConnectionStatus}
+			refresh={() => setRefreshStatus(version => version + 1)} /></Suspense>}
 		{connection && <LocalConnections setup={connection} model={setupModel ?? model} onUseModel={connection === 'select-codex' ? selectModel : useConnectedModel} returnFocus={inputRef}
 			onStatusChange={updateConnectionStatus} onClose={closeConnections} onUseResult={result => {
 				setAttachments(previous => [...previous, { ...result, id: crypto.randomUUID() }])

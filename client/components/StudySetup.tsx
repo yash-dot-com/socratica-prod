@@ -2,7 +2,11 @@ import { FlashIcon } from '@hugeicons/core-free-icons'
 import { HugeiconsIcon } from '@hugeicons/react'
 import { useEffect, useRef, useState, useSyncExternalStore } from 'react'
 import { APPROACHES, DEFAULT_STUDY_PREFERENCES, DIAGRAM_STYLES, LEVELS, type StudyPreferences } from '../../shared/types/StudyPreferences'
-import { type Appearance } from '../appearance'
+import type { Appearance } from '../appearance'
+import { getAgentModelDefinition, type AgentModelName } from '../../shared/models'
+import { type ConnectionStatus } from './TutorOptions'
+import { DevelopmentApiSetup, TutorConnection, type TutorConnectionView } from './LocalConnections'
+import { Tabs, TabsContent, TabsList, TabsTrigger } from './ui/tabs'
 import { OnboardingSplash } from './OnboardingSplash'
 import { Button } from './ui/button'
 import { Dialog, DialogTrigger, DialogContent, DialogDescription, DialogTitle } from './ui/dialog'
@@ -15,12 +19,22 @@ function subscribeToPreviewFlag(listener: () => void) {
 	return () => window.removeEventListener('hashchange', listener)
 }
 
-export default function OnboardingPreview() {
-	const enabled = useSyncExternalStore(subscribeToPreviewFlag, () => window.location.hash === '#onboarding')
-	return enabled ? <PreviewDialog /> : null
+interface TutorSetupProps {
+	model: AgentModelName
+	onUseModel(name: AgentModelName): void
+	status?: ConnectionStatus
+	onChange(status: ConnectionStatus): void
+	checking: boolean
+	failed: boolean
+	refresh(): void
 }
 
-function PreviewDialog() {
+export default function OnboardingPreview(props: TutorSetupProps) {
+	const enabled = useSyncExternalStore(subscribeToPreviewFlag, () => window.location.hash === '#onboarding')
+	return enabled ? <PreviewDialog {...props} /> : null
+}
+
+function PreviewDialog(props: TutorSetupProps) {
 	const [open, setOpen] = useState(true)
 	const [started, setStarted] = useState(false)
 	const changeOpen = (next: boolean) => {
@@ -33,7 +47,7 @@ function PreviewDialog() {
 			<DialogTrigger render={<Button type="button" size="sm" variant="secondary" />}>Preview onboarding</DialogTrigger>
 		</div>
 		{open && !started && <OnboardingSplash onStart={() => setStarted(true)} />}
-		{open && started && <StudyQuestions onFinish={close} onBack={() => setStarted(false)} />}
+		{open && started && <StudyQuestions {...props} onFinish={close} onBack={() => setStarted(false)} />}
 	</Dialog>
 }
 
@@ -106,12 +120,12 @@ const questions = [
 	{ key: 'approach', title: 'How do you like to learn?', options: [...APPROACHES, { id: 'flexible', label: 'Adapt to the question' }] },
 ] as const
 
-function StudyQuestions({ onFinish, onBack }: { onFinish(): void, onBack(): void }) {
+function StudyQuestions({ onFinish, onBack, ...tutor }: TutorSetupProps & { onFinish(): void, onBack(): void }) {
 	const [step, setStep] = useState(0)
 	const [draft, setDraft] = useState(DEFAULT_STUDY_PREFERENCES)
 	const title = useRef<HTMLHeadingElement>(null)
 	const question = questions[step]
-	const last = step === questions.length - 1
+	const last = step === questions.length
 	useEffect(() => { title.current?.focus() }, [step])
 
 	return <DialogContent className="app-ui onboarding-screen onboarding-questions" showCloseButton={false} initialFocus={title}>
@@ -120,24 +134,54 @@ function StudyQuestions({ onFinish, onBack }: { onFinish(): void, onBack(): void
 				<Button variant="ghost" onClick={() => step ? setStep(step - 1) : onBack()}>Back</Button>
 				<Button variant="ghost" onClick={onFinish}>Skip setup</Button>
 			</header>
-			<form className="onboarding-form" onSubmit={(event) => {
-				event.preventDefault()
-				if (last) onFinish()
-				else setStep(step + 1)
-			}}>
-				<div className="onboarding-question" key={question.key}>
-					<p className="onboarding-progress">Step {step + 1} of {questions.length}</p>
-					<DialogTitle id="onboarding-question-title" tabIndex={-1} ref={title}>{question.title}</DialogTitle>
-					<div className="onboarding-options" role="radiogroup" aria-labelledby="onboarding-question-title">
+			<div className="onboarding-form">
+				<div className="onboarding-question" key={last ? 'connection' : question.key}>
+					<p className="onboarding-progress">Step {step + 1} of {questions.length + 1}</p>
+					<DialogTitle id="onboarding-question-title" tabIndex={-1} ref={title}>{last ? 'Connect your tutor' : question.title}</DialogTitle>
+					{last ? <OnboardingTutor {...tutor} /> : <div className="onboarding-options" role="radiogroup" aria-labelledby="onboarding-question-title">
 						{question.options.map(option => <label key={option.id}>
 							<input type="radio" name={question.key} value={option.id} checked={draft[question.key] === option.id}
 								onChange={() => setDraft({ ...draft, [question.key]: option.id })} />
 							{option.label}
 						</label>)}
-					</div>
+					</div>}
 				</div>
-				<div className="onboarding-next"><Button type="submit">{last ? 'Open my notebook' : 'Continue'}</Button></div>
-			</form>
+				<div className="onboarding-next"><Button type="button" onClick={() => last ? onFinish() : setStep(step + 1)}>{last ? 'Open my notebook' : 'Continue'}</Button></div>
+			</div>
 		</div>
 	</DialogContent>
+}
+
+const connectionChoices = [
+	{ id: 'codex', label: 'Codex CLI' },
+	{ id: 'claude-code', label: 'Claude Code CLI' },
+	{ id: 'tutor-api', label: 'API key' },
+] as const
+
+function OnboardingTutor({ model, status, onUseModel, onChange, checking, failed, refresh }: TutorSetupProps) {
+	const provider = getAgentModelDefinition(model).provider
+	const [view, setView] = useState<TutorConnectionView>(provider === 'codex' || provider === 'claude-code' ? provider : 'tutor-api')
+	return <Tabs value={view} onValueChange={setView}>
+		<TabsList aria-label="Tutor connection">
+			{connectionChoices.map(choice => <TabsTrigger value={choice.id} key={choice.id}>{choice.label}</TabsTrigger>)}
+		</TabsList>
+		<TabsContent key={view} value={view} className="pt-2">
+			{import.meta.env.MODE !== 'desktop' ? <WebSetupGuide view={view} /> : <>
+				{failed && <div className="flex items-center gap-2">
+					<p role="alert">Couldn’t check local connections.</p>
+					<Button variant="outline" onClick={refresh}>Retry</Button>
+				</div>}
+				{checking && !status && <p role="status">Checking local connections…</p>}
+				{status && <TutorConnection view={view} settings={status} model={model} onChange={onChange}
+					onUseModel={onUseModel} checking={checking} refresh={refresh} selectCodexOnSignIn={false} enableApiSelection />}
+			</>}
+		</TabsContent>
+	</Tabs>
+}
+
+function WebSetupGuide({ view }: { view: TutorConnectionView }) {
+	if (view !== 'tutor-api') return <p className="text-sm text-muted-foreground">
+		Open Socratica’s desktop preview to connect {view === 'codex' ? 'Codex CLI' : 'Claude Code CLI'} on this Mac.
+	</p>
+	return <DevelopmentApiSetup />
 }
