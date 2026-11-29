@@ -1,6 +1,6 @@
 import { FlashIcon } from '@hugeicons/core-free-icons'
 import { HugeiconsIcon } from '@hugeicons/react'
-import { useRef, useState, useSyncExternalStore } from 'react'
+import { useEffect, useRef, useState, useSyncExternalStore } from 'react'
 import { APPROACHES, DEFAULT_STUDY_PREFERENCES, DIAGRAM_STYLES, LEVELS, type StudyPreferences } from '../../shared/types/StudyPreferences'
 import { readAppearance, type Appearance } from '../appearance'
 import { OnboardingSplash } from './OnboardingSplash'
@@ -33,7 +33,7 @@ function PreviewDialog() {
 			<DialogTrigger render={<Button type="button" size="sm" variant="secondary" />}>Preview onboarding</DialogTrigger>
 		</div>
 		{open && !started && <OnboardingSplash onStart={() => setStarted(true)} />}
-		{open && started && <StudySetup appearance={readAppearance()} onSave={close} onSkip={close} />}
+		{open && started && <StudyQuestions onFinish={close} onBack={() => setStarted(false)} />}
 	</Dialog>
 }
 
@@ -80,19 +80,66 @@ export function StudySetup({ appearance, onSave, onSkip }: {
 					<Button type="button" variant="outline" onClick={onSkip}>Use defaults</Button>
 				</div>
 			</form>
-			<aside className="study-setup-preview" aria-label="Diagram preview">
-				<div className="study-preview-title">Diagram preview</div>
-				<div className="study-preview-page" data-diagrams={draft.diagrams} data-appearance={appearance}>
-						<h2>Series circuit</h2>
-						<div className="study-circuit" aria-hidden="true">
-							<span className="study-circuit-wire" />
-							<span className="study-circuit-battery"><i /><i /></span><span className="study-circuit-label battery">Battery</span>
-							<span className="study-circuit-switch"><i /><i /></span><span className="study-circuit-label switch">Switch</span>
-						<span className="study-circuit-bulb"><HugeiconsIcon icon={FlashIcon} strokeWidth={2} size={19} /></span><span className="study-circuit-label bulb">Bulb</span>
-						</div>
-						<p>{draft.approach === 'guided' ? 'What changes when the switch opens?' : draft.approach === 'examples' ? 'Think of a flashlight. Its switch completes the circuit.' : 'Trace the path from the battery to the bulb.'}</p>
+			<DiagramPreview draft={draft} appearance={appearance} />
+		</div>
+	</DialogContent>
+}
+
+function DiagramPreview({ draft, appearance }: { draft: StudyPreferences, appearance: Appearance }) {
+	return <aside className="study-setup-preview" aria-label="Diagram preview">
+	<div className="study-preview-title">Diagram preview</div>
+	<div className="study-preview-page" data-diagrams={draft.diagrams} data-appearance={appearance}>
+			<h2>Series circuit</h2>
+			<div className="study-circuit" aria-hidden="true">
+				<span className="study-circuit-wire" />
+				<span className="study-circuit-battery"><i /><i /></span><span className="study-circuit-label battery">Battery</span>
+				<span className="study-circuit-switch"><i /><i /></span><span className="study-circuit-label switch">Switch</span>
+			<span className="study-circuit-bulb"><HugeiconsIcon icon={FlashIcon} strokeWidth={2} size={19} /></span><span className="study-circuit-label bulb">Bulb</span>
+			</div>
+			<p>{draft.approach === 'guided' ? 'What changes when the switch opens?' : draft.approach === 'examples' ? 'Think of a flashlight. Its switch completes the circuit.' : 'Trace the path from the battery to the bulb.'}</p>
+		</div>
+</aside>
+}
+
+const questions = [
+	{ key: 'level', title: 'What level should we start at?', options: LEVELS },
+	{ key: 'approach', title: 'How do you like to learn?', options: [...APPROACHES, { id: 'flexible', label: 'Adapt to the question' }] },
+	{ key: 'diagrams', title: 'How should diagrams look?', options: DIAGRAM_STYLES },
+] as const
+
+function StudyQuestions({ onFinish, onBack }: { onFinish(): void, onBack(): void }) {
+	const [step, setStep] = useState(0)
+	const [draft, setDraft] = useState(DEFAULT_STUDY_PREFERENCES)
+	const title = useRef<HTMLHeadingElement>(null)
+	const question = questions[step]
+	const last = step === questions.length - 1
+	useEffect(() => { title.current?.focus() }, [step])
+
+	return <DialogContent className="app-ui onboarding-screen onboarding-questions" showCloseButton={false} initialFocus={title}>
+		<div className="onboarding-page">
+			<header className="onboarding-navigation">
+				<Button variant="ghost" onClick={() => step ? setStep(step - 1) : onBack()}>Back</Button>
+				<Button variant="ghost" onClick={onFinish}>Skip setup</Button>
+			</header>
+			<form className="onboarding-form" onSubmit={(event) => {
+				event.preventDefault()
+				if (last) onFinish()
+				else setStep(step + 1)
+			}}>
+				<div className="onboarding-question" key={question.key}>
+					<p className="onboarding-progress">Step {step + 1} of {questions.length}</p>
+					<DialogTitle id="onboarding-question-title" tabIndex={-1} ref={title}>{question.title}</DialogTitle>
+					<div className="onboarding-options" role="radiogroup" aria-labelledby="onboarding-question-title">
+						{question.options.map(option => <label key={option.id}>
+							<input type="radio" name={question.key} value={option.id} checked={draft[question.key] === option.id}
+								onChange={() => setDraft({ ...draft, [question.key]: option.id })} />
+							{option.label}
+						</label>)}
 					</div>
-			</aside>
+					{last && <DiagramPreview draft={draft} appearance={readAppearance()} />}
+				</div>
+				<div className="onboarding-next"><Button type="submit">{last ? 'Open my notebook' : 'Continue'}</Button></div>
+			</form>
 		</div>
 	</DialogContent>
 }

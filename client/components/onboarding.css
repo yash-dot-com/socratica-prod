@@ -70,3 +70,58 @@
 @media (prefers-reduced-motion: reduce) {
 	.onboarding-figures svg, .onboarding-figures [pathLength] { animation: none; }
 }
+
+.onboarding-questions[data-slot=dialog-content] { display: block; overflow-y: auto; }
+.onboarding-page {
+	display: flex;
+	flex-direction: column;
+	width: min(100%, 640px);
+	min-height: 100%;
+	margin-inline: auto;
+	padding: var(--space-16);
+}
+.onboarding-navigation, .onboarding-next { display: flex; align-items: center; min-height: 48px; }
+.onboarding-navigation { justify-content: space-between; }
+.onboarding-navigation button { min-height: 48px; color: #d0d0d0; }
+.onboarding-navigation button:hover { color: white; background: #303030; }
+.onboarding-form { flex: 1; display: flex; flex-direction: column; gap: var(--space-16); }
+.onboarding-question {
+	width: min(100%, 28rem);
+	margin: auto;
+	padding-block: var(--space-16);
+	animation: onboarding-question-in .2s ease-out;
+}
+.onboarding-question [data-slot=dialog-title] {
+	margin: var(--space-8) 0 var(--space-16);
+	font-size: clamp(1.75rem, 4vw, 2.25rem);
+	line-height: 1.2;
+	letter-spacing: -.035em;
+	outline: none;
+}
+.onboarding-progress { margin: 0; color: #b3b3b3; font-size: 13px; font-variant-numeric: tabular-nums; }
+.onboarding-options { display: grid; gap: var(--space-4); }
+.onboarding-options label {
+	display: flex;
+	align-items: center;
+	gap: var(--space-16);
+	min-height: 48px;
+	padding: var(--space-8) var(--space-16);
+	border-radius: var(--control-radius);
+	font-size: 16px;
+	cursor: pointer;
+}
+.onboarding-options label:hover { background: #242424; }
+.onboarding-options label:has(:checked) { background: #303030; }
+.onboarding-options input { appearance: auto; width: 16px; height: 16px; accent-color: white; color-scheme: dark; }
+.onboarding-options label:has(:focus-visible) { outline: 2px solid white; }
+.onboarding-next { justify-content: flex-end; }
+.onboarding-next button { min-height: 48px; padding-inline: var(--space-16); background: #eee; color: #191919; font-size: 16px; }
+.onboarding-next button:hover { background: white; }
+.onboarding-question .study-setup-preview { margin-top: var(--space-16); box-shadow: none; }
+@keyframes onboarding-question-in {
+	from { opacity: 0; transform: translateY(8px); }
+	to { opacity: 1; transform: none; }
+}
+@media (prefers-reduced-motion: reduce) {
+	.onboarding-question { animation: none; }
+}
