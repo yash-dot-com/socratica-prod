@@ -79,7 +79,7 @@
 .onboarding-figures svg {
 	position: absolute;
 	inline-size: clamp(2.5rem, 15%, 4.75rem);
-	max-block-size: 52%;
+	max-block-size: 40%;
 	block-size: auto;
 	translate: -50% -50%;
 	fill: none;

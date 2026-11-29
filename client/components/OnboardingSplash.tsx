@@ -17,9 +17,13 @@ const figures = {
 		<path d="M60 12L19.9 79.4A41 16 0 1 0 100.1 79.4Z" />
 	</>,
 	cylinder: <>
-		<path className="hidden-edge" d="M25 85A35 13.7 0 0 1 95 85" />
-		<path d="M25 35V85A35 13.7 0 0 0 95 85V35" />
-		<ellipse cx="60" cy="35" rx="35" ry="13.7" />
+		<path className="hidden-edge" d="M25 95A35 13.7 0 0 1 95 95" />
+		<path d="M25 23V95A35 13.7 0 0 0 95 95V23" />
+		<ellipse cx="60" cy="23" rx="35" ry="13.7" />
+	</>,
+	pyramid: <>
+		<path className="hidden-edge" d="M16 77L53 53L105 78 M60.5 15L53 53" />
+		<path d="M60.5 15L16 77L68 102L105 78Z M60.5 15L68 102" />
 	</>,
 	sphere: <>
 		<path className="hidden-edge" d="M15 60A45 17.6 0 0 1 105 60" />
@@ -38,14 +42,15 @@ const figures = {
 }
 
 const upperFigures = [
-	{ figure: 'cone', x: 20, y: 58, tilt: 9 },
-	{ figure: 'sphere', x: 52, y: 38, tilt: 18 },
-	{ figure: 'cube', x: 82, y: 64, tilt: -12 },
+	{ figure: 'cone', x: 23, y: 72, tilt: 9 },
+	{ figure: 'sphere', x: 51, y: 60, tilt: 18 },
+	{ figure: 'cube', x: 78, y: 74, tilt: -12 },
 ] as const
 
 const lowerFigures = [
-	{ figure: 'parabola', x: 23, y: 53, tilt: 0 },
-	{ figure: 'cylinder', x: 70, y: 64, tilt: -5 },
+	{ figure: 'parabola', x: 24, y: 30, tilt: 0 },
+	{ figure: 'pyramid', x: 51, y: 39, tilt: 4 },
+	{ figure: 'cylinder', x: 76, y: 28, tilt: -5 },
 ] as const
 
 type FigurePosition = { figure: keyof typeof figures; x: number; y: number; tilt: number }
