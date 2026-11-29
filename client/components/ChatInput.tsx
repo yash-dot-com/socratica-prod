@@ -86,7 +86,7 @@ export function ChatInput({ handleSubmit, inputRef, requestedDraft, onBeforeSend
 			</ComposerContext>}
 			<PromptInputBody>
 				<PromptInputTextarea ref={inputRef} id={inputId} name="input" aria-label={lessonQuestion ? 'Answer lesson question' : 'Message Socratica'} aria-describedby={lessonQuestion ? questionId : undefined}
-					placeholder={lessonQuestion ? 'Type your answer…' : 'Ask anything about the board…'} autoComplete="off"
+					placeholder={lessonQuestion ? 'Type your answer…' : 'What would you like to learn or visualize?'} autoComplete="off"
 					value={value} onPointerDown={keepDictation} onFocus={keepDictation} onChange={event => {
 						const edited = event.currentTarget.value
 						agent.voice.takeComposerTranscript()
