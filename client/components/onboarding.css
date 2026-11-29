@@ -7,7 +7,7 @@
 }
 
 .onboarding-screen[data-slot=dialog-content] {
-	--onboarding-form-width: 26rem;
+	--onboarding-form-width: 21.25rem;
 	--onboarding-brand-font: 'Nunito', system-ui, sans-serif;
 	inset: 0;
 	translate: none;
@@ -186,20 +186,23 @@
 .onboarding-back:hover { background-color: var(--accent); }
 .onboarding-tutor-tabs {
 	display: grid;
-	grid-template-rows: auto clamp(10rem, 32dvh, 13rem);
+	grid-template-rows: auto clamp(11rem, 32dvh, 13rem);
 	gap: calc(6 * var(--space-4));
 }
 .onboarding-tutor-tabs > [data-slot=tabs-list] {
 	block-size: auto;
-	max-inline-size: 100%;
-	flex-wrap: wrap;
-	justify-content: flex-start;
+	inline-size: 100%;
+	align-items: stretch;
 }
 .onboarding-tutor-tabs [data-slot=tabs-trigger] {
 	block-size: auto;
-	flex: 0 1 auto;
+	flex: 1 1 auto;
+	min-inline-size: 0;
+	white-space: normal;
+	text-align: center;
 }
 @media (pointer: coarse) {
+	.onboarding-tutor-tabs { grid-template-rows: auto 14rem; }
 	.onboarding-tutor-tabs [data-slot=tabs-trigger] { min-block-size: var(--touch-target); }
 }
 .onboarding-tutor-tabs > [data-slot=tabs-content] {
