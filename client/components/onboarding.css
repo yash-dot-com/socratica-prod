@@ -88,17 +88,16 @@
 	animation: onboarding-question-in .2s ease-out;
 }
 .onboarding-question [data-slot=dialog-title] {
-	margin: var(--space-8) 0 var(--space-16);
+	margin: var(--space-16) 0 calc(6 * var(--space-4));
 	font-size: clamp(1.75rem, 4vw, 2.25rem);
 	line-height: 1.2;
 	letter-spacing: -.035em;
 	outline: none;
 }
 .onboarding-progress { margin: 0; color: var(--muted-foreground); font-size: 13px; font-variant-numeric: tabular-nums; }
-.onboarding-options { display: flex; flex-wrap: wrap; gap: var(--space-8); }
-.onboarding-actions { display: flex; align-items: center; justify-content: space-between; gap: var(--space-8); margin-top: calc(7 * var(--space-4)); }
+.onboarding-options { display: flex; flex-wrap: wrap; gap: var(--space-16); }
+.onboarding-actions { display: flex; align-items: center; justify-content: space-between; gap: var(--space-8); margin-top: calc(10 * var(--space-4)); }
 .onboarding-tutor-tabs { gap: calc(6 * var(--space-4)); }
-.onboarding-tutor-tabs + .onboarding-actions { margin-top: calc(10 * var(--space-4)); }
 @keyframes onboarding-question-in {
 	from { opacity: 0; transform: translateY(8px); }
 	to { opacity: 1; transform: none; }
