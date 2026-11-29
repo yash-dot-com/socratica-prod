@@ -19,6 +19,7 @@ const ANIMATION_PERIOD = 100_000
 const DASH_SPEED = 20
 const MINIMAP_FILL_ALPHA = 0.12
 const MINIMAP_PULSE_PERIOD = 2400
+const AREA_CORNER_RADIUS = 6
 
 interface AgentAreaHighlightOverlay extends TLOverlay {
 	type: 'agent-highlight'
@@ -319,7 +320,7 @@ export class AgentHighlightOverlayUtil extends OverlayUtil<AgentHighlightOverlay
 			ctx.lineDashOffset = dashOffset
 		}
 		ctx.beginPath()
-		ctx.roundRect(bounds.x, bounds.y, bounds.w, bounds.h, Math.min(6 / zoom, bounds.w / 2, bounds.h / 2))
+		ctx.roundRect(bounds.x, bounds.y, bounds.w, bounds.h, Math.min(AREA_CORNER_RADIUS / zoom, bounds.w / 2, bounds.h / 2))
 		ctx.stroke()
 		ctx.restore()
 
@@ -369,7 +370,7 @@ export class AgentHighlightOverlayUtil extends OverlayUtil<AgentHighlightOverlay
 	): void {
 		const scale = 1 / zoom
 		const height = 28
-		const gap = 12 * scale
+		const radius = 8
 		const fontFamily = this.editor.getCurrentTheme().fonts.sans.fontFamily
 		const background = this.editor.getCurrentTheme().colors[this.editor.getColorMode()].background
 		const viewport = this.editor.getViewportPageBounds().clone().expandBy(-12 * scale)
@@ -389,15 +390,21 @@ export class AgentHighlightOverlayUtil extends OverlayUtil<AgentHighlightOverlay
 		const w = width * scale
 		const h = height * scale
 		const clamp = (value: number, min: number, max: number) => Math.min(Math.max(value, min), max)
+		const x = clamp(Math.min(bounds.x, bounds.midX - w / 2), viewport.minX, viewport.maxX - w)
+		const y = clamp(bounds.midY - h / 2, viewport.minY, viewport.maxY - h)
+		const areaRadius = Math.min(AREA_CORNER_RADIUS * scale, bounds.w / 2, bounds.h / 2)
+		const labelRadius = radius * scale
+		// Slide along each edge to stay visible while keeping the straight edges in contact.
+		const fitsHorizontalEdge =
+			x + w - labelRadius >= bounds.minX + areaRadius && x + labelRadius <= bounds.maxX - areaRadius
+		const fitsVerticalEdge =
+			y + h - labelRadius >= bounds.minY + areaRadius && y + labelRadius <= bounds.maxY - areaRadius
 		const candidates = [
-			new Box(bounds.x, bounds.y - gap - h, w, h),
-			new Box(bounds.x + bounds.w + gap, bounds.y + (bounds.h - h) / 2, w, h),
-			new Box(bounds.x, bounds.y + bounds.h + gap, w, h),
-			new Box(bounds.x - gap - w, bounds.y + (bounds.h - h) / 2, w, h),
-		].map((candidate) => new Box(
-			clamp(candidate.x, viewport.x, viewport.x + viewport.w - w),
-			clamp(candidate.y, viewport.y, viewport.y + viewport.h - h), w, h
-		))
+			fitsHorizontalEdge && new Box(x, bounds.minY - h, w, h),
+			fitsVerticalEdge && new Box(bounds.maxX, y, w, h),
+			fitsHorizontalEdge && new Box(x, bounds.maxY, w, h),
+			fitsVerticalEdge && new Box(bounds.minX - w, y, w, h),
+		]
 		const shapes = this.editor.getCurrentPageShapesSorted()
 		// Bounds change with document records, not with every animation tick or camera pan.
 		if (this.labelObstacles?.shapes !== shapes) {
@@ -406,38 +413,14 @@ export class AgentHighlightOverlayUtil extends OverlayUtil<AgentHighlightOverlay
 				.filter((shapeBounds): shapeBounds is Box => !!shapeBounds) }
 		}
 		const obstacles = this.labelObstacles.bounds
-		const position = candidates.find((candidate) =>
-			viewport.includes(candidate) && !candidate.collides(bounds) &&
-			!obstacles.some((obstacle) => candidate.clone().expandBy(4 * scale).collides(obstacle))
-		)
+		const position = candidates.find((candidate): candidate is Box => {
+			if (!candidate || candidate.minX < viewport.minX || candidate.maxX > viewport.maxX ||
+				candidate.minY < viewport.minY || candidate.maxY > viewport.maxY) return false
+			const padded = candidate.clone().expandBy(4 * scale)
+			return !obstacles.some((obstacle) => padded.collides(obstacle))
+		})
 		// The lesson panel still names the step when the board has no clear space for a badge.
 		if (!position) { ctx.restore(); return }
-
-		// A short connector links the detached label to its target without crossing its contents.
-		let fromX: number, fromY: number, toX: number, toY: number
-		if (position.y + h <= bounds.y) {
-			fromX = clamp(position.x + w / 2, bounds.x, bounds.x + bounds.w)
-			fromY = bounds.y
-			toX = clamp(fromX, position.x + 8 * scale, position.x + w - 8 * scale)
-			toY = position.y + h
-		} else if (position.y >= bounds.y + bounds.h) {
-			fromX = clamp(position.x + w / 2, bounds.x, bounds.x + bounds.w)
-			fromY = bounds.y + bounds.h
-			toX = clamp(fromX, position.x + 8 * scale, position.x + w - 8 * scale)
-			toY = position.y
-		} else {
-			const right = position.x >= bounds.x + bounds.w
-			fromX = right ? bounds.x + bounds.w : bounds.x
-			fromY = clamp(position.y + h / 2, bounds.y, bounds.y + bounds.h)
-			toX = right ? position.x : position.x + w
-			toY = position.y + h / 2
-		}
-		ctx.strokeStyle = color
-		ctx.lineWidth = scale
-		ctx.beginPath()
-		ctx.moveTo(fromX, fromY)
-		ctx.lineTo(toX, toY)
-		ctx.stroke()
 
 		ctx.translate(position.x, position.y)
 		ctx.scale(scale, scale)
@@ -446,7 +429,7 @@ export class AgentHighlightOverlayUtil extends OverlayUtil<AgentHighlightOverlay
 		ctx.shadowBlur = 10
 		ctx.shadowOffsetY = 3
 		ctx.beginPath()
-		ctx.roundRect(0, 0, width, height, 8)
+		ctx.roundRect(0, 0, width, height, radius)
 		ctx.fill()
 		ctx.shadowColor = 'transparent'
 		ctx.strokeStyle = color
