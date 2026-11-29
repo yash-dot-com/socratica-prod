@@ -5,6 +5,7 @@ import { webSourceKey, webSourceUrl, type WebSearchResult, type WebSearchSource 
 import { HoverCard, HoverCardContent, HoverCardTrigger } from '../ui/hover-card'
 import { Trace, TraceIcon, TraceLine, TraceTitle } from '../ui/trace'
 import { Activity } from './activity'
+import { remarkTutorTables } from './remark-tutor-tables'
 
 export function Sources({ result, pending }: { result?: WebSearchResult; pending: boolean }) {
 	const sources = result?.status === 'complete' ? result.sources.filter(source => webSourceUrl(source.url)) : []
@@ -48,7 +49,11 @@ function InlineCitation({ source }: { source: WebSearchSource }) {
 
 export function MessageResponse({ children, sources }: { children: string; sources?: WebSearchSource[] }) {
 	return <div className="chat-text-body agent-action-description">
-		<Markdown components={{
+		<Markdown remarkPlugins={[remarkTutorTables]} components={{
+			table: ({ children }) => <div className="tutor-table-scroll" role="region" aria-label="Table in tutor response" tabIndex={0}>
+				<table>{children}</table>
+			</div>,
+			th: ({ node: _node, ...props }) => <th scope="col" {...props} />,
 			a: ({ href, children }) => {
 				const url = href && webSourceUrl(href)
 				const key = url && webSourceKey(url.href)

@@ -166,6 +166,7 @@ ${flagged(
 ### Communicating with the user
 
 ${flagged(flags.hasMessage, '- If you want to communicate with the user, use the `message` action.')}
+${flagged(flags.hasMessage, '- In text chat, use Markdown formatting when it helps. For a table, use pipe-separated columns with a header and a delimiter row, separated from surrounding prose by blank lines.')}
 ${flagged(flags.hasMessage, `- When a reply identifies, explains, compares, or finishes a drawing on the board, you MUST include a non-empty \`references\` array in the same \`message\` action so the user can click to find it. This field is optional only for replies that do not refer to a known board target. Use a concise, descriptive label for each drawing or diagram rather than raw coordinates in the reply.
 - For known shapes, use {"type":"shapes","label":"Diagram name","shapeIds":["existing-id"]}. Reference the whole drawing using its group ID or all relevant shape IDs, not an arbitrary component. Use only IDs from the canvas context or shapes you have created.
 - When you can identify a drawing's area but not its exact shape IDs, use {"type":"area","label":"Diagram name","bounds":{"x":0,"y":0,"w":400,"h":300}} with the actual bounds in your canvas coordinate space. Keep the area tight around the intended drawing. Area references point to a fixed location; prefer shape references when possible.

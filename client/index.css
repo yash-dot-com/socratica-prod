@@ -48,6 +48,13 @@ body { margin: 0; font-family: var(--font-sans); background: var(--background); 
 .agent-action-description blockquote { padding-inline-start: var(--space-8); border-inline-start: 2px solid var(--border); }
 .agent-action-description :where(h1,h2,h3) { font-size: 1em; font-weight: 600; }
 .agent-action-description a { text-decoration: underline; text-underline-offset: 3px; }
+.tutor-table-scroll { max-inline-size: 100%; overflow-x: auto; border: 1px solid var(--border); border-radius: var(--control-radius); }
+.tutor-table-scroll:focus-visible { outline: 2px solid var(--ring); outline-offset: -2px; }
+.tutor-table-scroll table { width: 100%; border-collapse: collapse; font-size: var(--chat-font-detail); }
+.tutor-table-scroll :is(th, td) { min-inline-size: 6rem; padding: var(--space-8); text-align: start; vertical-align: top; }
+.tutor-table-scroll th { background: var(--secondary); font-weight: 600; }
+.tutor-table-scroll :is(th, td) + :is(th, td) { border-inline-start: 1px solid var(--border); }
+.tutor-table-scroll td { border-block-start: 1px solid var(--border); }
 @container notebook (max-width: 680px) {
  .tldraw-agent-container { grid-template-columns: minmax(0,1fr); grid-template-rows: minmax(0,1fr) minmax(0,1fr); grid-template-areas: "canvas" "chat"; }
  .chat-panel-resizer { display: none; }
