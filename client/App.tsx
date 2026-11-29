@@ -221,21 +221,16 @@ function BoardActionsMenu() {
 
 function NotebookToolbar() {
 	const editor = useEditor()
-	const compact = useValue('short notebook canvas', () => {
-		const { w, h } = editor.getViewportScreenBounds()
-		return h < (w >= 840 ? 350 : 320)
-	}, [editor])
-	const orientation = compact ? 'horizontal' : 'vertical'
 	const readonly = useReadonly()
 	const activeTool = useValue('active drawing tool', () => editor.getCurrentToolId(), [editor])
 	const ref = useRef<HTMLDivElement>(null)
 	usePassThroughWheelEvents(ref)
 
-	return <TldrawUiOrientationProvider orientation={orientation} tooltipSide={compact ? 'top' : 'right'}>
-		<div ref={ref} className={`tlui-main-toolbar tlui-main-toolbar--${orientation}`}>
+	return <TldrawUiOrientationProvider orientation="horizontal" tooltipSide="top">
+		<div ref={ref} className="tlui-main-toolbar tlui-main-toolbar--horizontal">
 			<div className="board-drawing-dock">
-				<OverflowingToolbar orientation={orientation} sizingParentClassName="tlui-main-toolbar"
-					minItems={2} minSizePx={compact ? 340 : 240} maxItems={8} maxSizePx={compact ? 600 : 540}>
+				<OverflowingToolbar orientation="horizontal" sizingParentClassName="tlui-main-toolbar"
+					minItems={2} minSizePx={340} maxItems={8} maxSizePx={600}>
 					<DefaultToolbarContent />
 				</OverflowingToolbar>
 				{!readonly && <div className="board-drawing-options">

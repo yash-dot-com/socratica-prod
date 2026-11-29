@@ -39,22 +39,14 @@
 	justify-content: flex-start;
 	padding: 0 var(--notebook-menu-inset) calc(var(--notebook-menu-inset) + var(--tl-sab));
 }
-/* Leave room above the bottom dock when chat shares the screen vertically. */
-.tldraw-canvas:has(.tlui-main-toolbar--horizontal) .tlui-popover__content:has(> .tlui-main-toolbar__overflow-content) {
+/* Keep the dock's popovers inside the board. */
+.tldraw-canvas .tlui-popover__content:has(> .tlui-main-toolbar__overflow-content) {
 	max-height: min(var(--radix-popover-content-available-height), calc(100cqh - var(--board-tool-size) - 4 * var(--space-8) - env(safe-area-inset-bottom, 0px)));
 }
 .tldraw-canvas .tlui-popover__content:has(> .tlui-style-panel) {
-	max-height: calc(100cqh - 2 * var(--notebook-menu-inset));
-}
-.tldraw-canvas:has(.tlui-main-toolbar--horizontal) .tlui-popover__content:has(> .tlui-style-panel) {
 	max-height: calc(100cqh - var(--board-tool-size) - 4 * var(--space-8) - env(safe-area-inset-bottom, 0px));
 }
 .tlui-popover__content .tlui-main-toolbar__overflow-content { touch-action: pan-y; }
-.notebook-stage .tlui-layout .tlui-main-toolbar--vertical {
-	align-items: flex-end;
-	inset-block: 64px calc(var(--notebook-menu-inset) + var(--tl-sab));
-	padding-inline-start: var(--notebook-menu-inset);
-}
 .board-navigation-buttons {
 	display: flex;
 	align-items: center;
@@ -65,7 +57,6 @@
 .board-navigation-buttons > button { width: var(--control-height); min-width: var(--control-height); height: var(--control-height); border-radius: 50%; }
 .board-zoom-percentage { inline-size: var(--board-zoom-readout-width); text-align: center; font-size: var(--chat-font-detail); font-variant-numeric: tabular-nums; }
 .board-drawing-dock, .board-drawing-options { display: flex; align-items: center; pointer-events: auto; }
-.tlui-main-toolbar--vertical :is(.board-drawing-dock, .board-drawing-options) { flex-direction: column; }
 .notebook-stage .board-drawing-dock .tlui-main-toolbar__tools[role=toolbar] { padding: 0; background: transparent; box-shadow: none; }
 .notebook-stage .board-drawing-options .tlui-main-toolbar__lock-button {
 	position: relative;
@@ -89,9 +80,5 @@
 	.notebook-stage .tlui-page-menu__trigger { max-inline-size: min(12ch, calc(100cqw - 156px - var(--board-zoom-readout-width))); }
 }
 @container notebook-board (max-width: 380px) {
-	.notebook-stage .tlui-layout .tlui-main-toolbar--vertical { inset-block-start: 100px; }
 	.notebook-stage .study-starters { inset-block-start: 96px; }
-}
-@container notebook-board (max-width: 430px) {
-	.tldraw-canvas:has(.tlui-main-toolbar--vertical) .study-starters { inset-inline-start: 64px; }
 }
