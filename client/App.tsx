@@ -248,6 +248,8 @@ function NotebookToolbar() {
 }
 
 function BoardNavigation() {
+	const editor = useEditor()
+	const zoomPercent = useValue('zoom percentage', () => Math.round(editor.getZoomLevel() * 100), [editor])
 	const actions = useActions()
 	const msg = useTranslation()
 	const zoomOut = msg('action.zoom-out')
@@ -256,6 +258,7 @@ function BoardNavigation() {
 		<TldrawUiButton type="icon" title={zoomOut} aria-label={zoomOut} onClick={() => actions['zoom-out'].onSelect('navigation-zone')}>
 			<TldrawUiButtonIcon small icon="minus" />
 		</TldrawUiButton>
+		<span className="board-zoom-percentage" title={msg('navigation-zone.zoom')}>{zoomPercent}%</span>
 		<TldrawUiButton type="icon" title={zoomIn} aria-label={zoomIn} onClick={() => actions['zoom-in'].onSelect('navigation-zone')}>
 			<TldrawUiButtonIcon small icon="plus" />
 		</TldrawUiButton>

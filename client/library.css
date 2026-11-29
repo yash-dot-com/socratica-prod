@@ -1,6 +1,7 @@
 .notebook-stage .tldraw-canvas {
 	--notebook-menu-inset: var(--space-8);
 	--board-tool-size: var(--size-32);
+	--board-zoom-readout-width: calc(var(--size-32) + var(--space-4));
 	/* Distance from the board edge to the near edge of a toolbar button. */
 	--board-control-inset: calc(var(--notebook-menu-inset) + 1px + var(--space-4));
 	isolation: isolate;
@@ -56,11 +57,13 @@
 }
 .board-navigation-buttons {
 	display: flex;
+	align-items: center;
 	align-self: flex-start;
 	margin: var(--notebook-menu-inset) var(--notebook-menu-inset) var(--space-4);
 	pointer-events: all;
 }
 .board-navigation-buttons > button { width: var(--control-height); min-width: var(--control-height); height: var(--control-height); border-radius: 50%; }
+.board-zoom-percentage { inline-size: var(--board-zoom-readout-width); text-align: center; font-size: var(--chat-font-detail); font-variant-numeric: tabular-nums; }
 .board-drawing-dock, .board-drawing-options { display: flex; align-items: center; pointer-events: auto; }
 .tlui-main-toolbar--vertical :is(.board-drawing-dock, .board-drawing-options) { flex-direction: column; }
 .notebook-stage .board-drawing-dock .tlui-main-toolbar__tools[role=toolbar] { padding: 0; background: transparent; box-shadow: none; }
@@ -82,8 +85,8 @@
 		> .tlui-popover__content { max-height: calc(100cqh - var(--board-tool-size) - 5 * var(--space-8) - env(safe-area-inset-bottom, 0px)); }
 	}
 	.notebook-stage .tlui-layout__top__left { min-width: 0; }
-	.notebook-stage .tlui-menu-zone { max-inline-size: max(0px, calc(100cqw - 81px)); }
-	.notebook-stage .tlui-page-menu__trigger { max-inline-size: min(12ch, calc(100cqw - 156px)); }
+	.notebook-stage .tlui-menu-zone { max-inline-size: max(0px, calc(100cqw - 81px - var(--board-zoom-readout-width))); }
+	.notebook-stage .tlui-page-menu__trigger { max-inline-size: min(12ch, calc(100cqw - 156px - var(--board-zoom-readout-width))); }
 }
 @container notebook-board (max-width: 380px) {
 	.notebook-stage .tlui-layout .tlui-main-toolbar--vertical { inset-block-start: 100px; }
