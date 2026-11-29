@@ -325,6 +325,7 @@
 .lesson-outline-title { overflow-wrap: anywhere; color: var(--foreground); font-weight: 600; }
 .lesson-outline-title + [data-slot=trace] {
 	--step-icon-size: .875rem;
+	--step-inline-padding: var(--space-8);
 	position: relative;
 	padding-inline-start: var(--space-16);
 	gap: var(--space-4);
@@ -339,7 +340,8 @@
 }
 .lesson-outline-title + [data-slot=trace] > [data-slot=trace-line],
 .lesson-outline [data-slot=trace] [data-slot=trace-collapsible-trigger] {
-	padding: var(--space-4) 0;
+	padding-block: var(--space-4);
+	padding-inline: var(--step-inline-padding);
 }
 .lesson-outline [data-slot=trace] [data-slot=trace-collapsible-trigger] {
 	width: 100%;
@@ -406,7 +408,7 @@
 	border: 0;
 	padding-block: var(--space-8);
 	/* Line up the reading column with the step label after its status icon. */
-	padding-inline: calc(var(--step-icon-size) + var(--space-8)) 0;
+	padding-inline: calc(var(--step-inline-padding) + var(--step-icon-size) + var(--space-8)) var(--step-inline-padding);
 }
 .lesson-step-reading { display: grid; gap: var(--space-8); }
 .lesson-step-reading > * { margin-block: 0; }
