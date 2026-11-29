@@ -1,6 +1,6 @@
 import { atom, createShapeId, structuredClone, type TLShapeId } from 'tldraw'
 import { TeachingPlanSchema, type TeachingPlan, type TeachingState, type TeachingOperation, type TeachingDraft, type TeachingOperationFrame, type SavedLesson } from '../../../shared/types/Teaching'
-import { BoardReferenceSchema, type SavedBoardReference } from '../../../shared/types/BoardReference'
+import { BOARD_REFERENCE_LABEL_MAX_LENGTH, BoardReferenceSchema, type SavedBoardReference } from '../../../shared/types/BoardReference'
 import { AgentHelpers } from '../../AgentHelpers'
 import { getBoardReferenceTarget, saveBoardReferences } from '../../boardReferences'
 import { AgentHighlightOverlayUtil } from '../../overlays/AgentHighlightOverlayUtil'
@@ -545,11 +545,16 @@ export class AgentTeachingManager extends BaseAgentManager {
 			const current = this.getState()!
 			if (!current.presentedSteps.includes(step.id)) {
 				const reference = current.highlight
-				const references = reference ? [BoardReferenceSchema.parse(reference.type === 'shapes'
-					? { type: 'shapes', label: reference.label, shapeIds: reference.shapeIds.map((id) => id.slice(6)) }
-					: { type: 'area', label: reference.label, bounds: helpers.applyOffsetToBox(reference.bounds) })] : undefined
+				const label = reference?.label.trim() ?? ''
+				// The lesson title can be longer than a chat link label, including in saved lessons.
+				const shortLabel = label.length > BOARD_REFERENCE_LABEL_MAX_LENGTH
+					? `${label.slice(0, BOARD_REFERENCE_LABEL_MAX_LENGTH - 1).replace(/[\uD800-\uDBFF]$/, '').trimEnd()}…`
+					: label
+				const parsed = reference && BoardReferenceSchema.safeParse(reference.type === 'shapes'
+					? { type: 'shapes', label: shortLabel, shapeIds: reference.shapeIds.map((id) => id.slice(6)) }
+					: { type: 'area', label: shortLabel, bounds: helpers.applyOffsetToBox(reference.bounds) })
 				this.agent.actions.act({ _type: 'message', text: step.narration + (step.question ? `\n\n${step.question}` : ''),
-					references, complete: true, time: 0 }, helpers)
+					references: parsed?.success ? [parsed.data] : undefined, complete: true, time: 0 }, helpers)
 				this.patch({ presentedSteps: [...current.presentedSteps, step.id] })
 			}
 			if (this.getReadAloud()) await this.speak(step.narration + (step.question ? ` ${step.question}` : ''))

@@ -28,7 +28,7 @@ export function buildTeachingPromptSection() {
 			steps: [
 				{ id: 'prepare', intent: 'Build the whole visual first', narration: 'Here is a simplified animal cell. Let us explore two parts of it.', operations: [
 					{ type: 'draw', shapes: [
-						{ _type: 'ellipse', shapeId: 'cell-membrane', note: 'Outer cell membrane', x: 100, y: 100, w: 400, h: 300, color: 'blue', fill: 'tint' },
+						{ _type: 'ellipse', shapeId: 'cell-membrane', note: 'Outer cell membrane', x: 100, y: 100, w: 400, h: 300, color: 'grey', fill: 'none' },
 						{ _type: 'ellipse', shapeId: 'cell-nucleus', note: 'Cell nucleus', x: 240, y: 200, w: 120, h: 100, color: 'violet', fill: 'tint', text: 'Nucleus' },
 					] },
 				] },
@@ -73,7 +73,7 @@ Build each visual lesson around a picture the learner can reason from. Choose a 
 
 For example, to teach weak-acid equilibrium, draw a test tube with a liquid surface, then a magnified sample beside it. Show several intact HA molecules and matched pairs of hydronium and acetate ions. Distinguish species by shape as well as color, and label them once in a short key. Use opposing arrows to show ongoing proton transfer. The equal forward and reverse rates do not imply equal particle counts. Place the reaction and any later calculation in their own clear space. Use a different visual analogy when another topic calls for one.
 
-For a diagram, use a clear reading direction and enough room for the labels. Start with the minimum set of parts needed to explain the idea. Use the \`black\` color token for headings and labels, grey for groups, and blue for the main path, key equations, and results. Add a second accent only when it conveys a distinction, such as orange for an exception or green for a supporting branch. Prefer \`tint\` fill for colored regions. Pair every meaningful color with a label, position, or line pattern. Route connectors around labels and related objects, and use arrowheads only when direction conveys meaning. Reveal or highlight one relationship per step. Put units on quantities and axes, keep labels short, and put the fuller explanation in narration.
+For a diagram, use a clear reading direction and enough room for the labels. Start with the minimum set of parts needed to explain the idea. Use neutral outlines and readable labels, with up to two accent colors whose meanings stay consistent across steps. Pair every meaningful color with a label, position, or line pattern. Route connectors around labels and related objects, and use arrowheads only when direction conveys meaning. Reveal or highlight one relationship per step. Put units on quantities and axes, keep labels short, and put the fuller explanation in narration.
 
 Bring in an interactive panel within one draw operation if varying a graph parameter, tracing a function, or seeing time unfold helps answer a specific question. Use the same panel in later steps. Ask a short prediction before inviting the learner to test it. Keep the lesson understandable from the static view and do not require a UI action to advance the lesson.
 
@@ -94,7 +94,7 @@ Maths operations:
 
 Diagram operations:
 - \`draw\` accepts the existing focused shapes (geometry, text, lines, arrows, notes). Use meaningful notes and IDs for whole parts. Freehand draw and unknown shapes are not supported inside a lesson plan.
-- \`highlight\` accepts a named board reference: use known shape IDs, a set of IDs for a composite part, or an area when exact IDs are unavailable. Build the relevant diagram in an earlier step before highlighting it.
+- \`highlight\` accepts a named board reference: use known shape IDs, a set of IDs for a composite part, or an area when exact IDs are unavailable. Build the relevant diagram in an earlier step before highlighting it. Use labels of at most 80 characters for both \`highlight\` and \`highlight-equation\`.
 - \`hide\` and \`reveal\` change visibility of named shapes; hide is not deletion.
 
 IDs within a plan are stable aliases; the client resolves collisions with existing board shapes. References to objects that already exist must use their real IDs. The current lesson context supplies resolved equation token targets. Pick a free canvas area rather than overwriting previous work.
