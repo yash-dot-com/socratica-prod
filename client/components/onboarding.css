@@ -30,6 +30,8 @@
 	animation: onboarding-drift 8s ease-in-out infinite;
 }
 .onboarding-figures svg:nth-child(even) { animation-direction: reverse; }
+.onboarding-figures :is(path, ellipse, circle) { vector-effect: non-scaling-stroke; }
+.onboarding-figures .surface-line { opacity: .8; stroke-width: 1.1; }
 .onboarding-figures .hidden-edge { opacity: .65; stroke-width: 1; stroke-dasharray: 2 4; }
 .onboarding-figures .axis-letters { fill: currentColor; stroke: none; font: italic 11px Georgia, serif; }
 .onboarding-brand { position: relative; text-align: center; }

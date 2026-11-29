@@ -4,43 +4,46 @@ import { DialogContent, DialogTitle } from './ui/dialog'
 
 import './onboarding.css'
 
+// Orthographic wireframes viewed at 34° azimuth and 23° elevation.
+// Each physical edge is drawn once. Dashed segments sit behind the visible faces.
 const figures = {
 	cube: <>
-		<path className="hidden-edge" d="M58 11 64 62 19 88 M64 62 109 79" />
-		<path pathLength="1" d="m10 38 48-27 41 17 10 51-46 29-44-20z M10 38l43 17 46-27 M53 55l10 53" />
+		<path className="hidden-edge" d="M51.4 13.2V72.1L15.6 92.8 M51.4 72.1L104.4 86.1" />
+		<path d="M51.4 13.2L104.4 27.2V86.1L68.6 106.8L15.6 92.8V33.9Z M15.6 33.9L68.6 47.9L104.4 27.2 M68.6 47.9V106.8" />
 	</>,
 	cone: <>
-		<path className="hidden-edge" d="M15 79c8-27 72-26 87 1" />
-		<path pathLength="1" d="M15 79 66 9l36 71c10 30-80 37-87 4q-1-3 0-5z M66 9l-9 91" />
+		<path className="hidden-edge" d="M19.9 79.4A41 16 0 0 1 100.1 79.4" />
+		<path d="M60 12L19.9 79.4A41 16 0 1 0 100.1 79.4Z" />
 	</>,
-	cylinder: <g transform="rotate(-16 60 60)">
-		<ellipse pathLength="1" cx="60" cy="32" rx="32" ry="13" />
-		<path pathLength="1" d="M28 32v52a32 13 0 0 0 64 0V32" />
-		<path className="hidden-edge" d="M28 84a32 13 0 0 1 64 0" />
-	</g>,
+	cylinder: <>
+		<path className="hidden-edge" d="M25 85A35 13.7 0 0 1 95 85" />
+		<path d="M25 35V85A35 13.7 0 0 0 95 85V35" />
+		<ellipse cx="60" cy="35" rx="35" ry="13.7" />
+	</>,
 	octahedron: <>
-		<path className="hidden-edge" d="m57 9 18 42 27 6 M18 59l57-8-13 58" />
-		<path pathLength="1" d="m57 9 45 48-40 52-44-50z M57 9l-9 61 14 39 M18 59l30 11 54-13" />
+		<path className="hidden-edge" d="M20.2 49.5L86.8 44.5L60 104.2Z" />
+		<path d="M60 15.8L86.8 44.5L99.8 70.5L60 104.2L33.2 75.5L20.2 49.5Z M33.2 75.5L99.8 70.5 M33.2 75.5L60 15.8L99.8 70.5" />
 	</>,
 	prism: <>
-		<path className="hidden-edge" d="m19 88 51-25 18-41 M70 63l34 4" />
-		<path pathLength="1" d="m19 88 18-41 16 45z M37 47l51-25 16 45-51 25" />
+		<path className="hidden-edge" d="M77.9 15.7L51.4 59.7L104.4 73.7 M51.4 59.7L15.6 80.5" />
+		<path d="M15.6 80.5L42.1 36.4L77.9 15.7L104.4 73.7L68.6 94.4Z M42.1 36.4L68.6 94.4" />
 	</>,
 	pyramid: <>
-		<path className="hidden-edge" d="m16 80 42-9 42-13 M58 71 47 17" />
-		<path pathLength="1" d="m16 80 31-63 53 41-38 34z M47 17l12 31 41 10 M59 48 16 80" />
+		<path className="hidden-edge" d="M15.6 84L51.4 63.3L104.4 77.2 M51.4 63.3L60 17.3" />
+		<path d="M60 17.3L104.4 77.2L68.6 98L15.6 84Z M60 17.3L68.6 98" />
 	</>,
 	sphere: <>
-		<g className="hidden-edge" transform="rotate(16 60 60)">
-			<ellipse cx="60" cy="60" rx="46" ry="12" />
-			<ellipse cx="60" cy="60" rx="14" ry="46" />
+		<path className="hidden-edge" d="M15 60A45 17.6 0 0 1 105 60" />
+		<path className="surface-line" d="M15 60A45 17.6 0 0 0 105 60" />
+		<g transform="rotate(104.8 60 60)">
+			<path className="hidden-edge" d="M15 60A45 23.2 0 0 1 105 60" />
+			<path className="surface-line" d="M15 60A45 23.2 0 0 0 105 60" />
 		</g>
-		<circle pathLength="1" cx="60" cy="60" r="46" />
+		<circle cx="60" cy="60" r="45" />
 	</>,
 	axes: <>
-		<path pathLength="1" d="M57 66 51 18l-3 9 8-1-5-8 M57 66l41 14-8-7-2 7 10 0 M57 66 22 91l9-2-4-6-5 8" />
-		<circle cx="57" cy="66" r="3" />
-		<g className="axis-letters"><text x="46" y="13">z</text><text x="101" y="87">x</text><text x="13" y="103">y</text></g>
+		<path d="M59 63V17m-3.5 7L59 17l3.5 7 M59 63l43 11.3m-6-5.2 6 5.2-7.7 1.4 M59 63L30 79.8l4.3-6.5 M30 79.8l7.8-.5" />
+		<g className="axis-letters"><text x="56" y="12">z</text><text x="106" y="80">x</text><text x="20" y="89">y</text></g>
 	</>,
 }
 
