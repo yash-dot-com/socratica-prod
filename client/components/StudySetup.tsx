@@ -162,11 +162,11 @@ function StudyQuestions({ onFinish, onBack, title, ...tutor }: TutorSetupProps &
 	const last = step === questions.length + 1
 	useEffect(() => { title.current?.focus() }, [step, title])
 
-	return <div className="onboarding-page">
+	return <div className="onboarding-steps">
 		<header className="onboarding-navigation">
 			<Button variant="ghost" onClick={onFinish}>Skip setup</Button>
 		</header>
-		<div className="onboarding-form">
+		<div className="onboarding-page">
 			<div className="onboarding-question" key={last ? 'voice' : connection ? 'tutor' : question.key}>
 				<p className="onboarding-progress">Step {step + 1} of {questions.length + 2}</p>
 				<DialogTitle id="onboarding-question-title" tabIndex={-1} ref={title}>{last ? 'Set up voice' : connection ? 'Connect your tutor' : question.title}</DialogTitle>

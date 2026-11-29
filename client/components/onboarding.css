@@ -132,21 +132,27 @@
 	--primary: #0669d6;
 	--primary-foreground: #fff;
 }
-.onboarding-page {
+.onboarding-steps {
 	display: flex;
 	flex-direction: column;
-	width: min(100%, var(--onboarding-form-width));
 	min-height: 100%;
-	margin-inline: auto;
-	padding: var(--space-16);
-	padding-block-end: max(var(--space-16), calc(50dvh - 12rem));
+	padding-block-start: var(--space-16);
 }
 .onboarding-navigation {
 	display: flex;
 	justify-content: flex-end;
+	padding-inline: var(--space-16);
 	margin-block-end: var(--space-16);
 }
-.onboarding-form { flex: 1; display: flex; flex-direction: column; }
+.onboarding-page {
+	display: flex;
+	flex: 1;
+	flex-direction: column;
+	width: min(100%, var(--onboarding-form-width));
+	margin-inline: auto;
+	padding-inline: var(--space-16);
+	padding-block-end: max(var(--space-16), calc(50dvh - 12rem));
+}
 .onboarding-question {
 	width: 100%;
 	margin-block-start: auto;
