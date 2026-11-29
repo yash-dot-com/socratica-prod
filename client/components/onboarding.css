@@ -85,7 +85,11 @@
 	flex-wrap: wrap;
 	justify-content: center;
 	gap: calc(3 * var(--space-4));
-	margin-top: calc(6 * var(--space-4));
+	margin-block-start: calc(2 * var(--space-16));
+}
+.onboarding-splash-actions > :is(button, a) {
+	min-block-size: calc(var(--control-height) + var(--space-8));
+	padding-inline: var(--space-16);
 }
 .onboarding-start {
 	--primary: #0669d6;
