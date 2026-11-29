@@ -13,7 +13,7 @@ Checks: `npm run desktop:build`, `node --test tests/*.test.mjs`, and `npx tsc --
 
 ## Onboarding preview
 
-Append `#onboarding` to the running development URL to open the animated Socratica splash. **Get started** walks through learning level, explanation style and diagram style, one choice per screen. Use **Back** to revisit a choice or **Skip setup** to return to the notebook. After closing or completing it, choose **Preview onboarding** to start again with default choices. Preview choices last only for that run. Remove the fragment to leave preview mode. Release builds open directly to the notebook.
+Append `#onboarding` to the running development URL to open the animated Socratica splash. **Get started** walks through learning level and explanation style, one choice per screen. Use **Back** to revisit a choice or **Skip setup** to return to the notebook. After closing or completing it, choose **Preview onboarding** to start again with default choices. Preview choices last only for that run. Remove the fragment to leave preview mode. Release builds open directly to the notebook.
 
 ## Workspace storage
 

@@ -2,7 +2,7 @@ import { FlashIcon } from '@hugeicons/core-free-icons'
 import { HugeiconsIcon } from '@hugeicons/react'
 import { useEffect, useRef, useState, useSyncExternalStore } from 'react'
 import { APPROACHES, DEFAULT_STUDY_PREFERENCES, DIAGRAM_STYLES, LEVELS, type StudyPreferences } from '../../shared/types/StudyPreferences'
-import { readAppearance, type Appearance } from '../appearance'
+import { type Appearance } from '../appearance'
 import { OnboardingSplash } from './OnboardingSplash'
 import { Button } from './ui/button'
 import { Dialog, DialogTrigger, DialogContent, DialogDescription, DialogTitle } from './ui/dialog'
@@ -104,7 +104,6 @@ function DiagramPreview({ draft, appearance }: { draft: StudyPreferences, appear
 const questions = [
 	{ key: 'level', title: 'What level should we start at?', options: LEVELS },
 	{ key: 'approach', title: 'How do you like to learn?', options: [...APPROACHES, { id: 'flexible', label: 'Adapt to the question' }] },
-	{ key: 'diagrams', title: 'How should diagrams look?', options: DIAGRAM_STYLES },
 ] as const
 
 function StudyQuestions({ onFinish, onBack }: { onFinish(): void, onBack(): void }) {
@@ -136,7 +135,6 @@ function StudyQuestions({ onFinish, onBack }: { onFinish(): void, onBack(): void
 							{option.label}
 						</label>)}
 					</div>
-					{last && <DiagramPreview draft={draft} appearance={readAppearance()} />}
 				</div>
 				<div className="onboarding-next"><Button type="submit">{last ? 'Open my notebook' : 'Continue'}</Button></div>
 			</form>
