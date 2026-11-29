@@ -1,4 +1,7 @@
 .onboarding-screen[data-slot=dialog-content] {
+	--onboarding-page-width: 640px;
+	--onboarding-right-padding: max(var(--space-16), env(safe-area-inset-right));
+	--onboarding-actions-inset: max(var(--space-16), env(safe-area-inset-bottom), calc(50dvh - 12rem));
 	inset: 0;
 	translate: none;
 	display: grid;
@@ -51,8 +54,8 @@
 	position: absolute;
 	--primary: #0669d6;
 	--primary-foreground: #fff;
-	right: max(var(--space-16), env(safe-area-inset-right));
-	bottom: max(var(--space-16), env(safe-area-inset-bottom));
+	right: calc((100% - min(100%, var(--onboarding-page-width))) / 2 + var(--onboarding-right-padding));
+	bottom: var(--onboarding-actions-inset);
 }
 @keyframes onboarding-drift {
 	0%, 100% { transform: translate(0, calc(-1 * var(--drift-y))) rotate(-4deg); }
@@ -68,17 +71,19 @@
 .onboarding-page {
 	display: flex;
 	flex-direction: column;
-	width: min(100%, 640px);
+	width: min(100%, var(--onboarding-page-width));
 	min-height: 100%;
 	margin-inline: auto;
 	padding: var(--space-16);
+	padding-right: var(--onboarding-right-padding);
+	padding-bottom: var(--onboarding-actions-inset);
 }
 .onboarding-navigation { display: flex; justify-content: flex-end; padding-block-start: var(--space-8); }
 .onboarding-form { flex: 1; display: flex; flex-direction: column; gap: var(--space-16); }
 .onboarding-question {
 	width: 100%;
-	margin: auto;
-	padding-block: var(--space-16);
+	margin-block-start: auto;
+	padding-block-start: var(--space-16);
 	animation: onboarding-question-in .2s ease-out;
 }
 .onboarding-question [data-slot=dialog-title] {
