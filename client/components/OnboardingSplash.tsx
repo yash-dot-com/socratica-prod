@@ -67,6 +67,7 @@ export function OnboardingSplash({ onStart }: { onStart(): void }) {
 		</div>
 		<div className="onboarding-brand">
 			<DialogTitle tabIndex={-1} ref={title}>Socratica</DialogTitle>
+			<p className="onboarding-credit">powered by tldraw</p>
 		</div>
 		<Button className="onboarding-primary onboarding-start" onClick={onStart}>Get started</Button>
 	</DialogContent>
