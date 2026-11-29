@@ -38,7 +38,7 @@
 	height: 100%;
 }
 .gradient-ascii-container:not([data-rendered]) {
-	background: radial-gradient(circle closest-side, transparent 40%, #233f60 49%, #131f2d 63%, transparent 90%);
+	background: linear-gradient(180deg, #b9e3ff 0%, #578be8 30%, #1e3fd8 52%, transparent 78%);
 }
 .gradient-ascii-container canvas {
 	position: absolute;

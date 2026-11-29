@@ -52,14 +52,35 @@ function PreviewDialog(props: TutorSetupProps) {
 					: <OnboardingSplash title={title} onStart={() => setStarted(true)} />}
 			</div>
 			<div className="onboarding-art" aria-hidden="true">
-				<GradientASCII shape="eclipse" colors={onboardingPalette} cellSize={14} density={0.96}
-					glyphOpacity={1} gradientOpacity={0.28} flicker={0.08} grain={0.025} speed={0.55} dpr={1} />
+				<GradientASCII {...onboardingAtmosphere} />
 			</div>
 		</DialogContent>}
 	</Dialog>
 }
 
-const onboardingPalette = ['#24528c', '#397eca', '#81c6f4', '#e5f4ff'] as const
+const onboardingAtmosphere = {
+	shape: 'horizon',
+	characters: ' .·•●',
+	cellSize: 18,
+	density: 0.8,
+	glyphOpacity: 0.87,
+	gradientOpacity: 0.9,
+	glow: 0.9,
+	depthOfField: 0.87,
+	flicker: 0.49,
+	softness: 0.84,
+	scale: 1.55,
+	flow: 1.35,
+	speed: 1,
+	grain: 0.11,
+	variation: 14,
+	scrambleRadius: 0.33,
+	mouseInteraction: true,
+	clickEffect: 'none',
+	intro: true,
+	lightMode: false,
+	dpr: 1,
+} as const
 
 export function StudySetup({ appearance, onSave, onSkip }: {
 	appearance: Appearance
