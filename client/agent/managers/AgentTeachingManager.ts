@@ -7,6 +7,8 @@ import { AgentHighlightOverlayUtil } from '../../overlays/AgentHighlightOverlayU
 import { balancedTokens, writeEquationRow, prepareEquationRow, type PreparedEquationRow } from '../../teaching/equations'
 import { prepareMathShapes, applyMathMeasurements } from '../../math/prepareMathShapes'
 import type { LessonNarrator } from '../../../shared/types/Voice'
+import { clearLessonText, lessonOffset, visibleLabelBounds } from '../../teaching/placement'
+import { checkpointHistory } from '../../teaching/checkpoint'
 import { captureLessonBoard, createLessonReplay } from '../../teaching/lessonLibrary'
 import { BaseAgentManager } from './BaseAgentManager'
 
@@ -18,7 +20,6 @@ export class AgentTeachingManager extends BaseAgentManager {
 	private $review = atom<{ lessonId: string; stepIndex: number } | null>('lesson question context', null)
 	private deferredLibrary: { id: string; command: 'open' | 'replay' | 'resume' | 'ask'; stepId?: string } | null = null
 	private $draft = atom<TeachingDraft | null>('lesson preparation checkpoint', null)
-	private $outline = atom<string | null>('expanded lesson outline', null)
 	private $readAloud = atom('teaching read aloud', false)
 	private $narrator = atom<LessonNarrator | null>('lesson voice narrator', null)
 	private generation = 0
@@ -28,8 +29,6 @@ export class AgentTeachingManager extends BaseAgentManager {
 
 	getState() { return this.$state.get() }
 	getDraft() { return this.$draft.get() }
-	getOpenOutline() { return this.$outline.get() }
-	setOpenOutline(id: string | null) { this.$outline.set(id) }
 
 	getPanel() { return this.$panel.get() }
 	getViewedLessonId() { return this.$viewed.get() }
@@ -99,6 +98,7 @@ export class AgentTeachingManager extends BaseAgentManager {
 			recovered.push({ id: state.libraryId, historyStart: 0, state, transcript: this.transcript(state, 0) })
 		}
 		this.$library.set(recovered.sort((a, b) => b.historyStart - a.historyStart))
+		this.settleCheckpoint()
 	}
 
 	getTranscript(id: string) {
@@ -210,6 +210,7 @@ export class AgentTeachingManager extends BaseAgentManager {
 		}
 		const prompt = this.agent.chat.getHistory().findLast((item) => item.type === 'prompt' && item.promptSource === 'user')
 		this.$draft.set({ ...head.data, steps: previous?.id === head.data.id && previous.steps.length > steps.length ? previous.steps : steps, status: 'preparing',
+			waitForStart: this.agent.requests.getActiveRequest()?.planLesson || (previous?.id === head.data.id && previous.waitForStart),
 			goal: previous?.id === head.data.id ? previous.goal : prompt?.type === 'prompt' ? prompt.agentFacingMessage : head.data.title })
 		this.agent.voice.noteLessonProgress()
 	}
@@ -218,17 +219,20 @@ export class AgentTeachingManager extends BaseAgentManager {
 		const parsed = TeachingPlanSchema.pick({ id: true, title: true, strategy: true }).safeParse(draft)
 		if (!parsed.success || !Array.isArray(draft.steps)) return
 		const steps = draft.steps.filter((step) => TeachingPlanSchema.shape.steps.element.safeParse(step).success)
-		this.$draft.set({ ...parsed.data, steps, goal: typeof draft.goal === 'string' ? draft.goal : parsed.data.title, status: 'paused' })
+		this.$draft.set({ ...parsed.data, steps, goal: typeof draft.goal === 'string' ? draft.goal : parsed.data.title, status: 'paused', waitForStart: draft.waitForStart === true })
 	}
 
 	resumeDraft() {
 		const draft = this.getDraft()
 		if (!draft) return
-		this.agent.interrupt({ input: { source: 'user', message: `Continue preparing the saved lesson: ${draft.title}. Reuse its validated preparation checkpoint and finish the remaining steps.` } })
+		this.agent.interrupt({ input: { source: 'user', planLesson: draft.waitForStart,
+			message: `Continue preparing the saved lesson: ${draft.title}. Reuse its validated preparation checkpoint and finish the remaining steps.` } })
 	}
 
 	discardDraft() {
-		this.agent.cancel()
+		const draft = this.getDraft()
+		if (!draft) return
+		if (draft.status === 'preparing') this.agent.cancel()
 		this.$draft.set(null)
 	}
 
@@ -276,9 +280,10 @@ export class AgentTeachingManager extends BaseAgentManager {
 	start(plan: TeachingPlan, helpers: AgentHelpers) {
 		const parsed = TeachingPlanSchema.parse(plan)
 		const existing = this.getState()
+		const waitForStart = this.agent.requests.getActiveRequest()?.planLesson === true
 		// Re-emitting the same paused plan is a continuation, not a second set of drawings.
 		if (existing && existing.status !== 'complete' && existing.plan.id === parsed.id && JSON.stringify(existing.plan) === JSON.stringify(parsed)) {
-			this.control('continue')
+			if (!waitForStart) this.control('continue')
 			return
 		}
 		if (new Set(parsed.steps.map((step) => step.id)).size !== parsed.steps.length) {
@@ -294,16 +299,17 @@ export class AgentTeachingManager extends BaseAgentManager {
 		const last = history.at(-1)
 		const historyStart = last?.type === 'action' && !last.action.complete ? history.length - 1 : history.length
 		this.$state.set({ plan: parsed, libraryId, pageId: this.agent.editor.getCurrentPageId(),
-			offset: { ...helpers.offset }, stepIndex: 0, operationIndex: 0,
-			status: 'queued', phase: 'board', shapeIdMap: {}, createdShapeIds: [],
+			offset: lessonOffset(this.agent.editor, parsed, helpers.offset), stepIndex: 0, operationIndex: 0,
+			status: waitForStart ? 'paused' : 'queued', phase: 'board', shapeIdMap: {}, createdShapeIds: [],
 			equations: {}, highlight: null, presentedSteps: [], ownedShapeIds: [], operationFrames: {}, explainedSteps: [],
 		})
 		this.$library.update((records) => [{ id: libraryId, createdAt: Date.now(), historyStart, state: this.getState()!, transcript: [] }, ...records])
 		this.$viewed.set(libraryId)
-		if (!this.agent.requests.isGenerating()) queueMicrotask(() => this.resume())
+		if (!waitForStart && !this.agent.requests.isGenerating()) queueMicrotask(() => this.resume())
 	}
 
 	pause() {
+		if (this.agent.requests.getActiveRequest()?.lessonReview) this.agent.requests.getCancelFn()?.()
 		const draft = this.getDraft()
 		if (draft?.status === 'preparing') this.$draft.set({ ...draft, status: 'paused' })
 		this.deferredCommand = null
@@ -323,7 +329,7 @@ export class AgentTeachingManager extends BaseAgentManager {
 		this.$state.set(null)
 	}
 
-	reset() { this.stop(); this.$library.set([]); this.$panel.set(null); this.$draft.set(null); this.$outline.set(null) }
+	reset() { this.stop(); this.$library.set([]); this.$panel.set(null); this.$draft.set(null) }
 	override dispose() { this.stop(); super.dispose() }
 
 	setReadAloud(value: boolean) {
@@ -367,9 +373,21 @@ export class AgentTeachingManager extends BaseAgentManager {
 			const stepId = state.plan.steps[state.stepIndex].id
 			this.pause()
 			this.patch({ narrationProgress: undefined, status: 'paused', phase: state.phase === 'done' ? 'narration' : state.phase,
+				presentedSteps: state.presentedSteps.filter((id) => id !== stepId),
 				explainedSteps: (state.explainedSteps ?? []).filter((id) => id !== stepId) })
 			this.resume()
 		} else this[command]()
+	}
+
+	private settleCheckpoint() {
+		const state = this.getState()
+		if (!state || this.getReviewContext() || this.getDraft()) return
+		const step = state.plan.steps[state.stepIndex]
+		// A spoken answer can interrupt narration after the question is already on screen.
+		if (!step.question || (state.phase !== 'question' && state.phase !== 'narration')) return
+		if (checkpointHistory(state, this.agent.chat.getHistory()).reviewed) {
+			this.patch({ phase: 'done', status: 'ready', explainedSteps: [...new Set([...(state.explainedSteps ?? []), step.id])] })
+		}
 	}
 
 	onRequestEnd() {
@@ -388,6 +406,7 @@ export class AgentTeachingManager extends BaseAgentManager {
 			catch (error) { this.agent.onError(error) }
 		}
 		else if (this.getState()?.status === 'queued') this.resume()
+		else this.settleCheckpoint()
 	}
 
 	private continueLesson() {
@@ -408,6 +427,7 @@ export class AgentTeachingManager extends BaseAgentManager {
 		const state = this.getState()
 		if (!state || state.status === 'complete' || state.status === 'playing') return
 		if (this.agent.requests.isGenerating()) return
+		if (state.phase === 'done') { this.next(); return }
 		void this.runCurrentStep()
 	}
 
@@ -485,6 +505,21 @@ export class AgentTeachingManager extends BaseAgentManager {
 						highlight: current.highlight, addedIds, visibility,
 					} },
 				})
+				if (operation.type === 'draw') {
+					const editor = this.agent.editor
+					const measured = await prepareMathShapes(editor, addedIds)
+					if (generation !== this.generation) return
+					this.mutate(() => {
+						applyMathMeasurements(editor, measured)
+						const captions = addedIds.filter(id => ['text', 'math'].includes(editor.getShape(id)?.type ?? ''))
+						const occupied = visibleLabelBounds(editor, new Set(captions))
+						for (const id of captions) {
+							clearLessonText(editor, [id], occupied)
+							const bounds = editor.getShapePageBounds(id)
+							if (bounds) occupied.push(bounds)
+						}
+					})
+				}
 			}
 			if (state.narrationOnlyReplay && state.sourceLessonId) {
 				const original = this.getTranscript(state.sourceLessonId).find((entry) => entry.stepId === step.id)?.references[0]
@@ -503,6 +538,8 @@ export class AgentTeachingManager extends BaseAgentManager {
 			else this.clearHighlight()
 			// Include camera and highlight updates in the paint barrier before narration.
 			await new Promise<void>((resolve) => requestAnimationFrame(() => requestAnimationFrame(() => resolve())))
+			if (generation !== this.generation) return
+			await this.reviewDiagram(step, generation)
 			if (generation !== this.generation) return
 			this.patch({ phase: 'narration' })
 			const current = this.getState()!
@@ -529,6 +566,28 @@ export class AgentTeachingManager extends BaseAgentManager {
 			this.stopSpeech()
 			this.patch({ status: 'error', error: error instanceof Error ? error.message : 'Could not complete this teaching step.' })
 		}
+	}
+
+	private async reviewDiagram(step: TeachingPlan['steps'][number], generation: number) {
+		const state = this.getState()!
+		if (state.sourceLessonId || state.reviewedDiagramSteps?.includes(step.id)) return
+		const editor = this.agent.editor
+		const stepIds = step.operations.flatMap((_, index) => state.operationFrames?.[`${step.id}:${index}`]?.addedIds ?? [])
+			.filter(id => editor.getShape(id)?.opacity)
+		// Equation tokens move together during layout. Only diagram parts can be moved independently.
+		const ids = stepIds.map(id => id.slice(6)).filter(id => state.createdShapeIds.includes(id))
+		if (!ids.length) return
+		const bounds = editor.getShapesPageBounds(stepIds)?.expandBy(48)
+		if (!bounds) return
+		await this.agent.prompt({
+			source: 'self', bounds, contextItems: [{ type: 'area', source: 'agent', bounds }],
+			lessonReview: { pageId: state.pageId, movableIds: ids },
+			agentMessages: [`Inspect the rendered diagram for the lesson step "${step.intent}". Check label overlap, legibility and visual relationships. Move only misplaced parts from this step: ${ids.join(', ')}. Preserve intentional nesting such as particles inside a vessel. Return an empty actions array if the drawing reads clearly.`],
+		})
+		if (generation !== this.generation) return
+		if (editor.getCurrentPageId() !== state.pageId) { this.pause(); return }
+		this.patch({ reviewedDiagramSteps: [...(state.reviewedDiagramSteps ?? []), step.id] })
+		if (state.highlight) this.showHighlight(state.highlight)
 	}
 
 	private mutate(fn: () => void) {

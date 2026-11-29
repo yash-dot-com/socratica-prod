@@ -64,7 +64,11 @@ const _AGENT_MODE_CHART: Record<AgentModeDefinition['type'], AgentModeNode> = {
 			}
 		},
 
-		onPromptEnd(agent, _request) {
+		onPromptEnd(agent, request) {
+			if (request.planLesson || request.lessonReview) {
+				agent.mode.setMode('idling')
+				return
+			}
 			// Check if there are incomplete todos
 			const todoList = agent.todos.getTodos()
 			const incompleteTodos = todoList.filter((item) => item.status !== 'done')

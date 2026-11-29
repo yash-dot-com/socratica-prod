@@ -1,10 +1,10 @@
 import { execFile } from 'node:child_process'
 import { constants } from 'node:fs'
-import { access, readdir } from 'node:fs/promises'
+import { access, readdir, realpath, stat } from 'node:fs/promises'
 import { homedir } from 'node:os'
-import { delimiter, isAbsolute, join } from 'node:path'
+import { basename, delimiter, isAbsolute, join } from 'node:path'
 import { promisify } from 'node:util'
-import { isObject, readObject } from './desktop-settings.mjs'
+import { isObject, readObject, writePrivateObject } from './desktop-settings.mjs'
 
 const exec = promisify(execFile)
 const strings = value => Array.isArray(value) && value.every(item => typeof item === 'string')
@@ -27,7 +27,10 @@ export async function findExecutable(command, paths) {
 	const candidates = isAbsolute(command) ? [command] : /^[\w.-]+$/.test(command) ? paths.map(path => join(path, command)) : []
 	if (command === 'node') candidates.push(process.execPath)
 	for (const candidate of candidates) {
-		try { await access(candidate, constants.X_OK); return candidate } catch { /* Check the next location. */ }
+		try {
+			await access(candidate, constants.X_OK)
+			if ((await stat(candidate)).isFile()) return candidate
+		} catch { /* Check the next location. */ }
 	}
 	return null
 }
@@ -40,7 +43,7 @@ export function desktopCliEnvironment(paths, env = process.env) {
 export async function normalizeMcpServer(config, paths, env = process.env) {
 	if (!isObject(config)) return null
 	const args = config.args ?? []
-	if (!strings(args) || ![undefined, 'stdio'].includes(config.type)) return null
+	if (!strings(args) || ![undefined, 'stdio'].includes(config.type) || 'url' in config || config.enabled === false) return null
 	const command = await findExecutable(config.command, paths)
 	if (!command) return null
 	const variables = isObject(config.env) ? Object.entries(config.env).filter(([, value]) => typeof value === 'string') : []
@@ -57,19 +60,89 @@ export function listCodexMcp(binary, cwd, env, call = exec) {
 		})
 }
 
+export function mcpEntries(settings) {
+	if (settings.mcpServers === undefined) return []
+	if (!isObject(settings.mcpServers)) throw new Error('Set mcpServers to an object in the MCP configuration file.')
+	return Object.entries(settings.mcpServers)
+}
+
+function singleServer(input) {
+	if (!Object.hasOwn(input, 'config')) return [input.name, input]
+	if (typeof input.config !== 'string') throw new Error('Paste a JSON configuration for one MCP server.')
+	let config
+	try { config = JSON.parse(input.config) } catch { throw new Error('Paste valid JSON for one MCP server.') }
+	if (!isObject(config)) throw new Error('Paste a JSON object for one MCP server.')
+	if (Object.hasOwn(config, 'command')) return [config.name, config]
+	const entries = Object.hasOwn(config, 'mcpServers') && isObject(config.mcpServers) ? Object.entries(config.mcpServers) : Object.entries(config)
+	if (entries.length !== 1) throw new Error('Paste a configuration containing exactly one MCP server.')
+	return entries[0]
+}
+
+export function createMcpServerStore(data, { searchPath = desktopSearchPath } = {}) {
+	let pending = Promise.resolve()
+	return function addServer(input) {
+		const update = pending.then(async () => {
+			if (input.trusted !== true) throw new Error('Confirm that you trust this installed MCP server.')
+			const [label, config] = singleServer(input)
+			const name = typeof label === 'string' ? label.trim() : ''
+			if (!name || name.length > 80 || /[\x00-\x1f\x7f]|^(Codex|Claude Code) · /i.test(name)) {
+				throw new Error('Enter a short, distinct name for this MCP server.')
+			}
+			if (!isObject(config) || (config.type !== undefined && config.type !== 'stdio') || 'url' in config || 'transport' in config) {
+				throw new Error('Only installed local stdio servers are supported. Remote URLs and OAuth aren’t supported.')
+			}
+			if (Object.keys(config).some(key => !['trusted', 'name', 'type', 'command', 'args', 'cwd'].includes(key))) {
+				throw new Error('Use only a name, command, arguments, and optional working directory. If the server needs credentials, configure it in Claude Code or Codex instead.')
+			}
+			const args = config.args === undefined ? [] : config.args
+			if (!strings(args) || args.length > 64 || args.some(arg => arg.length > 4096 || arg.includes('\0'))) {
+				throw new Error('Enter the server arguments as a list of text values.')
+			}
+			if (typeof config.command !== 'string' || config.command.includes('\0') || !config.command.trim()) {
+				throw new Error('Enter the executable name or full path for an installed server.')
+			}
+			const command = await findExecutable(config.command.trim(), await searchPath())
+			if (!command) throw new Error('Executable not found. Install the server first or enter its full path.')
+			const names = [basename(command), basename(await realpath(command).catch(() => command))]
+			if (names.some(value => /^(?:sh|bash|dash|zsh|fish|[ktc]sh|tcsh|pwsh|busybox|env|eval|exec|osascript|open|xargs|sudo|doas|su|npm|npx|pnpm|yarn|corepack|bunx|uv|uvx|pipx)$/i.test(value))) {
+				throw new Error('Use the installed server’s executable, not a shell or a package launcher.')
+			}
+			if (names.some(value => /^(?:node(?:js)?|python(?:[\d.]+)?|ruby|perl|php|bun|deno)$/i.test(value)) &&
+				!(isAbsolute(args[0] ?? '') && (await stat(args[0]).catch(() => null))?.isFile())) {
+				throw new Error('For a script runtime, pass the full path to an installed server script as the first argument.')
+			}
+			const cwd = config.cwd
+			if (cwd !== undefined && (typeof cwd !== 'string' || !isAbsolute(cwd) || !(await stat(cwd).catch(() => null))?.isDirectory())) {
+				throw new Error('Enter the full path to an existing working directory.')
+			}
+			let settings, entries
+			try {
+				settings = await readObject(join(data, 'mcp.json'))
+				entries = mcpEntries(settings)
+			} catch { throw new Error('Could not read the local MCP configuration. Check that mcp.json contains valid JSON.') }
+			if (entries.some(([key]) => key === name)) throw new Error('An MCP server already has that name.')
+			try {
+				await writePrivateObject(data, 'mcp.json', { ...settings, mcpServers: { ...settings.mcpServers, [name]: { command, args, cwd } } })
+			} catch { throw new Error('Could not save the MCP server. Check permissions for the Socratica application data folder.') }
+			return name
+		})
+		pending = update.catch(() => {})
+		return update
+	}
+}
+
 export async function discoverMcpServers(data, { home = homedir(), env = process.env, paths, call = exec } = {}) {
 	paths ??= await desktopSearchPath(home, env)
 	const codex = await findExecutable('codex', paths)
 	const claudeConfig = env.CLAUDE_CONFIG_DIR ? join(env.CLAUDE_CONFIG_DIR, '.claude.json') : join(home, '.claude.json')
 	const [local, claude, codexList] = await Promise.all([
-		readObject(join(data, 'mcp.json')).catch(() => ({})),
+		readObject(join(data, 'mcp.json')),
 		readObject(claudeConfig).catch(() => ({})),
 		codex ? listCodexMcp(codex, data, desktopCliEnvironment(paths, env), call).catch(() => []) : [],
 	])
-	const configured = settings => isObject(settings?.mcpServers) ? Object.entries(settings.mcpServers) : []
 	const entries = [
-		...configured(local),
-		...configured(claude).map(([name, config]) => [`Claude Code · ${name}`, config]),
+		...mcpEntries(local),
+		...(isObject(claude.mcpServers) ? Object.entries(claude.mcpServers) : []).map(([name, config]) => [`Claude Code · ${name}`, config]),
 		...codexList.filter(server => server.enabled !== false)
 			.map(server => [`Codex · ${server.name}`, server.transport]),
 	]

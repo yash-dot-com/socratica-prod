@@ -1,19 +1,15 @@
 <!doctype html>
-<html lang="en">
+<html lang="en" class="dark">
 	<head>
 		<meta charset="UTF-8" />
 		<link rel="icon" href="/favicon.ico" />
 		<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+		<meta name="color-scheme" content="dark light" />
 		<title>Socratica</title>
-		<link rel="stylesheet" href="/startup.css" />
+		<style>html.dark { color-scheme: dark; background: #191919; }</style>
 	</head>
 	<body>
-		<div id="root">
-			<div class="launch-screen" role="status">
-
-				<strong>Socratica</strong><p>Opening your workspace…</p><span class="launch-track" aria-hidden="true"></span>
-			</div>
-		</div>
+		<div id="root"></div>
 		<script type="module" src="/client/main.tsx"></script>
 	</body>
 </html>

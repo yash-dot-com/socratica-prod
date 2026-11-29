@@ -1,16 +1,30 @@
 import { atom } from 'tldraw'
-import { VOICE_LANGUAGES, type VoiceLanguage, type VoiceState, type SpeechPlaybackOptions } from '../../../shared/types/Voice'
+import { DEFAULT_VOICE_LANGUAGE, isVoiceLanguage, VOICE_AUTO_SEND_MS, VOICE_LANGUAGES, type VoiceLanguage, type VoiceState, type SpeechPlaybackOptions } from '../../../shared/types/Voice'
 import { SpeechServiceError, providerSpeechError, speechError } from '../../voice/errors'
 import { SarvamSpeaker } from '../../voice/SarvamSpeaker'
 import { openVoiceSocket, pcmToBase64 } from '../../voice/socket'
 import { BaseAgentManager } from './BaseAgentManager'
 
-const TURN_SETTLE_MS = 400
+const TRANSCRIPT_IDLE_MS = 20000
+const FINAL_TRANSCRIPT_MS = 5000
+const VOICE_LANGUAGE_KEY = 'socratica:spoken-language:v1'
+
+function spokenWords(text: string) {
+	return text.normalize('NFKC').toLowerCase().match(/[\p{L}\p{M}\p{N}]+/gu)?.join(' ') ?? ''
+}
+
+function readVoiceLanguage(): VoiceLanguage {
+	try {
+		const value = localStorage.getItem(VOICE_LANGUAGE_KEY)
+		if (value && isVoiceLanguage(value)) return value
+	} catch { return DEFAULT_VOICE_LANGUAGE }
+	return DEFAULT_VOICE_LANGUAGE
+}
 
 /** Ephemeral voice session. Only final questions enter the existing chat history. */
 export class AgentVoiceManager extends BaseAgentManager {
 	private $state = atom<VoiceState>('hands-free voice', {
-		active: false, muted: false, phase: 'off', language: 'en-IN', partial: '', lastTranscript: '', error: null,
+		active: false, muted: false, phase: 'off', language: readVoiceLanguage(), partial: '', lastTranscript: '', error: null,
 	})
 	private session = 0
 	private turn = 0
@@ -29,26 +43,54 @@ export class AgentVoiceManager extends BaseAgentManager {
 	private speaker: SarvamSpeaker | null = null
 	private speechTail: Promise<void> = Promise.resolve()
 	private userSpeaking = false
-	private loudFrames = 0
-	private noiseFloor = 0.003
+	private partialTranscript = ''
+	private playbackWords = ''
+	private playbackEndedAt = 0
 	private pendingSegments: string[] = []
 	private utteranceId: string | undefined
 	private utteranceStartedAt = 0
 	private commitTimer: ReturnType<typeof setTimeout> | undefined
+	private composerSubmit: (() => void) | undefined
+	private ignoreUntilFinal = false
 	private transcriptTimer: ReturnType<typeof setTimeout> | undefined
 	private microphoneReady = false
 	private captureAfter = 0
-	private skipNextGap = true
 	private questionTimer: ReturnType<typeof setTimeout> | undefined
 	private recovering = false
 	private recoveryTimes: number[] = []
 	private removePageListener: (() => void) | null = null
 
 	getState() { return this.$state.get() }
+	registerComposerSubmit(submit: () => void) {
+		this.composerSubmit = submit
+		return () => { if (this.composerSubmit === submit) this.composerSubmit = undefined }
+	}
+
+	takeComposerTranscript() {
+		const text = this.getState().partial
+		if (!text) return ''
+		const inProgress = this.userSpeaking
+		this.clearUtterance()
+		this.ignoreUntilFinal = inProgress
+		this.patch({ partial: '', ...(!this.playingKind ? { phase: this.agent.requests.isGenerating() ? 'thinking' : 'listening' } : {}) })
+		return text
+	}
+
+	prepareComposerQuestion(text: string) {
+		if (!this.getState().partial) return
+		const id = this.utteranceId
+		const receivedAt = this.utteranceStartedAt || Date.now()
+		this.takeComposerTranscript()
+		this.trackQuestion(text, id, receivedAt)
+	}
 	getTurnVersion() { return this.requestVersion }
-	isInputPending() { return this.getState().active && (this.userSpeaking || this.pendingSegments.length > 0) }
+	isInputPending() { return this.getState().active && (!!this.partialTranscript || this.pendingSegments.length > 0) }
 	getLanguageName() { return VOICE_LANGUAGES[this.getState().language] }
-	setLanguage(language: VoiceLanguage) { if (!this.getState().active) this.patch({ language }) }
+	setLanguage(language: VoiceLanguage) {
+		if (this.getState().active) return
+		this.patch({ language })
+		try { localStorage.setItem(VOICE_LANGUAGE_KEY, language) } catch {}
+	}
 	private patch(patch: Partial<VoiceState>) { this.$state.update((state) => ({ ...state, ...patch })) }
 
 	async start() {
@@ -91,10 +133,7 @@ export class AgentVoiceManager extends BaseAgentManager {
 					this.trace('audio_scheduled')
 				})
 			this.speaker = speaker
-			// Listening must not depend on TTS availability.
-			void speaker.prepare().catch((error) => {
-				if (session === this.session && !(error instanceof Error && error.name === 'AbortError')) this.noteSpeechError(error instanceof Error ? error : new Error('Speech unavailable.'))
-			})
+			void speaker.prepare().catch(() => undefined)
 			const [stream] = await Promise.all([microphone, worklet, this.connectMicrophone(session)])
 			if (session !== this.session) return
 			for (const track of stream.getTracks()) track.onended = () => {
@@ -107,27 +146,16 @@ export class AgentVoiceManager extends BaseAgentManager {
 			this.source.connect(this.capture)
 			this.capture.connect(this.silent).connect(context.destination)
 			this.capture.onprocessorerror = () => this.fail(new Error('Microphone processing stopped. Your lesson is saved; reconnect voice.'))
-			this.capture.port.onmessage = (event: MessageEvent<{ audio: ArrayBuffer; rms: number; capturedAt: number; droppedMs: number }>) => {
+			this.capture.port.onmessage = (event: MessageEvent<{ audio: ArrayBuffer; capturedAt: number }>) => {
 				try {
 					if (session !== this.session || this.getState().muted || !this.microphoneReady || this.stt?.socket.readyState !== WebSocket.OPEN) return
-					const { audio, rms, capturedAt, droppedMs } = event.data
-					if (capturedAt < this.captureAfter) return
-					const gap = !this.skipNextGap && droppedMs > 0
-					this.skipNextGap = false
-					if (context.currentTime - capturedAt > 0.35 || gap) {
-						void this.recoverMicrophone('Audio was interrupted. Your lesson is saved; please repeat your question.')
-						return
-					}
+					const { audio, capturedAt } = event.data
+					if (capturedAt < this.captureAfter || context.currentTime - capturedAt > 0.35) return
 					if (this.stt.socket.bufferedAmount > 48000) {
 						void this.recoverMicrophone('Voice fell behind. Your lesson is saved; please repeat your question after reconnection.')
 						return
 					}
 					this.stt.socket.send(JSON.stringify({ event: 'audio_input', audio: pcmToBase64(audio) }))
-					const busy = this.speaker?.isSpeaking() || this.agent.requests.isGenerating() || this.agent.teaching.getState()?.status === 'playing'
-					if ((busy || this.pendingSegments.length > 0) && rms > Math.max(0.018, this.noiseFloor * 4)) this.loudFrames++
-					else this.loudFrames = 0
-					if (this.loudFrames >= 3) this.speechStart()
-					if (!busy && !this.userSpeaking && rms < 0.025) this.noiseFloor = this.noiseFloor * 0.97 + rms * 0.03
 				} finally { this.capture?.port.postMessage({ type: 'ack' }) }
 			}
 			const onPageHide = () => this.stop()
@@ -156,7 +184,6 @@ export class AgentVoiceManager extends BaseAgentManager {
 		if (session !== this.session || this.stt !== connection) return
 		this.microphoneReady = true
 		this.captureAfter = this.context?.currentTime ?? 0
-		this.skipNextGap = true
 		this.heartbeat = setInterval(() => {
 			if (connection.socket.readyState === WebSocket.OPEN) connection.socket.send('{"event":"ping"}')
 		}, 20000)
@@ -172,13 +199,11 @@ export class AgentVoiceManager extends BaseAgentManager {
 		this.microphoneReady = false
 		const session = this.session
 		this.clearUtterance()
-		this.cancelReply()
-		this.agent.teaching.setNarrator(null)
-		this.patch({ phase: 'connecting', partial: '', error: message })
+		this.patch({ ...(!this.playingKind ? { phase: 'connecting' as const } : {}), partial: '', error: message })
 		this.trace('microphone_reconnecting')
 		try {
 			await this.connectMicrophone(session)
-			if (session === this.session) { this.attachNarrator(); this.patch({ phase: 'listening' }) }
+			if (session === this.session && !this.playingKind) this.patch({ phase: 'listening' })
 		} catch (error) {
 			if (session === this.session) this.fail(error instanceof Error ? error : new Error('Voice reconnection failed. Your lesson is saved.'))
 		} finally { if (session === this.session) this.recovering = false }
@@ -186,43 +211,76 @@ export class AgentVoiceManager extends BaseAgentManager {
 
 	private receive(message: any) {
 		if (!this.getState().active || this.getState().muted) return
-		if (message.event === 'error') {
+		if (message.event === 'error' || message.type === 'error') {
 			const failure = providerSpeechError(message)
+			if (failure.retryable && this.capture) {
+				void this.recoverMicrophone('The microphone connection was interrupted. Please repeat any unfinished question.')
+				return
+			}
 			this.fail(new Error(this.isProviderAccountError(failure)
 				? 'Your speech provider stopped listening. Check account access or quota, or continue by typing.'
 				: 'Speech recognition stopped. Your lesson is saved. Reconnect voice or continue by typing.'))
 			return
 		}
+		if (this.ignoreUntilFinal) {
+			if (message.event === 'vad.speech_start') this.ignoreUntilFinal = false
+			else {
+				if (message.event === 'transcript.final') this.ignoreUntilFinal = false
+				return
+			}
+		}
 		if (message.event === 'vad.speech_start') this.speechStart()
+		if (message.event === 'vad.speech_end' && this.userSpeaking) this.waitForTranscript(FINAL_TRANSCRIPT_MS)
 		if (message.event === 'transcript.partial' && typeof message.text === 'string' && message.text.trim()) {
+			const words = spokenWords(message.text)
+			if (!words || this.isPlaybackEcho(words)) return
 			this.speechStart()
+			this.partialTranscript = message.text.trim()
 			this.waitForTranscript()
-			this.patch({ partial: [...this.pendingSegments, message.text].join(' '), phase: 'hearing', error: null })
+			this.patch({ partial: [...this.pendingSegments, this.partialTranscript].join(' '),
+				...(!this.playingKind ? { phase: 'hearing' as const } : {}) })
 		}
 		if (message.event !== 'transcript.final' || typeof message.text !== 'string') return
 		const text = message.text.trim()
+		const words = spokenWords(text)
 		clearTimeout(this.transcriptTimer)
 		this.userSpeaking = false
-		this.loudFrames = 0
-		if (text) this.pendingSegments.push(text)
+		this.partialTranscript = ''
+		if (words && !this.isPlaybackEcho(words)) {
+			if (!this.pendingSegments.length) {
+				this.cancelReply()
+				this.agent.teaching.hold()
+				clearTimeout(this.questionTimer)
+			}
+			this.pendingSegments.push(text)
+		}
 		if (!this.pendingSegments.length) {
 			this.clearUtterance()
-			this.patch({ partial: '', phase: this.agent.requests.isGenerating() ? 'thinking' : 'listening' })
+			this.patch({ partial: '', ...(!this.playingKind ? { phase: this.agent.requests.isGenerating() ? 'thinking' : 'listening' } : {}) })
 			return
 		}
 		this.utteranceId ??= crypto.randomUUID()
 		this.utteranceStartedAt ||= Date.now()
 		this.trace('transcript_final', this.utteranceId)
 		this.patch({ partial: this.pendingSegments.join(' '), phase: 'hearing', error: null })
+		this.scheduleComposerSend()
+	}
+
+	private isPlaybackEcho(words: string) {
+		return words.includes(' ') && (this.getState().phase === 'speaking' || Date.now() - this.playbackEndedAt < 1400) &&
+			` ${this.playbackWords} `.includes(` ${words} `)
+	}
+
+	private scheduleComposerSend() {
 		clearTimeout(this.commitTimer)
-		// A new speech-start extends this turn instead of cancelling preparation for each fragment.
+		const autoSendAt = Date.now() + VOICE_AUTO_SEND_MS
+		this.patch({ autoSendAt })
 		this.commitTimer = setTimeout(() => {
-			const question = this.pendingSegments.join(' ').trim()
-			const id = this.utteranceId
-			const receivedAt = this.utteranceStartedAt
-			this.clearUtterance()
-			if (question && this.getState().active && !this.getState().muted) this.submitQuestion(question, id, receivedAt)
-		}, TURN_SETTLE_MS)
+			const state = this.getState()
+			if (!state.active || state.muted || state.autoSendAt !== autoSendAt) return
+			this.patch({ autoSendAt: undefined })
+			this.composerSubmit?.()
+		}, VOICE_AUTO_SEND_MS)
 	}
 
 	private clearUtterance() {
@@ -232,44 +290,49 @@ export class AgentVoiceManager extends BaseAgentManager {
 		this.utteranceId = undefined
 		this.utteranceStartedAt = 0
 		this.userSpeaking = false
-		this.loudFrames = 0
+		this.partialTranscript = ''
+		this.ignoreUntilFinal = false
+		if (this.getState().autoSendAt !== undefined) this.patch({ autoSendAt: undefined })
 	}
 
-	private waitForTranscript() {
+	private waitForTranscript(timeout = TRANSCRIPT_IDLE_MS) {
 		clearTimeout(this.transcriptTimer)
 		this.transcriptTimer = setTimeout(() => {
-			void this.recoverMicrophone('I could not finish hearing that question. Your lesson is saved; please repeat it.')
-		}, 6000)
+			if (this.pendingSegments.length && !this.partialTranscript) { this.userSpeaking = false; this.scheduleComposerSend(); return }
+			const text = this.partialTranscript
+			this.clearUtterance()
+			this.patch({ partial: '', ...(!this.playingKind ? { phase: this.agent.requests.isGenerating() ? 'thinking' : 'listening' } : {}),
+				...(text ? { error: 'Speech recognition did not finish that question. Please repeat it or type it.' } : {}) })
+			this.watchQuestion()
+		}, timeout)
 	}
 
 	private speechStart() {
 		clearTimeout(this.commitTimer)
+		if (this.getState().autoSendAt !== undefined) this.patch({ autoSendAt: undefined })
 		if (this.userSpeaking || !this.getState().active || this.getState().muted) return
 		this.userSpeaking = true
-		clearTimeout(this.questionTimer)
 		this.utteranceId ??= crypto.randomUUID()
 		this.utteranceStartedAt ||= Date.now()
 		this.trace('speech_started', this.utteranceId)
-		// Barge-in holds the board and audio. Preparation is retained until the full question arrives.
-		this.cancelReply()
-		this.agent.teaching.hold()
 		this.waitForTranscript()
-		this.patch({ phase: 'hearing', partial: this.pendingSegments.join(' ') })
 	}
 
-	private submitQuestion(text: string, id: string = crypto.randomUUID(), receivedAt = Date.now()) {
+	private trackQuestion(text: string, id: string = crypto.randomUUID(), receivedAt = Date.now()) {
 		this.patch({ partial: '', lastTranscript: text, phase: 'queued', error: null,
 			question: { id, text, status: 'queued', receivedAt } })
 		this.watchQuestion()
 		this.trace('question_queued')
-		this.agent.interrupt({ input: { agentMessages: [text], userMessages: [text], source: 'user',
-			bounds: this.agent.editor.getViewportPageBounds(), contextItems: this.agent.context.getItems() } })
 	}
 
 	retryQuestion() {
-		if (!this.getState().active || this.getState().muted || this.isInputPending()) return
+		if (!this.getState().active || this.getState().muted || this.userSpeaking || this.isInputPending()) return
 		const question = this.getState().question
-		if (question && (question.status === 'failed' || question.slow)) this.submitQuestion(question.text)
+		if (!question || (question.status !== 'failed' && !question.slow)) return
+		const text = question.text
+		this.trackQuestion(text)
+		this.agent.interrupt({ input: { agentMessages: [text], userMessages: [text], source: 'user',
+			bounds: this.agent.editor.getViewportPageBounds(), contextItems: this.agent.context.getItems() } })
 	}
 
 	onAgentAction() {
@@ -340,7 +403,7 @@ export class AgentVoiceManager extends BaseAgentManager {
 	enqueueReply(text: string) { void this.queueSpeech(text).catch(() => undefined) }
 
 	private queueSpeech(text: string, kind: 'reply' | 'lesson' = 'reply', options?: SpeechPlaybackOptions): Promise<void> {
-		if (!this.getState().active || this.getState().muted || this.recovering || !this.microphoneReady || this.userSpeaking || this.pendingSegments.length > 0) {
+		if (!this.getState().active || this.getState().muted) {
 			return kind === 'lesson'
 				? Promise.reject(new SpeechServiceError('Speech is not ready; the lesson position is saved.', 'SPEECH_NOT_READY'))
 				: Promise.resolve()
@@ -351,9 +414,12 @@ export class AgentVoiceManager extends BaseAgentManager {
 		const speech = this.speechTail.then(async () => {
 			if (turn !== this.turn || !this.getState().active || this.getState().muted || !speaker) return
 			if (kind === 'lesson' && narrationVersion !== this.narrationVersion) return
+			if (kind === 'reply' && this.pendingSegments.length) return
 			this.playingKind = kind
 			this.patch({ phase: 'thinking' })
 			try {
+				this.playbackWords = spokenWords(text)
+				this.playbackEndedAt = 0
 				await speaker.speak(text, options)
 				if (turn === this.turn && this.getState().active) this.patch({ phase: 'listening' })
 			} catch (error) {
@@ -363,7 +429,9 @@ export class AgentVoiceManager extends BaseAgentManager {
 					this.agent.teaching.pauseForSpeechError('Speech paused here. Say continue to retry from the last completed segment.')
 					throw error
 				}
-			} finally { if (turn === this.turn) this.playingKind = null }
+			} finally {
+				if (turn === this.turn) { this.playingKind = null; this.playbackEndedAt = Date.now() }
+			}
 		})
 		this.speechTail = speech.catch(() => undefined)
 		return speech
@@ -376,7 +444,7 @@ export class AgentVoiceManager extends BaseAgentManager {
 		while (this.isInputPending() && requestVersion === this.requestVersion) {
 			await new Promise<void>((resolve) => setTimeout(resolve, 25))
 		}
-		if (requestVersion !== this.requestVersion || !this.getState().active || this.getState().muted || !this.microphoneReady) return false
+		if (requestVersion !== this.requestVersion || !this.getState().active || this.getState().muted) return false
 		const question = this.getState().question
 		if (question && question.status !== 'failed') {
 			clearTimeout(this.questionTimer)
@@ -425,6 +493,7 @@ export class AgentVoiceManager extends BaseAgentManager {
 	cancelReply() {
 		this.turn++
 		this.playingKind = null
+		this.playbackWords = ''
 		this.speaker?.cancel()
 		if (this.getState().active) this.patch({ phase: 'listening' })
 	}
@@ -436,8 +505,6 @@ export class AgentVoiceManager extends BaseAgentManager {
 		this.clearUtterance()
 		this.cancelReply()
 		this.agent.teaching.pause()
-		this.userSpeaking = false
-		this.loudFrames = 0
 		this.microphone?.getAudioTracks().forEach((track) => { track.enabled = !muted })
 		if (muted) {
 			this.agent.teaching.setNarrator(null)
@@ -471,6 +538,8 @@ export class AgentVoiceManager extends BaseAgentManager {
 		clearInterval(this.heartbeat)
 		this.stt?.close(); this.stt = null
 		this.speaker?.cancel(); this.speaker = null
+		this.playingKind = null
+		this.playbackWords = ''
 		if (this.capture) { this.capture.port.onmessage = null; this.capture.onprocessorerror = null; this.capture.port.close() }
 		this.capture?.disconnect(); this.capture = null
 		this.source?.disconnect(); this.source = null
@@ -480,8 +549,6 @@ export class AgentVoiceManager extends BaseAgentManager {
 		if (this.context) void this.context.close().catch(() => undefined)
 		this.context = null
 		this.removePageListener?.(); this.removePageListener = null
-		this.userSpeaking = false
-		this.loudFrames = 0
 		this.speechTail = Promise.resolve()
 	}
 

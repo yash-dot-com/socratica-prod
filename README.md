@@ -1,6 +1,6 @@
 # Socratica
 
-Socratica opens your most recent board. Select **Talk** to start a hands-free tutoring session, or type a question in the same side panel. **Lessons** opens saved lessons for the current notebook. Use the notebook title or **⌘K / Ctrl+K** to switch notebooks. **Library** opens the shelf, where hovering or focusing a cover previews its contents.
+Socratica opens your most recent board and conversation. Type a question or select **Talk** to speak. Use **Tools** to attach a board selection or plan a lesson. Sources, board activity, and lesson steps appear in the conversation. When the tutor asks a question, answer in the composer or choose **Skip**.
 
 ## Interactive diagrams
 
@@ -12,7 +12,7 @@ Interactive panels are saved canvas shapes. Remove them from a notebook before o
 
 ## Local setup
 
-Copy `.dev.vars.example` to `.dev.vars` if you do not already have one. Set the API key for the model you plan to select under **Tutor options**. For voice, configure the selected speech providers in the same file. Keys stay in the local Worker. The selected model and speech providers still process your requests over the network. See [hands-free setup](docs/HANDS_FREE.md).
+Copy `.dev.vars.example` to `.dev.vars` if you do not already have one. Set the API key for the model you plan to use in the composer’s model picker. For voice, configure the selected speech providers in the same file. Keys stay in the local Worker. The selected model and speech providers still process your requests over the network. See [hands-free setup](docs/HANDS_FREE.md).
 
 With the project dependencies available, `npm run dev` opens the web development app at `http://localhost:5173/`.
 
@@ -20,19 +20,25 @@ With the project dependencies available, `npm run dev` opens the web development
 
 The macOS app starts its bundled Node and Cloudflare Worker runtimes when opened and shuts them down when quit. It uses `http://127.0.0.1:17437/` for the frontend, model streaming, and speech sockets. The loopback origin has its own notebook storage. Existing notebooks at `localhost:5173` retain their data there.
 
-On first launch, choose a learning level, explanation style and diagram style or use the defaults. You can update these choices in **Study settings**. When a desktop tutor needs a connection, Socratica keeps the draft while you connect. Open **Tutor options → Local connections** to change the provider or add a speech key. Keys are stored in a user-only settings file in Application Support. Development builds read `.dev.vars`.
+On first launch, choose how the tutor should explain ideas, or use the defaults. You can keep drawing without connecting anything. When you’re ready to ask a question, open the model picker beside the composer. Open **Select model** to choose a tutor, or **Local connections** to configure a CLI, API key, voice provider, or MCP server. If setup opens when you send a draft, it keeps what you typed. Keys saved in the Mac app stay in a user-only settings file in Application Support. The development server reads `.dev.vars`; restart it after changing keys there.
 
-If Codex CLI is installed, **Local connections** detects its account and lets you select **Use Codex** for the tutor. If you're signed out, **Sign in with ChatGPT** opens the official flow in your browser. Codex manages its own credentials through its App Server. Claude tutoring uses your Anthropic API key. Claude Code's local MCP settings can still be discovered. See the [Codex App Server documentation](https://developers.openai.com/codex/app-server/) and [Anthropic's authentication policy](https://code.claude.com/docs/en/legal-and-compliance#authentication-and-credential-use).
+Choose **Tools → Search the web** to request a lookup for your next message. The selected tutor uses its provider’s search tool through the AI SDK or its local CLI connection. Sources returned by the provider appear with the reply. Search availability depends on that provider and account.
+
+For Codex, follow the install link in **Local connections → Codex CLI** if it isn’t installed, then select **Check installation**. If you’re signed out, select **Sign in with ChatGPT** to open the official browser flow. Return to Socratica, check sign-in, then select **Use Codex**. Codex manages its own credentials.
+
+To use the installed Claude Code CLI, open **Local connections → Claude Code**, configure an Anthropic API key, then select **Use Claude Code**. This uses the CLI's [API-key mode](https://code.claude.com/docs/en/headless), not Claude subscription credentials. You can also use the same key to select the direct Anthropic API tutor without installing the CLI. Local CLI tutors process your tutoring requests with the selected provider, but don't run shell commands or use your configured MCP tools.
 
 - Run `npm run desktop:dev` to try the desktop workspace in a browser with the existing project dependencies.
 - Run `cargo tauri dev` once the Tauri v2 CLI and Rust dependencies are available. Tauri starts the local runtime for the window. Stop any separate desktop runtime first so the port is free.
-- With the project dependencies, Tauri CLI and Rust crates already available, `npm run desktop:app -- --no-sign -- --locked` builds a local macOS app under `src-tauri/target/release/bundle/macos`. Quit any development server using port 17437 before opening the app. Distribution to other Macs needs signing and notarization.
+- With the project dependencies, Tauri CLI and Rust crates available, `cargo tauri build --config src-tauri/tauri.standalone.conf.json --no-sign -- --locked` builds a local macOS QA app under `src-tauri/target/release/bundle/macos`. Quit any development server using port 17437 before opening it. This is not a distribution build.
+
+Before distributing, configure a [production tldraw license](https://tldraw.dev/sdk-features/license-key) via `VITE_TLDRAW_LICENSE_KEY`, then [sign and notarize](https://v2.tauri.app/distribute/sign/macos/) the macOS bundle. On a clean Mac profile, open the signed bundle, sign in or connect a real tutor provider, and send a typed question that draws on the board. Reopen the app to check it saved. If shipping voice, web search, or MCP as launch features, also make a live microphone request, search one message, and run a known local MCP tool from that profile.
 
 ## Local MCP tools
 
-Open **Tutor options → Local connections**. Socratica detects enabled local stdio servers from your user-level Claude Code and Codex settings. You can also add an installed server by entering its executable and arguments. Only connect to servers you trust. They run with your system user's permissions.
+Open **Tools → Local MCP tools** in the composer. Socratica detects enabled local stdio servers from your user-level Claude Code and Codex settings. In the Mac app you can also add a trusted installed server by entering its executable and arguments or pasting a compatible configuration. A server runs with your Mac user’s permissions; don’t paste credentials into the command or arguments.
 
-Choose a server and select **Connect** to list its tools. Choose a tool, review its arguments and select **Run tool locally**. You can inspect the output and add it to a message draft. Sending the draft shares its contents with the tutor provider. Each request starts a fresh local stdio process with a 15-second deadline. This flow supports local stdio servers and explicit tool runs. Web development can still use `.socratica-mcp.example.json` as a template for `.socratica-mcp.json`.
+Choose a server and select **List tools**. Choose a tool, review its inputs, then run it locally and inspect the result. Select **Attach result** to add it to your draft. Sending the draft shares the result with your tutor provider. Socratica doesn’t run MCP tools automatically or connect remote HTTP servers. In desktop development, use `.socratica-mcp.example.json` as a template for `.socratica-mcp.json`.
 
 ## Agent overview
 
@@ -783,7 +789,7 @@ export function convertFocusedShapeToTldrawShape(
 
 This project is part of the tldraw SDK. It is provided under the [tldraw SDK license](https://github.com/tldraw/tldraw/blob/main/LICENSE.md).
 
-You can use the tldraw SDK in commercial or non-commercial projects so long as you preserve the "Made with tldraw" watermark on the canvas. To remove the watermark, you can purchase a [business license](https://tldraw.dev/pricing). Visit [tldraw.dev](https://tldraw.dev) to learn more.
+Production use requires an active tldraw SDK license key. See [tldraw’s current license terms](https://tldraw.dev/community/license) for the available licenses and watermark rules.
 
 ## Trademarks
 

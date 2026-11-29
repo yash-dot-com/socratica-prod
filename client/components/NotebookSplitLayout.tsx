@@ -1,7 +1,7 @@
 import { CSSProperties, KeyboardEvent, PointerEvent, ReactNode, useLayoutEffect, useRef, useState } from 'react'
 
 const WIDTH_KEY = 'socratica:chat-panel-width'
-const MIN_CHAT_WIDTH = 280
+const MIN_CHAT_WIDTH = 360
 const MIN_CANVAS_WIDTH = 320
 
 export function NotebookSplitLayout({ children, collapsed = false }: { children: ReactNode; collapsed?: boolean }) {
@@ -13,12 +13,12 @@ export function NotebookSplitLayout({ children, collapsed = false }: { children:
 		try {
 			const saved = localStorage.getItem(WIDTH_KEY)
 			const width = saved === null ? NaN : Number(saved)
-			return Number.isFinite(width) && width >= MIN_CHAT_WIDTH ? width : null
+			return Number.isFinite(width) && width > 0 ? Math.max(MIN_CHAT_WIDTH, width) : null
 		} catch { return null }
 	})
 	const maxWidth = Math.max(MIN_CHAT_WIDTH, availableWidth - MIN_CANVAS_WIDTH)
 	const clampWidth = (value: number) => Math.round(Math.max(MIN_CHAT_WIDTH, Math.min(value, maxWidth)))
-	const width = clampWidth(preferredWidth ?? Math.min(360, availableWidth * 0.34))
+	const width = clampWidth(preferredWidth ?? MIN_CHAT_WIDTH)
 
 	useLayoutEffect(() => {
 		const container = containerRef.current

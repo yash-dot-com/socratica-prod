@@ -42,7 +42,7 @@ export class MathShapeUtil extends BaseBoxShapeUtil<MathShape> {
 
 function MathSvg({ math, width, height, color }: { math: TypesetMath; width: number; height: number; color: string }) {
 	return <svg xmlns="http://www.w3.org/2000/svg" width={width} height={height}
-		viewBox={`0 0 ${math.width} ${math.height}`} preserveAspectRatio="xMinYMin meet" style={{ color, display: 'block', overflow: 'visible' }}>
+		viewBox={`0 0 ${math.width} ${math.height}`} preserveAspectRatio="xMinYMin meet" style={{ color, display: 'block', overflow: 'hidden' }}>
 		<g dangerouslySetInnerHTML={{ __html: math.svg }} />
 	</svg>
 }
@@ -97,9 +97,9 @@ function MathShapeView({ shape, editor }: { shape: MathShape; editor: Editor }) 
 				else if (event.key === 'Enter' && !event.shiftKey) { event.preventDefault(); finish(true) }
 			}} />
 			: <div role="img" aria-label={shape.props.text || shape.props.latex} title={math?.error}
-				style={{ width: '100%', height: '100%', color, pointerEvents: 'none' }}>
+				style={{ width: '100%', height: '100%', color, pointerEvents: 'none', overflow: 'hidden' }}>
 				{math ? <MathSvg math={math} width={shape.props.w} height={shape.props.h} color={color} />
-					: <span style={{ fontSize: shape.props.fontSize, fontFamily: 'monospace', whiteSpace: 'pre-wrap' }}>{shape.props.text || shape.props.latex}</span>}
+					: <span style={{ fontSize: shape.props.fontSize, fontFamily: 'monospace', overflowWrap: 'anywhere' }}>{shape.props.latex}</span>}
 			</div>}
 	</HTMLContainer>
 }

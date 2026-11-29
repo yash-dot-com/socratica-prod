@@ -5,6 +5,7 @@ import { liteAdaptor } from '@mathjax/src/js/adaptors/liteAdaptor.js'
 import { RegisterHTMLHandler } from '@mathjax/src/js/handlers/html.js'
 import '@mathjax/src/js/input/tex/base/BaseConfiguration.js'
 import '@mathjax/src/js/input/tex/ams/AmsConfiguration.js'
+import '@mathjax/src/js/input/tex/mhchem/MhchemConfiguration.js'
 import type { TypesetMath } from './typeset'
 
 // Explicit Vite imports keep font extensions local; no CDN or arbitrary module loading.
@@ -18,7 +19,7 @@ mathjax.asyncLoad = (name: string) => {
 const adaptor = liteAdaptor()
 RegisterHTMLHandler(adaptor)
 const document = mathjax.document('', {
-	InputJax: new TeX({ packages: ['base', 'ams'], maxBuffer: 8192, maxMacros: 1000,
+	InputJax: new TeX({ packages: ['base', 'ams', 'mhchem'], maxBuffer: 8192, maxMacros: 1000,
 		formatError: (_jax: unknown, error: Error) => { throw error } }),
 	OutputJax: new SVG({ fontCache: 'none' }),
 })

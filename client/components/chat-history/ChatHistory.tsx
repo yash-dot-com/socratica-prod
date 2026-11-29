@@ -1,7 +1,11 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { ArrowDown02Icon } from '@hugeicons/core-free-icons'
+import { HugeiconsIcon } from '@hugeicons/react'
+import { type ReactNode, useCallback, useEffect, useRef, useState } from 'react'
 import { useValue } from 'tldraw'
 import { TldrawAgent } from '../../agent/TldrawAgent'
-import { ChatHistorySection, getAgentHistorySections } from './ChatHistorySection'
+import { SavedLessonTrace, TeachingControls } from '../TeachingControls'
+import { Button } from '../ui/button'
+import { ChatHistorySection } from './ChatHistorySection'
 
 /*
 Chat history is stored as a list of history items.
@@ -30,55 +34,47 @@ Here's an example of how the UI might look:
 
 */
 
-export function ChatHistory({ agent }: { agent: TldrawAgent; onExample?(text: string): void }) {
-	const historyItems = useValue('chatHistory', () => agent.chat.getHistory(), [agent])
-	const sections = useMemo(() => getAgentHistorySections(historyItems), [historyItems])
+export function ChatHistory({ agent, sections, onAnswer, children }: {
+	agent: TldrawAgent
+	sections: ChatHistorySection[]
+	onAnswer(): void
+	children?: ReactNode
+}) {
 	const historyRef = useRef<HTMLDivElement>(null)
 	const contentRef = useRef<HTMLDivElement>(null)
 	const [hasScrolled, setHasScrolled] = useState(false)
+	const [awayFromEnd, setAwayFromEnd] = useState(false)
 	const previousScrollDistanceFromBottomRef = useRef(0)
 	const updateScrollFade = useCallback(() => {
 		const history = historyRef.current
 		if (!history) return
 		setHasScrolled(history.scrollTop > 1)
+		setAwayFromEnd(history.scrollHeight - history.scrollTop - history.clientHeight > 72)
 	}, [])
 
 	useEffect(() => {
 		const history = historyRef.current
 		const content = contentRef.current
 		if (!history || !content) return
+		let openOutlines = new Set<Element>()
 		// Cover viewport resizing, streaming content and expanding board-change cards.
-		const observer = new ResizeObserver(updateScrollFade)
+		const observer = new ResizeObserver(() => {
+			const expanded = content.querySelectorAll('.lesson-summary[aria-expanded="true"]')
+			const openedOutline = Array.from(expanded).some(trigger => !openOutlines.has(trigger))
+			openOutlines = new Set(expanded)
+			if (openedOutline) {
+				// Leave the title in view when the learner opens a long outline.
+				previousScrollDistanceFromBottomRef.current = history.scrollHeight - history.scrollTop - history.clientHeight
+			} else if (previousScrollDistanceFromBottomRef.current < 2 && history.clientHeight > 0) {
+				history.scrollTop = history.scrollHeight
+			}
+			updateScrollFade()
+		})
 		observer.observe(history)
-		observer.observe(content)
+		observer.observe(content, { box: 'border-box' })
 		updateScrollFade()
 		return () => observer.disconnect()
 	}, [updateScrollFade])
-
-	useEffect(() => {
-		if (!historyRef.current) return
-
-		// If a new prompt is submitted by the user, scroll to the bottom
-		if (historyItems.at(-1)?.type === 'prompt') {
-			if (previousScrollDistanceFromBottomRef.current <= 0) {
-				historyRef.current.scrollTo(0, historyRef.current.scrollHeight)
-				previousScrollDistanceFromBottomRef.current = 0
-			}
-			return
-		}
-
-		// If the user is scrolled to the bottom, keep them there while new actions appear
-		if (previousScrollDistanceFromBottomRef.current <= 0) {
-			const scrollDistanceFromBottom =
-				historyRef.current.scrollHeight -
-				historyRef.current.scrollTop -
-				historyRef.current.clientHeight
-
-			if (scrollDistanceFromBottom > 0) {
-				historyRef.current.scrollTo(0, historyRef.current.scrollHeight)
-			}
-		}
-	}, [historyRef, historyItems])
 
 	// Keep track of the user's scroll position
 	const handleScroll = () => {
@@ -93,25 +89,32 @@ export function ChatHistory({ agent }: { agent: TldrawAgent; onExample?(text: st
 	}
 
 	const isGenerating = useValue('isGenerating', () => agent.requests.isGenerating(), [agent])
+	const reviewing = useValue('active board review', () => agent.requests.isReviewingBoard(), [agent])
+	const savedLessons = useValue('lessons in the conversation', () =>
+		agent.teaching.getLibrary().filter(record => record.id !== agent.teaching.getState()?.libraryId
+			|| agent.teaching.getState()?.status === 'complete'), [agent])
+	const planning = useValue('lesson plan is streaming', () => agent.teaching.getDraft()?.status === 'preparing', [agent])
 
-	return (
-		<div className="chat-history-viewport" data-scroll-top={hasScrolled}>
-		<div className="chat-history flex min-h-0 flex-1 flex-col overflow-y-auto px-4 pb-3 pt-4" role="log" aria-label="Conversation" ref={historyRef} onScroll={handleScroll}>
-			<div ref={contentRef} className="flex min-h-0 grow shrink-0 flex-col gap-5">
-			{!sections.length && <div className="conversation-welcome">
-				<p>Ask me to explain a drawing, check your work, or show a step another way.</p>
-			</div>}
-			{sections.map((section, i) => {
-				return (
-					<ChatHistorySection
-						key={'history-section-' + i}
-						section={section}
-						loading={i === sections.length - 1 && isGenerating}
-					/>
-				)
-			})}
+	return <div className="chat-history-viewport" data-slot="message-scroller" data-scroll-top={hasScrolled}>
+		<div className="chat-history" data-slot="message-scroller-viewport" data-away-from-end={awayFromEnd || undefined} role="log" aria-label="Conversation" ref={historyRef} onScroll={handleScroll}>
+			<div ref={contentRef} className="chat-history-content" data-slot="message-scroller-content">
+				{sections.map((section, index) => {
+					const next = sections[index + 1]
+					const lessons = savedLessons.filter(record => (index === 0 || record.historyStart >= section.startIndex)
+						&& (!next || record.historyStart < next.startIndex))
+					return <ChatHistorySection key={section.startIndex} section={section}
+						loading={!next && isGenerating} reviewing={!next && reviewing} planning={planning}
+						lesson={lessons.map(record => <SavedLessonTrace key={record.id} record={record} onAnswer={onAnswer} />)} />
+				})}
+				{!sections.length && savedLessons.map(record => <SavedLessonTrace key={record.id} record={record} onAnswer={onAnswer} />)}
+				<TeachingControls focusComposer={onAnswer} />
+				{children}
 			</div>
 		</div>
-		</div>
-	)
+		{awayFromEnd && !children && <Button type="button" variant="outline" size="icon-sm" className="chat-jump-to-latest"
+			aria-label="Jump to latest message" title="Jump to latest message" onClick={() => {
+				const viewport = historyRef.current
+				if (viewport) viewport.scrollTop = viewport.scrollHeight
+			}}><HugeiconsIcon icon={ArrowDown02Icon} strokeWidth={2} /></Button>}
+	</div>
 }

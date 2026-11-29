@@ -1,7 +1,13 @@
-import { isVoiceLanguage } from '../../shared/types/Voice'
+import { DEFAULT_VOICE_LANGUAGE, isVoiceLanguage, type VoiceLanguage } from '../../shared/types/Voice'
 import type { Environment } from '../environment'
 import { voiceProvider } from '../voice/provider'
 import { gnaniVoice } from '../voice/gnani'
+
+const FLASH_SPEAKERS: Partial<Record<VoiceLanguage, string>> = {
+	'en-IN': 'shubh_en_narration', 'hi-IN': 'ishita_hi_edtech', 'mr-IN': 'mrunal_mr_narration',
+	'ta-IN': 'gokul_ta_narration', 'te-IN': 'kavitha_te_narration', 'kn-IN': 'chaitra_kn_narration',
+	'bn-IN': 'roopa_bn_conversational', 'gu-IN': 'pooja_gu_conversational', 'pa-IN': 'harpreet_pa_narration',
+}
 
 function error(message: string, status: number) {
 	return Response.json({ error: message }, { status, headers: { 'Cache-Control': 'no-store' } })
@@ -21,23 +27,26 @@ export async function voice(request: Request, env: Environment): Promise<Respons
 	if (request.headers.get('Upgrade')?.toLowerCase() !== 'websocket') return error('A WebSocket connection is required.', 426)
 	if (!origin || origin !== url.origin) return error('Voice connections must come from this app.', 403)
 	const channel = url.searchParams.get('channel')
-	const language = url.searchParams.get('language') ?? 'en-IN'
+	const language = url.searchParams.get('language') ?? DEFAULT_VOICE_LANGUAGE
 	if ((channel !== 'stt' && channel !== 'tts') || !isVoiceLanguage(language)) return error('Unsupported voice settings.', 400)
 	try {
 		if (voiceProvider(env, channel) === 'gnani') return await gnaniVoice(env, channel, language)
 	} catch (cause) { return error((cause as Error).message, 503) }
 	if (!env.SARVAM_API_KEY) return error('SARVAM_API_KEY is not configured on the server.', 503)
 
+	const flashSpeaker = FLASH_SPEAKERS[language]
+	const ttsModel = env.SARVAM_TTS_MODEL || (flashSpeaker && !env.SARVAM_TTS_SPEAKER ? 'bulbul:v4-flash' : 'bulbul:v3')
 	const upstreamUrl = new URL(channel === 'stt'
 		? 'https://api.sarvam.ai/speech-to-text-realtime/ws'
 		: 'https://api.sarvam.ai/text-to-speech/ws')
 	if (channel === 'stt') {
-		upstreamUrl.search = new URLSearchParams({ model: env.SARVAM_STT_MODEL || 'saaras:v3-realtime',
-			language_code: 'auto', stream_type: 'fast', mode: 'transcribe', encoding: 'linear16',
-			sample_rate: '16000', endpointing: 'vad', silence_duration_ms: '800', min_speech_duration_ms: '250',
+		upstreamUrl.search = new URLSearchParams({ model: env.SARVAM_STT_MODEL || 'saaras:v4',
+			language_code: language, stream_type: 'balanced', mode: 'transcribe', encoding: 'linear16',
+			sample_rate: '16000', endpointing: 'vad', threshold: '0.5', silence_duration_ms: '1000',
+			min_speech_duration_ms: '350', prefix_padding_ms: '350',
 		}).toString()
 	} else {
-		upstreamUrl.search = new URLSearchParams({ model: env.SARVAM_TTS_MODEL || 'bulbul:v3', send_completion_event: 'true' }).toString()
+		upstreamUrl.search = new URLSearchParams({ model: ttsModel, send_completion_event: 'true' }).toString()
 	}
 	let response: Response
 	try {
@@ -128,12 +137,11 @@ export async function voice(request: Request, env: Environment): Promise<Respons
 		} catch { fail('Could not process the voice message.', 'INVALID_VOICE_MESSAGE', false) }
 	})
 	if (channel === 'tts') {
-		const model = env.SARVAM_TTS_MODEL || 'bulbul:v3'
+		const speaker = env.SARVAM_TTS_SPEAKER || (ttsModel === 'bulbul:v4-flash' ? flashSpeaker : ttsModel === 'bulbul:v3' ? 'shubh' : undefined)
 		upstream.send(JSON.stringify({ type: 'config', data: {
 			language_code: language, pace: 0.95, speech_sample_rate: 24000,
 			output_audio_codec: 'linear16', min_buffer_size: 30, max_chunk_length: 180,
-			...(env.SARVAM_TTS_SPEAKER ? { speaker: env.SARVAM_TTS_SPEAKER }
-				: model === 'bulbul:v3' ? { speaker: 'shubh' } : {}),
+			...(speaker ? { speaker } : {}),
 		} }))
 	}
 	expiry = setTimeout(() => close(1000, 'Session time limit reached. Restart to continue.'), 30 * 60 * 1000)

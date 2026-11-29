@@ -1,21 +1,23 @@
 # Stock UI foundation
 
-The app shell uses stock shadcn/ui New York components with Radix primitives and neutral colours. The tldraw canvas and agent pipeline retain their native behavior.
+The app shell uses shadcn/ui preset `b1D0eCDC`: Base Mira, neutral colors, Inter, and Hugeicons. The tldraw canvas and agent pipeline retain their native behavior.
 
-- `client/components/ui/`: official component source downloaded through the shadcn CLI.
+- `client/components/ui/`: official Base Mira registry components, adapted where the app needs a different layout or accessibility prop.
 - `client/shadcn.css`: semantic theme tokens, Tailwind utilities, and a reset scoped to `.app-ui` (including portalled menus).
 - `client/index.css`: canvas layout, Markdown typography, and original tldraw diff-preview styles.
 - `components.json`: shadcn registry and path configuration.
 
 Reuse the existing components before adding custom controls. Add new stock components with `npx shadcn@latest add <component>`. Wrap portalled app content with the `app-ui` class; avoid applying a global reset to the canvas.
 
-Checks: `npm run build` and `npx tsc --noEmit --incremental false --composite false`.
+Checks: `npm run desktop:build`, `node --test tests/*.test.mjs`, and `npx tsc --noEmit --incremental false --composite false --declaration false --declarationMap false --emitDeclarationOnly false`.
 
-## Notebooks
+## Onboarding preview
 
-The left sidebar uses the stock shadcn Sidebar, Collapsible, Dialog and DropdownMenu components. Each notebook has one conversation and multiple native tldraw pages. Creating a notebook never resets the previous conversation.
+Append `#onboarding` to the running development URL to open the learning-preferences dialog. After closing or completing it, choose **Preview onboarding** to start again with default choices. Preview choices last only for that run. Remove the fragment to leave preview mode. Release builds open directly to the notebook.
 
-`client/notebooks/library.ts` owns versioned notebook metadata in localStorage. Conversation state uses a separate localStorage prefix per notebook; drawings, pages, viewport state and uploaded assets use tldraw’s native IndexedDB persistence. The first notebook retains the original demo storage keys, preserving existing work. Active generation is cancelled and chat state saved synchronously before navigation. tldraw flushes its queued document writes when the editor closes. Save failures are reported; malformed catalog/history data is not overwritten.
+## Workspace storage
+
+The app opens the last active board and its most recent conversation. `client/notebooks/library.ts` and `client/notebooks/sessions.ts` read the existing localStorage metadata to resolve their original storage keys. Drawings, pages, viewport state, and uploaded assets use native tldraw IndexedDB persistence. The app reports storage errors and preserves malformed data for recovery.
 
 Storage is local to this browser and origin. Cloudflare account-based persistence and cross-device sync are not implemented yet. Keep local data until that migration is ready. Conversations opened in multiple tabs are not collaboratively synchronized.
 
@@ -23,10 +25,28 @@ Run catalog regression tests with `node --test tests/notebook-*.test.mjs` (Node 
 
 ## Surface and control styling
 
-`client/shadcn.css` defines shared surface, primary-blue gradient and elevation tokens. Cards use a 24px radius; labeled buttons and icon buttons have fully rounded edges. Primary actions use a blue fill with a lighter top edge and a darker lower edge. White controls use a restrained gradient and layered shadows, with subtle hover shading and inset pressed feedback. Buttons stay in the same position and keep the same size in every interaction state. Ghost buttons stay flat until hover. Focus rings and disabled states remain in the shared shadcn primitives. The composer has a slightly stronger surface shadow.
+`client/shadcn.css` holds the workspace's neutral light and dark tokens. The app loads the saved appearance on startup and defaults to dark.
 
-The top chat edge uses an 8px blur over 112px with a gradual falloff, shown only when messages extend above the viewport. The lower chat edge stays plain. These styles apply to the app shell and shadcn controls; tldraw retains its native canvas styling.
+The composer uses the shadcn AI Elements Prompt Input with direct Talk and Send controls. Tools and the model picker open matching floating menus above their triggers. Tools contains board attachments, web search, lesson planning, spoken language, and desktop connections. Selecting a language saves it immediately. The model picker lists available tutors under **Select model**. On Mac, **Local connections** opens a dedicated dialog over the workspace for CLI setup, API keys, voice, and MCP. Tools opens the same dialog directly to MCP. The composer retains its draft while the dialog is open.
 
-Composer content has a 16px inset, a further 4px text inset and a 12px gap above its toolbar. The plain textarea starts compact, grows with its content up to 192px, and has no inner border, shadow, focus glow or resize grip. The bottom composer retains a soft outer shadow and only a slight gradient tint on hover. Model labels shrink within narrow panels. Dialogs share the 24px surface radius, 24–28px padding, 44px fields and actions, and the dialog elevation token. Dialog and sheet overlays dim the workspace by 20% with a 6px backdrop blur; foreground surfaces stay sharp.
+Turns use Base Mira Message and Bubble. A shimmer marks pending replies and running lesson steps. Trace renders attached context, sources, lesson plans, and queues. Inline citations use Hover Card previews for URLs returned by search. The checkpoint question appears in the tutor’s message. The composer accepts the answer.
 
-Chat typography uses two shared levels: learner-facing messages and user prompts are 14px/24px; thoughts, reviews, board-change descriptions, plans and status text are 12px/20px. Disclosure labels use the secondary size at medium weight. Markdown inherits the surrounding line height, so expanded detail panels stay consistent. Icons align to the first text line.
+Chat keeps separate type sizes for learner-facing messages and secondary details. Markdown inherits the surrounding line height so expanded details stay consistent.
+
+## Applying the design rules to Socratica
+
+Use the supplied [core screen design rules](../DESIGN.md) for changes to the board, conversation, composer, and settings. Socratica uses the conversational lesson flow below for free-text and spoken answers.
+
+| Moment | Visible in chat | Learner action |
+| --- | --- | --- |
+| Preparing a plan | One shimmering planning label. Validated steps live in the collapsed outline. | Open the outline to inspect or discard the plan. |
+| At a checkpoint | The original question in the transcript and an answer prompt in the composer. | Type or dictate, then send. Skip sits in the outline. |
+| Waiting for feedback | The submitted answer and one reply indicator until text arrives. | Stop the reply or wait for feedback. |
+| After tutor feedback | The tutor’s response, followed by Next step or Finish lesson. | Continue, finish, or ask a follow-up. |
+| After finishing | The full transcript. The collapsed lesson outline stays with its original turn. | Ask another question or expand the outline to replay. |
+
+- **State ownership.** Match a learner turn and its completed feedback to the current lesson, step, and most recent presentation. Reopening a conversation restores that decision. A cancelled turn with no feedback leaves the question available.
+- **Hierarchy.** Use body text for the question and feedback. Reserve secondary text for the outline, source counts, and controls. Planning a step gives it an upcoming state. Completion requires playback or review.
+- **Spacing.** Use the same 16 px reading inset for the transcript and composer, 8 px within a turn, and 16 px between turns. Constrain transcript content to 640 px. Long lesson names use a single-line ellipsis in the control and wrap in the expanded outline. The composer stays anchored while history scrolls.
+- **Progressive disclosure.** Keep the outline closed until the learner asks for it. Put restart, read aloud, skip, and end inside it. Drawing styles open on request and keep the native palette and keyboard controls.
+- **Acceptance check.** Submit an answer by keyboard, inspect the pending state, receive feedback, continue, and finish. Repeat with a cancelled response, a restored checkpoint, and a narrow viewport. Verify that a replay asks the question again.

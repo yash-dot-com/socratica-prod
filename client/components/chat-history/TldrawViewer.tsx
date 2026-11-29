@@ -13,6 +13,7 @@ import {
 	TLShape,
 } from 'tldraw'
 import { customShapeUtils } from '../../shapes/MathShapeUtil'
+import { canvasThemes, canvasUser } from '../../shapes/canvasTheme'
 
 const viewerShapeUtils = [...defaultShapeUtils, ...customShapeUtils]
 
@@ -68,6 +69,9 @@ export function TldrawViewer({
 		<div ref={containerRef} className="tldraw-viewer">
 			<TldrawUiContextProvider>
 				<TldrawEditor
+					licenseKey={import.meta.env.VITE_TLDRAW_LICENSE_KEY}
+					themes={canvasThemes}
+					user={canvasUser}
 					autoFocus={false}
 					components={components ?? {}}
 					onMount={setEditor}

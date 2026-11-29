@@ -1,6 +1,7 @@
 import { atom, Atom } from 'tldraw'
 import { AgentInput } from '../../../shared/types/AgentInput'
 import { AgentRequest } from '../../../shared/types/AgentRequest'
+import { isBoardReviewArea } from '../../../shared/types/ContextItem'
 import type { TldrawAgent } from '../TldrawAgent'
 import { BaseAgentManager } from './BaseAgentManager'
 
@@ -95,6 +96,11 @@ export class AgentRequestManager extends BaseAgentManager {
 			source: request.source ?? 'user',
 			agentMessages: request.agentMessages ?? [],
 			userMessages: request.userMessages ?? [],
+			webSearch: request.webSearch,
+			planLesson: request.planLesson,
+			lessonReview: request.lessonReview,
+			attachmentLabels: request.attachmentLabels,
+			selectedShapes: request.selectedShapes,
 			data: request.data ?? [],
 			bounds: request.bounds ?? activeRequest?.bounds ?? this.agent.editor.getViewportPageBounds(),
 			contextItems: request.contextItems ?? [],
@@ -141,6 +147,10 @@ export class AgentRequestManager extends BaseAgentManager {
 	 */
 	getActiveRequest() {
 		return this.$activeRequest.get()
+	}
+
+	isReviewingBoard() {
+		return this.getActiveRequest()?.contextItems.some(isBoardReviewArea) ?? false
 	}
 
 	/**

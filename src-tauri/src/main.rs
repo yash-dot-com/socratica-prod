@@ -18,22 +18,15 @@ enum Launch {
     Closed,
 }
 
-const LAUNCH_STYLE: &str = include_str!("../../public/startup.css");
 const LAUNCH_HTML: &str = include_str!("launch.html");
 
 fn launch_page(failed: bool) -> String {
-    let (message, progress) = if failed {
-        ("Could not open the workspace. Quit other copies of Socratica or its development server, then reopen the app.", "")
+    let message = if failed {
+        "Could not open the workspace. Quit other copies of Socratica or its development server, then reopen the app."
     } else {
-        (
-            "Opening your workspace…",
-            "<span class=\"launch-track\" aria-hidden=\"true\"></span>",
-        )
+        ""
     };
-    LAUNCH_HTML
-        .replace("__STYLE__", LAUNCH_STYLE)
-        .replace("__MESSAGE__", message)
-        .replace("__PROGRESS__", progress)
+    LAUNCH_HTML.replace("__MESSAGE__", message)
 }
 
 impl Drop for DesktopRuntime {

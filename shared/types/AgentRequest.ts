@@ -1,4 +1,5 @@
 import { BoxModel, JsonValue } from 'tldraw'
+import type { FocusedShape } from '../format/FocusedShape'
 import { ContextItem } from './ContextItem'
 
 /**
@@ -38,6 +39,13 @@ export interface AgentRequest {
 	 * - 'other-agent' is a request from another agent.
 	 */
 	source: 'user' | 'self' | 'other-agent'
+	webSearch?: boolean
+	planLesson?: boolean
+	/** Only these newly drawn lesson shapes can be repositioned by a playback review. */
+	lessonReview?: { movableIds: string[]; pageId: string }
+	attachmentLabels?: string[]
+	/** Board selection captured when the composer submits, including an empty selection. */
+	selectedShapes?: FocusedShape[]
 
 	/**
 	 * Context items that were active when this request was created.

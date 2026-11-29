@@ -56,6 +56,7 @@ export interface TeachingState {
 	equations: Record<string, TeachingEquation>
 	highlight: SavedBoardReference | null
 	presentedSteps: string[]
+	reviewedDiagramSteps?: string[]
 	error?: string
 	ownedShapeIds?: TLShapeId[]
 	operationFrames?: Record<string, TeachingOperationFrame>
@@ -76,6 +77,7 @@ export interface TeachingDraft {
 	steps: TeachingPlan['steps']
 	goal: string
 	status: 'preparing' | 'paused'
+	waitForStart?: boolean
 }
 export interface TeachingOperationFrame {
 	equations: Record<string, TeachingEquation>

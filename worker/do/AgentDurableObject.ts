@@ -1,8 +1,6 @@
 import { DurableObject } from 'cloudflare:workers'
 import { AutoRouter, error } from 'itty-router'
-import { AgentAction } from '../../shared/types/AgentAction'
 import { AgentPrompt } from '../../shared/types/AgentPrompt'
-import { Streaming } from '../../shared/types/Streaming'
 import { Environment } from '../environment'
 import { AgentService } from './AgentService'
 
@@ -43,17 +41,16 @@ export class AgentDurableObject extends DurableObject<Environment> {
 		// A disconnected SSE consumer also cancels the upstream model generation.
 		void writer.closed.catch(abort)
 
-		const response: { changes: Streaming<AgentAction>[] } = { changes: [] }
+		const send = (data: unknown) => writer.write(encoder.encode(`data: ${JSON.stringify(data)}\n\n`))
 
 		;(async () => {
 			try {
 				const prompt = (await request.json()) as AgentPrompt
-
-				for await (const change of this.service.stream(prompt, controller.signal)) {
-					response.changes.push(change)
-					const data = `data: ${JSON.stringify(change)}\n\n`
-					await writer.write(encoder.encode(data))
-					await writer.ready
+				const query = prompt.messages?.webSearch === true && prompt.messages.requestSource === 'user'
+					&& typeof prompt.messages.agentMessages?.[0] === 'string' ? prompt.messages.agentMessages[0].trim() : ''
+				for await (const change of this.service.stream(prompt, controller.signal,
+					query ? (result) => send({ type: 'web-search', result }) : undefined)) {
+					await send(change)
 				}
 				await writer.close()
 			} catch (error: any) {

@@ -5,7 +5,7 @@ import { AgentAction } from '../../shared/types/AgentAction'
 import { AgentInput } from '../../shared/types/AgentInput'
 import { AgentPrompt, BaseAgentPrompt } from '../../shared/types/AgentPrompt'
 import { AgentRequest } from '../../shared/types/AgentRequest'
-import { ChatHistoryItem, ChatHistoryPromptItem } from '../../shared/types/ChatHistoryItem'
+import { ChatHistoryItem, ChatHistoryPromptItem, type ChatHistoryWebSearchItem } from '../../shared/types/ChatHistoryItem'
 import { ContextItem } from '../../shared/types/ContextItem'
 import { PromptPart } from '../../shared/types/PromptPart'
 import { Streaming } from '../../shared/types/Streaming'
@@ -298,7 +298,10 @@ export class TldrawAgent {
 			transformedParts.push(part)
 		}
 
-		return Object.fromEntries(transformedParts.map((part) => [part.type, part])) as AgentPrompt
+		const prompt = Object.fromEntries(transformedParts.map((part) => [part.type, part])) as AgentPrompt
+		if (request.lessonReview && prompt.mode) prompt.mode = { ...prompt.mode, actionTypes: ['think', 'move'] }
+		else if (request.planLesson && prompt.mode) prompt.mode = { ...prompt.mode, actionTypes: ['think', 'message', 'teach'] }
+		return prompt
 	}
 
 	/**
@@ -339,8 +342,8 @@ export class TldrawAgent {
 
 		const request = this.requests.getFullRequestFromInput(input)
 		if (request.source === 'user') this.teaching.pause()
-		const voiceTurn = this.voice.getState().active
-			? (request.source === 'user' ? this.voice.beginAgentTurn(request.agentMessages.join('\n')) : this.voice.getTurnVersion()) : null
+		const voiceTurn = !request.lessonReview && this.voice.getState().active
+			? (request.source === 'user' ? this.voice.beginAgentTurn((request.userMessages.length ? request.userMessages : request.agentMessages).join('\n')) : this.voice.getTurnVersion()) : null
 		const startingNode = this.mode.getCurrentModeNode()
 		startingNode.onPromptStart?.(this, request)
 
@@ -381,7 +384,7 @@ export class TldrawAgent {
 			}
 			this.requests.setIsPrompting(false)
 			this.requests.setCancelFn(null)
-			if (voiceTurn === null || await this.voice.finishReply(voiceTurn)) this.teaching.onRequestEnd()
+			if (!request.lessonReview && (voiceTurn === null || await this.voice.finishReply(voiceTurn))) this.teaching.onRequestEnd()
 			return
 		}
 
@@ -476,6 +479,7 @@ export class TldrawAgent {
 			// Override specific properties
 			bounds: newRequest.bounds ?? scheduledRequest.bounds,
 			contextItems: [...scheduledRequest.contextItems, ...(newRequest.contextItems ?? [])],
+			selectedShapes: newRequest.selectedShapes ?? scheduledRequest.selectedShapes,
 			source: newRequest.source ?? scheduledRequest.source ?? 'self',
 		})
 	}
@@ -608,9 +612,12 @@ export class TldrawAgent {
 			promptSource: request.source,
 			agentFacingMessage: request.agentMessages.join('\n'),
 			userFacingMessage: request.userMessages.length > 0 ? request.userMessages.join('\n') : null,
+			...(request.webSearch ? { webSearch: true } : {}),
+			...(request.planLesson ? { planLesson: true } : {}),
+			...(request.attachmentLabels?.length ? { attachments: [...request.attachmentLabels] } : {}),
 			contextItems: structuredClone(request.contextItems),
 			...(lessonContext ? { lesson: { recordId: lessonContext.record.id, stepId: lessonContext.record.state.plan.steps[lessonContext.stepIndex].id } } : {}),
-			selectedShapes: this.editor
+			selectedShapes: request.selectedShapes ?? this.editor
 				.getSelectedShapes()
 				.map((shape) => convertTldrawShapeToFocusedShape(this.editor, structuredClone(shape))),
 		}
@@ -629,22 +636,26 @@ export class TldrawAgent {
 			)
 		}
 
-		const availableActions = modeDefinition.actions
-
 		const requestPromise = (async () => {
 			let incompleteDiff: RecordsDiff<TLRecord> | null = null
 			const actionPromises: Promise<void>[] = []
 			try {
 				const prompt = await this.preparePrompt(request, helpers)
+				const availableActions = prompt.mode?.actionTypes ?? modeDefinition.actions
 				if (cancelled) return
 				let lastYield = performance.now()
 				let lastPartial = -Infinity
 				for await (const action of this.streamAgentActions({ prompt, signal })) {
 					if (cancelled) break
+					if (request.lessonReview && editor.getCurrentPageId() !== request.lessonReview.pageId) break
+					if ('result' in action) {
+						this.chat.push(action)
+						continue
+					}
 					// Keep the board still while a spoken turn is forming; the final turn owns cancellation.
 					while (this.voice.isInputPending() && !cancelled) await new Promise<void>((resolve) => setTimeout(resolve, 25))
 					if (cancelled) break
-					this.voice.onAgentAction()
+					if (!request.lessonReview) this.voice.onAgentAction()
 					// Buffered SSE can deliver many actions without a network await. Give input a turn.
 					if (performance.now() - lastYield >= 8) {
 						await new Promise<void>((resolve) => setTimeout(resolve, 0))
@@ -670,6 +681,9 @@ export class TldrawAgent {
 								if (!availableActions.includes(actionUtilType)) {
 									return
 								}
+
+								if (request.lessonReview && action._type === 'move' &&
+									(!action.complete || !request.lessonReview.movableIds.includes(action.shapeId))) return
 
 								// If there was a diff from an incomplete action, revert it so that we can reapply the action
 								// This must happen BEFORE sanitize so we're working with clean state
@@ -743,7 +757,7 @@ export class TldrawAgent {
 	}: {
 		prompt: BaseAgentPrompt
 		signal: AbortSignal
-	}): AsyncGenerator<Streaming<AgentAction>> {
+	}): AsyncGenerator<Streaming<AgentAction> | ChatHistoryWebSearchItem> {
 		const res = await fetch('/stream', {
 			method: 'POST',
 			body: JSON.stringify(prompt),
@@ -753,6 +767,7 @@ export class TldrawAgent {
 			signal,
 		})
 
+		if (!res.ok) throw new Error(`The tutor request failed (HTTP ${res.status}).`)
 		if (!res.body) {
 			throw Error('No body in response')
 		}
@@ -781,8 +796,7 @@ export class TldrawAgent {
 								throw new Error(data.error)
 							}
 
-							const agentAction: Streaming<AgentAction> = data
-							yield agentAction
+							yield data as Streaming<AgentAction> | ChatHistoryWebSearchItem
 						} catch (err: any) {
 							throw new Error(err.message)
 						}

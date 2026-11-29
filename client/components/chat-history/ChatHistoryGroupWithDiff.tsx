@@ -1,5 +1,6 @@
 import { useCallback, useMemo, useState } from 'react'
-import { ChevronRight } from 'lucide-react'
+import { ArrowRight01Icon } from '@hugeicons/core-free-icons'
+import { HugeiconsIcon } from '@hugeicons/react'
 import { reverseRecordsDiff, squashRecordDiffs } from 'tldraw'
 import { AgentIcon, AgentIconType } from '../../../shared/icons/AgentIcon'
 import { ChatHistoryActionItem } from '../../../shared/types/ChatHistoryItem'
@@ -82,17 +83,15 @@ export function ChatHistoryGroupWithDiff({ group }: { group: ChatHistoryGroup })
 
 	return (
 		<Collapsible open={open} onOpenChange={setOpen} className="min-w-0">
-			<CollapsibleTrigger asChild>
-				<Button variant="ghost" size="sm" className="chat-disclosure-trigger text-muted-foreground">
-					<ChevronRight aria-hidden="true" className={`size-4 shrink-0 transition-transform motion-reduce:transition-none ${open ? 'rotate-90' : ''}`} />
+			<CollapsibleTrigger render={<Button variant="ghost" size="sm" className="chat-disclosure-trigger text-muted-foreground" />}>
+					<HugeiconsIcon icon={ArrowRight01Icon} strokeWidth={2} aria-hidden="true" className={`size-4 shrink-0 transition-transform motion-reduce:transition-none ${open ? 'rotate-90' : ''}`} />
 					<span>Board changes</span>
 					<span className="font-normal">· {items.length} {items.length === 1 ? 'change' : 'changes'}</span>
 					{acceptance !== 'pending' && <span className="font-normal">· {acceptance === 'accepted' ? 'Accepted' : 'Rejected'}</span>}
-				</Button>
-			</CollapsibleTrigger>
+				</CollapsibleTrigger>
 			<CollapsibleContent>
-				<div className="ml-2 space-y-3 border-l pl-4 pt-2">
-					<div className="flex flex-wrap items-center gap-1.5">
+				<div className="ml-2 space-y-2 border-l pl-2 pt-1">
+					<div className="flex flex-wrap items-center gap-2">
 						<Button size="xs" variant="outline" onClick={handleReject} disabled={acceptance === 'rejected'}>
 							{acceptance === 'rejected' ? 'Rejected' : 'Reject'}
 						</Button>

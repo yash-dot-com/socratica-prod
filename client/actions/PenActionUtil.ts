@@ -3,7 +3,9 @@ import { asColor } from '../../shared/format/FocusedColor'
 import { convertFocusedFillToTldrawFill } from '../../shared/format/FocusedFill'
 import { PenAction } from '../../shared/schema/AgentActionSchemas'
 import { Streaming } from '../../shared/types/Streaming'
+import { getDiagramDrawingStyle } from '../../shared/types/StudyPreferences'
 import { AgentHelpers } from '../AgentHelpers'
+import { readStudyPreferences } from '../notebooks/studyPreferences'
 import { AgentActionUtil, registerActionUtil } from './AgentActionUtil'
 
 export const PenActionUtil = registerActionUtil(
@@ -107,7 +109,7 @@ export const PenActionUtil = registerActionUtil(
 				props: {
 					color: asColor(action.color ?? 'black'),
 					fill: convertFocusedFillToTldrawFill(action.fill ?? 'none'),
-					dash: 'draw',
+					dash: getDiagramDrawingStyle(readStudyPreferences()?.diagrams).dash,
 					size: 's',
 					segments,
 					isComplete: action.complete,

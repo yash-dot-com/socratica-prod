@@ -50,6 +50,7 @@ export interface MessagesPart {
 	type: 'messages'
 	agentMessages: string[]
 	requestSource: AgentRequest['source']
+	webSearch?: boolean
 }
 
 export interface ModelNamePart {
@@ -217,6 +218,7 @@ export const ChatHistoryPartDefinition: PromptPartDefinition<ChatHistoryPart> = 
 
 function buildHistoryItemMessage(item: ChatHistoryItem, priority: number): AgentMessage | null {
 	switch (item.type) {
+		case 'web-search': return null
 		case 'prompt': {
 			const content: AgentMessageContent[] = []
 

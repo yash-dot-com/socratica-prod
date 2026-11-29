@@ -1,0 +1,239 @@
+.tldraw-canvas .tl-container {
+	--tl-space-2: var(--space-4);
+	--tl-space-3: var(--space-4);
+	--tl-space-4: var(--space-8);
+	--tl-space-5: var(--space-8);
+	--tl-radius-2: var(--control-radius);
+	--tl-radius-3: var(--control-radius);
+	--tl-radius-4: var(--control-radius);
+}
+
+.tldraw-canvas .tlui-button {
+	height: var(--control-height);
+	min-width: var(--control-height);
+	padding-inline: var(--space-8);
+	border-radius: var(--control-radius);
+}
+.tldraw-canvas .tlui-button:focus-visible { outline: 2px solid var(--ring); outline-offset: 2px; }
+.tldraw-canvas .tlui-button[data-testid$=".delete"]:not(:disabled) { color: var(--destructive); }
+.tldraw-canvas .tlui-button::after { inset: 1px; border-radius: inherit; }
+.tldraw-canvas .tlui-button:has(> .tlui-icon:only-child) {
+	width: var(--control-height);
+	padding: 0;
+}
+.tldraw-canvas .tlui-button > .tlui-icon:not(.tlui-icon__small, .tlui-icon__tiny) { width: 16px; height: 16px; }
+.tldraw-canvas .tl-container .tlui-main-toolbar :is(.tlui-button__tool, .tlui-main-toolbar__overflow),
+.tldraw-canvas .tl-container .tlui-main-toolbar__overflow-content > button.tlui-button {
+	width: var(--board-tool-size);
+	min-width: var(--board-tool-size);
+	height: var(--board-tool-size);
+	padding: 0;
+	margin: 0;
+}
+.tldraw-canvas .tlui-main-toolbar__tools[role=toolbar],
+.tldraw-canvas .tlui-main-toolbar__tools[role=toolbar] button { border-radius: var(--radius-pill); }
+.tldraw-canvas .tlui-main-toolbar__tools[role=toolbar] > :is(.tlui-row, .tlui-column, .tlui-popover) { margin: 0; padding: 0; }
+.tldraw-canvas :is(.tlui-main-toolbar__tools[role=toolbar], .tlui-main-toolbar__overflow-content) { padding: var(--space-4); }
+.tldraw-canvas :is(.tlui-main-toolbar__tools, .tlui-main-toolbar__overflow-content) {
+	--tl-color-selected: var(--primary);
+	--tl-color-selected-contrast: var(--primary-foreground);
+}
+.tldraw-canvas :is(.tlui-main-toolbar__tools, .tlui-main-toolbar__overflow-content) button > .tlui-icon:not(.tlui-icon__small, .tlui-icon__tiny) {
+	width: calc(var(--space-16) + var(--space-4));
+	height: calc(var(--space-16) + var(--space-4));
+}
+@media (pointer: coarse) {
+	.tldraw-canvas .tlui-main-toolbar .tlui-button__tool::after { inset: var(--space-4); }
+}
+.tldraw-canvas .tlui-button__menu {
+	min-height: var(--control-height);
+	height: auto;
+	gap: var(--space-4);
+	padding-block: var(--space-4);
+	margin: 0;
+}
+.tldraw-canvas .tlui-dialog__header { height: 32px; }
+
+/* A swatch, a stroke option and a size option occupy the same column. */
+.tldraw-canvas .tlui-popover__content > .tlui-style-panel {
+	box-sizing: border-box;
+	display: grid;
+	gap: var(--space-8);
+	padding: var(--space-8);
+	width: calc(4 * var(--board-tool-size) + 3 * var(--space-4) + 2 * var(--space-8));
+	max-width: none;
+
+	.tlui-style-panel__section:not(:empty) {
+		gap: var(--space-4);
+		border: 0;
+	}
+	/* tldraw adds an extra margin below the slider using a highly specific section selector. */
+	.tlui-style-panel__section { margin-block-end: 0 !important; }
+	:is(.tlui-row, .tlui-grid) {
+		gap: var(--space-4);
+		padding: 0;
+		overflow: visible;
+	}
+	:is(.tlui-row, .tlui-grid) > * { margin: 0; }
+	.tlui-grid { grid-template-columns: repeat(4, var(--board-tool-size)); }
+	button.tlui-button__icon {
+		width: var(--board-tool-size);
+		min-width: var(--board-tool-size);
+		height: var(--board-tool-size);
+		padding: 0;
+	}
+	.tlui-slider__container { padding-inline: var(--space-4); }
+	.tlui-slider__track { height: var(--board-tool-size); }
+	.tlui-style-panel__subheading { padding: 0; }
+}
+
+/* Extra fills, shapes and arrowheads are portalled outside the main style panel. */
+.tldraw-canvas .tlui-popover__content > .tlui-toolbar:has(> button[data-testid^="style."]) {
+	padding: var(--space-8);
+	gap: var(--space-4);
+	> .tlui-button {
+		margin: 0;
+		padding: 0;
+		width: var(--board-tool-size);
+		height: var(--board-tool-size);
+	}
+}
+
+.tldraw-canvas .tlui-popover__content:has(> .tlui-page-menu__wrapper) {
+	&[data-side=bottom] { margin-block-start: var(--space-4); }
+	&[data-side=top] { margin-block-end: var(--space-4); }
+}
+.tldraw-canvas .tlui-page-menu__wrapper {
+	--page-row-height: var(--size-32);
+	width: max-content;
+	max-width: min(28ch, calc(100vw - 2 * var(--space-8)));
+	padding: 0 var(--space-8) var(--space-4);
+	box-sizing: border-box;
+
+	/* Stack rows in one grid cell so names contribute to intrinsic width.
+	   tldraw still places and reorders each row with its own translation. */
+	.tlui-page-menu__list__content { display: grid; }
+	.tlui-page-menu__item {
+		grid-area: 1 / 1;
+		position: relative;
+		top: var(--space-4);
+		height: var(--page-row-height);
+		min-width: 0;
+	}
+	.tlui-page-menu__item::before,
+	.tlui-page-menu__item__title::before,
+	.tlui-page-menu__create-button::after { inset: 0; }
+
+	.tlui-page-menu__item__button,
+	.tlui-page-menu__create-button {
+		height: var(--page-row-height);
+		padding: 0 var(--space-8);
+		min-width: 0;
+	}
+	.tlui-page-menu__item > .tlui-page-menu__item__button > .tlui-button__label { padding-inline-end: 0; }
+	.tlui-page-menu__item__title { height: 100%; min-width: 0; }
+	.tlui-page-menu__item__input { height: 100%; margin: 0; padding-inline: var(--space-8); }
+
+	.tlui-page-menu__item__submenu {
+		position: relative;
+		inset: auto;
+		order: 2;
+		flex: 0 0 var(--size-32);
+		display: grid;
+		place-items: center;
+	}
+	.tlui-page-menu__item__submenu > .tlui-button,
+	.tlui-page-menu__item__drag-handle {
+		width: var(--size-32);
+		height: 100%;
+	}
+	.tlui-page-menu__item__drag-handle { order: 1; }
+	.tlui-page-menu__create-button {
+		height: auto;
+		min-height: var(--page-row-height);
+		padding-block: var(--space-4);
+		padding-inline-end: var(--space-8);
+	}
+	.tlui-page-menu__create-button > .tlui-button__label { white-space: normal; overflow-wrap: anywhere; }
+	.tlui-page-menu__create-button > .tlui-icon { width: var(--space-16); height: var(--space-16); }
+
+	/* Keep the resize target between rows. Its indicator appears during interaction. */
+	.tlui-page-menu__resize-handle { height: 0; background: transparent; }
+}
+
+@media (pointer: fine) {
+	.tldraw-canvas .tlui-page-menu__wrapper {
+		--page-row-height: var(--control-height);
+		/* tldraw reserves a 32px row at the end of its scrollport. Trim the
+		   unused strip from both layout and hit testing, including after resize. */
+		.tlui-page-menu__list {
+			--unused-row-space: calc(var(--size-32) - var(--page-row-height));
+			clip-path: inset(0 0 var(--unused-row-space));
+			margin-block-end: calc(0px - var(--unused-row-space));
+		}
+	}
+}
+
+/* These rows already name their action. Keep adjacent options readable on hover and focus. */
+.tldraw-canvas:has(:is(.tlui-page-menu__item__button, .tlui-page-menu__create-button):is(:hover, :focus-visible)) .tlui-tooltip {
+	visibility: hidden;
+}
+
+:is(.tldraw-canvas, .tldraw-viewer) .tl-theme__dark {
+	--tl-color-background: #191919;
+	--tl-color-grid: #555;
+	--tl-color-low: #1e1e1e;
+	--tl-color-low-border: #282828;
+	--tl-color-panel: #232323;
+	--tl-color-panel-contrast: #383838;
+	--tl-color-panel-overlay: #333d;
+	--tl-color-panel-transparent: #23232300;
+	--tl-color-divider: #353535;
+}
+
+.tldraw-canvas:has(.study-starters) .tl-theme__dark .tl-background {
+	background-image: radial-gradient(#343434 1px, transparent 1px);
+	background-size: 24px 24px;
+}
+
+@media (forced-colors: active) {
+	.tldraw-canvas :is(.tlui-main-toolbar__tools, .tlui-main-toolbar__overflow-content) button[aria-pressed=true] { outline: 2px solid Highlight; outline-offset: -2px; }
+}
+
+.tl-theme__dark .math-shape-editor {
+	border-color: #7899e9;
+	border-radius: var(--control-radius);
+	background: #242424;
+	color: #f2f2f2;
+	outline-color: #7899e9;
+}
+
+.tl-theme__dark .canvas-lab {
+	color: #eee;
+}
+
+.tl-theme__dark .canvas-lab:not(.canvas-lab-motion) {
+	border-color: #414141;
+	border-radius: var(--control-radius);
+	background-color: #242424;
+	box-shadow: 0 2px 6px #0003;
+}
+
+.tl-theme__dark .canvas-lab:not(.canvas-lab-motion) .lab-heading {
+	border-color: #383838;
+}
+
+.tl-theme__dark .canvas-lab :is(.lab-graph-value, .lab-motion-readout, .lab-parameter, .lab-assumption) {
+	color: #bebebe;
+}
+
+.tl-theme__dark .lab-motion-controls .lab-play {
+	color: #17233c;
+	border-color: #adc3ff;
+	background-color: #adc3ff;
+}
+
+.tl-theme__dark .lab-motion-controls .lab-play:hover {
+	border-color: #c4d4ff;
+	background-color: #c4d4ff;
+}

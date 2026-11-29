@@ -645,6 +645,7 @@ function convertDrawShapeToTldrawShape(
 			opacity: defaultDrawShape.opacity ?? 1,
 			props: {
 				...editor.getShapeUtil('draw').getDefaultProps(),
+				...defaultDrawShape.props,
 				color: asColor(focusedShape.color ?? defaultDrawShape.props?.color ?? 'black'),
 				fill,
 			},

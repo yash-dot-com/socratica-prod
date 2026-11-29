@@ -6,10 +6,12 @@ import { createServer, request } from 'node:http'
 import { homedir, tmpdir } from 'node:os'
 import { extname, join, resolve, sep } from 'node:path'
 import { fileURLToPath } from 'node:url'
+import { createDesktopClaude } from './desktop-claude.mjs'
 import { createDesktopCodex } from './desktop-codex.mjs'
-import { desktopSearchPath, discoverMcpServers, normalizeMcpServer } from './desktop-discovery.mjs'
-import { editKey, isObject, readObject, workerEnvironment, writePrivateObject } from './desktop-settings.mjs'
-import { createLocalConnections, readRequest } from './vite-local-connections.mjs'
+import { createMcpServerStore, discoverMcpServers } from './desktop-discovery.mjs'
+import { createCliConnectionStore, editKey, readObject, workerEnvironment, writePrivateObject } from './desktop-settings.mjs'
+import { createDesktopTutorHandler } from './desktop-tutor.mjs'
+import { createLocalConnections } from './vite-local-connections.mjs'
 
 const host = '127.0.0.1'
 const files = fileURLToPath(new URL('./client/', import.meta.url))
@@ -21,7 +23,6 @@ const origin = `http://${host}:${parentPort}`
 const binary = process.argv[2]
 const data = process.env.SOCRATICA_APP_DATA ?? join(homedir(), 'Library', 'Application Support', 'app.socratica.notebook')
 const settingsFile = 'providers.json'
-const mcpFile = 'mcp.json'
 const tutorToken = randomBytes(32).toString('hex')
 const codex = createDesktopCodex(data)
 const workers = new Set()
@@ -58,9 +59,11 @@ async function startWorker(settings) {
 }
 
 let settings = await readObject(join(data, settingsFile))
+const claude = createDesktopClaude(() => workerEnvironment(settings).ANTHROPIC_API_KEY)
+const cliConnections = createCliConnectionStore(data)
+const tutor = createDesktopTutorHandler(tutorToken, { codex, claude }, cliConnections)
 let worker
 let keyUpdates = Promise.resolve()
-let serverUpdates = Promise.resolve()
 async function switchWorker(next) {
 	const candidate = await startWorker(next)
 	try { await writePrivateObject(data, settingsFile, next) }
@@ -78,24 +81,12 @@ function setWorker(instance) {
 setWorker(await startWorker(settings))
 const connections = createLocalConnections({
 	origin,
+	cliConnections,
 	codex,
+	claude,
 	getKeys: () => workerEnvironment(settings),
 	getServers: () => discoverMcpServers(data),
-	addServer(input) {
-		const update = serverUpdates.then(async () => {
-			const name = typeof input.name === 'string' ? input.name.trim() : ''
-			if (!name || name.length > 80) throw new Error('Enter a short name for this MCP server.')
-			const config = await readObject(join(data, mcpFile))
-			const servers = isObject(config.mcpServers) ? config.mcpServers : {}
-			if (Object.hasOwn(servers, name)) throw new Error('An MCP server already has that name.')
-			const server = await normalizeMcpServer(input, await desktopSearchPath())
-			if (!server) throw new Error('Enter the command for an already installed MCP server.')
-			await writePrivateObject(data, mcpFile, { ...config, mcpServers: { ...servers, [name]: { command: server.command, args: server.args } } })
-			return name
-		})
-		serverUpdates = update.catch(() => {})
-		return update
-	},
+	addServer: createMcpServerStore(data),
 	saveKey(provider, key) {
 		const update = keyUpdates.then(() => switchWorker(editKey(settings, provider, key)))
 		keyUpdates = update.catch(() => {})
@@ -123,16 +114,7 @@ const server = createServer(async (req, res) => {
 	res.setHeader('Content-Security-Policy', "frame-ancestors 'none'")
 	function send(status, message) { res.writeHead(status).end(message) }
 	if (req.url === '/private/desktop-tutor') {
-		if (req.method !== 'POST' || req.headers.authorization !== `Bearer ${tutorToken}`) { send(403, 'Forbidden'); return }
-		const controller = new AbortController()
-		res.on('close', () => controller.abort())
-		const emit = value => { if (!controller.signal.aborted) res.write(JSON.stringify(value) + '\n') }
-		res.writeHead(200, { 'Content-Type': 'application/x-ndjson', 'Cache-Control': 'no-store' })
-		try {
-			const body = await readRequest(req, 12 * 1024 * 1024)
-			await codex.tutor(body, controller.signal, text => emit({ text }))
-		} catch (error) { emit({ error: error instanceof Error ? error.message : 'The local Codex tutor is unavailable.' }) }
-		res.end()
+		await tutor(req, res, () => send(404, 'Not found.'))
 		return
 	}
 	if (!canAccess(req)) { send(403, 'Open this page from Socratica.'); return }

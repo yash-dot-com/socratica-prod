@@ -12,6 +12,7 @@ export const MessagesPartUtil = registerPromptPartUtil(
 				type: 'messages',
 				agentMessages,
 				requestSource: source,
+				webSearch: request.webSearch,
 			}
 		}
 	}

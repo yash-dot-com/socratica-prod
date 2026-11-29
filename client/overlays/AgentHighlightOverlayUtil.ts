@@ -11,7 +11,7 @@ import {
 	type TLShape,
 	VecModel,
 } from 'tldraw'
-import { ContextItem } from '../../shared/types/ContextItem'
+import { type ContextItem, isBoardReviewArea } from '../../shared/types/ContextItem'
 import { AgentAppAgentsManager } from '../agent/managers/AgentAppAgentsManager'
 
 type AgentHighlightColor = 'selected' | 'tooltip'
@@ -223,7 +223,7 @@ export class AgentHighlightOverlayUtil extends OverlayUtil<AgentHighlightOverlay
 							bounds: toBoxModel(item.bounds),
 							color: 'selected',
 							generating,
-							label: generating && item.source === 'agent' ? 'Reviewing' : undefined,
+							label: generating && isBoardReviewArea(item) ? 'Reviewing' : undefined,
 						},
 					})
 					break
@@ -285,8 +285,7 @@ export class AgentHighlightOverlayUtil extends OverlayUtil<AgentHighlightOverlay
 	): boolean {
 		return contextItems.some(
 			(item) =>
-				item.type === 'area' &&
-				item.source === 'agent' &&
+				isBoardReviewArea(item) &&
 				Box.Equals(item.bounds, agentViewportBounds)
 		)
 	}
@@ -377,15 +376,16 @@ export class AgentHighlightOverlayUtil extends OverlayUtil<AgentHighlightOverlay
 
 		ctx.save()
 		ctx.font = `500 12px ${fontFamily}`
+		const padding = 8
 		const maxWidth = Math.max(40, Math.min(320, viewport.w * zoom))
 		let text = label
-		if (ctx.measureText(text).width + 32 > maxWidth) {
-			while (text.length > 0 && ctx.measureText(text + '…').width + 32 > maxWidth) {
+		if (ctx.measureText(text).width + 2 * padding > maxWidth) {
+			while (text.length > 0 && ctx.measureText(text + '…').width + 2 * padding > maxWidth) {
 				text = text.slice(0, -1)
 			}
 			text += '…'
 		}
-		const width = Math.min(maxWidth, Math.ceil(ctx.measureText(text).width) + 32)
+		const width = Math.min(maxWidth, Math.ceil(ctx.measureText(text).width) + 2 * padding)
 		const w = width * scale
 		const h = height * scale
 		const clamp = (value: number, min: number, max: number) => Math.min(Math.max(value, min), max)
@@ -452,13 +452,9 @@ export class AgentHighlightOverlayUtil extends OverlayUtil<AgentHighlightOverlay
 		ctx.strokeStyle = color
 		ctx.lineWidth = 1
 		ctx.stroke()
-		ctx.fillStyle = color
-		ctx.beginPath()
-		ctx.arc(11, height / 2, 3, 0, PI2)
-		ctx.fill()
 		ctx.fillStyle = labelText
 		ctx.textBaseline = 'middle'
-		ctx.fillText(text, 21, height / 2)
+		ctx.fillText(text, padding, height / 2)
 		ctx.restore()
 	}
 

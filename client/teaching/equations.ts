@@ -4,6 +4,8 @@ import type { EquationToken, TeachingEquation } from '../../shared/types/Teachin
 import type { MathShape } from '../../shared/types/MathShape'
 import { typesetMath, type TypesetMath } from '../math/typeset'
 
+import { clearLessonText, visibleLabelBounds } from './placement'
+
 export type PreparedEquationRow = ReadonlyMap<string, TypesetMath>
 
 export async function prepareEquationRow(left: EquationToken[], right: EquationToken[]): Promise<PreparedEquationRow> {
@@ -53,7 +55,7 @@ export function writeEquationRow(
 		const shape = editor.getShape(token.id)!
 		editor.updateShape({ id: token.id, type: shape.type, x: atX, y: y + rowBaseline - token.baseline })
 	}
-	let cursor = x - 24 - lhs.reduce((sum, token) => sum + token.width + gap, 0)
+	let cursor = x - equals.width / 2 - 24 - lhs.reduce((sum, token) => sum + token.width + gap, 0)
 	for (const token of lhs) {
 		position(token, cursor)
 		cursor += token.width + gap
@@ -64,7 +66,9 @@ export function writeEquationRow(
 		position(token, cursor)
 		cursor += token.width + gap
 	}
-	const bounds = editor.getShapesPageBounds(Object.values(targets))
+	const rowIds = Object.values(targets)
+	y += clearLessonText(editor, rowIds, visibleLabelBounds(editor, new Set(rowIds)))
+	const bounds = editor.getShapesPageBounds(rowIds)
 	return { x, nextY: y + Math.max(76, (bounds?.h ?? 32) + 32), left, right, targets }
 }
 

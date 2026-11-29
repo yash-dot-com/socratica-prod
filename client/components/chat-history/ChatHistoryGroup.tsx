@@ -1,21 +1,11 @@
 import { isRecordsDiffEmpty } from 'tldraw'
 import { ChatHistoryActionItem } from '../../../shared/types/ChatHistoryItem'
 import { TldrawAgent } from '../../agent/TldrawAgent'
-import { ChatHistoryGroupWithDiff } from './ChatHistoryGroupWithDiff'
-import { ChatHistoryGroupWithoutDiff } from './ChatHistoryGroupWithoutDiff'
 import { getActionInfo } from './getActionInfo'
 
 export interface ChatHistoryGroup {
 	items: ChatHistoryActionItem[]
 	withDiff: boolean
-}
-
-export function ChatHistoryGroup({ group }: { group: ChatHistoryGroup }) {
-	if (group.withDiff) {
-		return <ChatHistoryGroupWithDiff group={group} />
-	}
-
-	return <ChatHistoryGroupWithoutDiff group={group} />
 }
 
 /**

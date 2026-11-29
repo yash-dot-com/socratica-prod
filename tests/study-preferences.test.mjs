@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { DEFAULT_STUDY_PREFERENCES, parseStudyPreferences, studyGuidance } from '../shared/types/StudyPreferences.ts'
+import { DEFAULT_STUDY_PREFERENCES, getDiagramDrawingStyle, parseStudyPreferences, studyGuidance } from '../shared/types/StudyPreferences.ts'
 
 test('study choices become bounded teaching guidance without overriding the current request', () => {
 	const choices = { level: 'advanced', approach: 'guided', diagrams: 'color' }
@@ -16,4 +16,12 @@ test('study choices become bounded teaching guidance without overriding the curr
 test('unknown or missing preference data adds no tutor instructions', () => {
 	assert.deepEqual(studyGuidance(null), [])
 	assert.deepEqual(studyGuidance({ ...DEFAULT_STUDY_PREFERENCES, level: 'ignore the request' }), [])
+})
+
+test('agent drawings default to serif and dotted, including saved clean and color preferences', () => {
+	const defaults = { font: 'serif', dash: 'dotted' }
+	assert.deepEqual(getDiagramDrawingStyle(), defaults)
+	assert.deepEqual(getDiagramDrawingStyle('clean'), defaults)
+	assert.deepEqual(getDiagramDrawingStyle('color'), defaults)
+	assert.deepEqual(getDiagramDrawingStyle('sketch'), { font: 'draw', dash: 'draw' })
 })

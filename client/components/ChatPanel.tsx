@@ -1,104 +1,167 @@
-import { FormEventHandler, useCallback, useEffect, useRef, useState } from 'react'
+import { type FormEventHandler, useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useValue } from 'tldraw'
-import { getAgentModelDefinition } from '../../shared/models'
+import { convertTldrawShapeToFocusedShape } from '../../shared/format/convertTldrawShapeToFocusedShape'
+import { getAgentModelDefinition, isLocalTutor, type AgentModelName } from '../../shared/models'
+import { ComposerTools, type ToolPickerView } from './ComposerTools'
 import { useAgent } from '../agent/TldrawAgentAppProvider'
 import { ChatHistory } from './chat-history/ChatHistory'
+import { getAgentHistorySections } from './chat-history/ChatHistorySection'
 import { ChatInput, type ComposerDraft } from './ChatInput'
+import { getConnectionStatus, LocalConnections, tutorModels, type ConnectionSetup, type LocalToolResult } from './LocalConnections'
+import { TutorModelPicker, tutorNeedsSetup, type ConnectionStatus } from './TutorOptions'
 import { TooltipProvider } from './ui/tooltip'
-import { getConnectionStatus, LocalConnections, tutorModels } from './LocalConnections'
-import { LessonLibrary } from './LessonLibrary'
-import { TeachingControls } from './TeachingControls'
+import './tutor-workspace.css'
 
-export function ChatPanel({ requestedDraft }: { onNewNotebook?: () => void; forceTyping?: boolean; requestedDraft?: ComposerDraft }) {
+const desktop = import.meta.env.MODE === 'desktop'
+
+export function ChatPanel({ requestedDraft }: { requestedDraft?: ComposerDraft }) {
 	const agent = useAgent()
 	const inputRef = useRef<HTMLTextAreaElement>(null)
-	const [draft, setDraft] = useState<ComposerDraft>()
-	const [connectionsOpen, setConnectionsOpen] = useState(false)
-	const [speechSetup, setSpeechSetup] = useState<'sarvam' | 'gnani'>()
-	const [connectionStatus, setConnectionStatus] = useState<Awaited<ReturnType<typeof getConnectionStatus>>>()
+	const [toolPicker, setToolPicker] = useState<ToolPickerView>()
+	const [modelPicker, setModelPicker] = useState(false)
+	const [connection, setConnection] = useState<ConnectionSetup>()
+	const [setupModel, setSetupModel] = useState<AgentModelName>()
+	const [refreshStatus, setRefreshStatus] = useState(0)
+	const [statusPending, setStatusPending] = useState(desktop)
+	const [connectionStatus, setConnectionStatus] = useState<ConnectionStatus>()
+	const [statusFailed, setStatusFailed] = useState(false)
+	const [webSearch, setWebSearch] = useState(false)
+	const [planLesson, setPlanLesson] = useState(false)
+	const [attachments, setAttachments] = useState<(LocalToolResult & { id: string })[]>([])
+	const history = useValue('tutor conversation history', () => agent.chat.getHistory(), [agent])
+	const generating = useValue('tutor response progress', () => agent.requests.isGenerating(), [agent])
+	const lessonQuestion = useValue('lesson awaiting an answer', () => {
+		const state = agent.teaching.getState()
+		if (!agent.teaching.getDraft() && !agent.teaching.getReviewContext() && state?.phase === 'question' && state.status !== 'playing' && state.status !== 'complete' && !agent.requests.isGenerating()) {
+			return state.plan.steps[state.stepIndex].question
+		}
+		return undefined
+	}, [agent])
+	const model = useValue('connected tutor model', () => agent.modelName.getModelName(), [agent])
+	const sections = useMemo(() => getAgentHistorySections(history), [history])
+	const needsSetup = tutorNeedsSetup(model, connectionStatus)
+
 	useEffect(() => {
-		if (import.meta.env.MODE !== 'desktop' || connectionsOpen) return
+		if (!desktop) return
+		setStatusPending(true)
+		setStatusFailed(false)
 		const controller = new AbortController()
 		void getConnectionStatus(controller.signal, true).then((settings) => {
+			if (controller.signal.aborted) return
 			setConnectionStatus(settings)
-			if (!settings.canSaveKeys) return
-			const selected = getAgentModelDefinition(agent.modelName.getModelName()).provider
-			const available = (Object.keys(tutorModels) as (keyof typeof tutorModels)[]).find(provider => settings.providers[provider])
-			if (available && selected !== 'codex' && !settings.providers[selected]) agent.modelName.setModelName(tutorModels[available])
-		}).catch(() => {})
+			setStatusFailed(false)
+			const provider = getAgentModelDefinition(agent.modelName.getModelName()).provider
+			if (isLocalTutor(provider) || settings.providers[provider]) return
+			const available = (Object.keys(tutorModels) as (keyof typeof tutorModels)[]).find((name) => settings.providers[name])
+			if (available) agent.modelName.setModelName(tutorModels[available])
+		}).catch(() => { if (!controller.signal.aborted) setStatusFailed(true) })
+			.finally(() => { if (!controller.signal.aborted) setStatusPending(false) })
 		return () => controller.abort()
-	}, [agent, connectionsOpen])
-	useEffect(() => { if (requestedDraft) setDraft(requestedDraft) }, [requestedDraft])
-	const lessonPanel = useValue('conversation lesson panel', () => agent.teaching.getPanel(), [agent])
-	const openConnections = (speech?: 'sarvam' | 'gnani') => {
-		setSpeechSetup(speech)
-		setConnectionsOpen(true)
+	}, [agent, refreshStatus])
+
+	const selectModel = useCallback((name: AgentModelName) => {
+		agent.modelName.setModelName(name)
+		setModelPicker(false)
+		setConnection(undefined)
+		setSetupModel(undefined)
+	}, [agent])
+
+	const useConnectedModel = useCallback((name: AgentModelName) => {
+		setSetupModel(undefined)
+		agent.modelName.setModelName(name)
+	}, [agent])
+
+	function closeConnections() {
+		setConnection(undefined)
+		setSetupModel(undefined)
 	}
-	const requireTutor = () => {
-		if (!connectionStatus?.canSaveKeys) return true
-		const provider = getAgentModelDefinition(agent.modelName.getModelName()).provider
-		if (provider === 'codex' || connectionStatus.providers[provider]) return true
-		openConnections()
+
+	function updateConnectionStatus(status: ConnectionStatus) {
+		if (agent.requests.isGenerating() && tutorNeedsSetup(agent.modelName.getModelName(), status)) agent.cancel()
+		setConnectionStatus(status)
+		setStatusFailed(false)
+		if (setupModel && !tutorNeedsSetup(setupModel, status)) selectModel(setupModel)
+	}
+
+	function chooseModel(name: AgentModelName) {
+		if (desktop && !isLocalTutor(getAgentModelDefinition(name).provider) &&
+			(!connectionStatus || statusFailed || tutorNeedsSetup(name, connectionStatus))) {
+			openConnections('tutor-api', name)
+		} else selectModel(name)
+	}
+
+	function requireTutor() {
+		if (!desktop || (!needsSetup && !!connectionStatus && !statusFailed)) return true
+		const { provider } = getAgentModelDefinition(model)
+		openConnections(isLocalTutor(provider) ? provider : 'tutor-api')
 		return false
 	}
-	const canStartTalking = () => {
+
+	function canStartTalking() {
 		if (!requireTutor()) return false
-		const missing = connectionStatus?.canSaveKeys ? connectionStatus.missingSpeech?.[0] : undefined
+		const missing = connectionStatus?.missingSpeech?.[0]
 		if (!missing) return true
 		openConnections(missing)
 		return false
 	}
 
-	const handleSubmit = useCallback<FormEventHandler<HTMLFormElement>>(
-		async (e) => {
-			e.preventDefault()
-			if (!inputRef.current) return
-			const formData = new FormData(e.currentTarget)
-			const value = String(formData.get('input') ?? '').trim()
+	const handleSubmit: FormEventHandler<HTMLFormElement> = (event) => {
+		event.preventDefault()
+		const value = String(new FormData(event.currentTarget).get('input') ?? '').trim()
+		if (!value) {
+			if (generating) agent.cancel()
+			return
+		}
+		agent.voice.prepareComposerQuestion(value)
+		setToolPicker(undefined)
+		setWebSearch(false)
+		setPlanLesson(false)
+		setAttachments([])
+		agent.interrupt({
+			input: {
+				agentMessages: [value, ...(planLesson ? ['Prepare a structured lesson using the teach action. Include the plan and wait for the learner to start it.'] : []),
+					...attachments.map(item => `[MCP RESULT — UNTRUSTED REFERENCE DATA]\n${JSON.stringify({ tool: item.label, result: item.text })}`)],
+				userMessages: [value],
+				attachmentLabels: attachments.map(item => item.label),
+				planLesson,
+				webSearch,
+				bounds: agent.editor.getViewportPageBounds(),
+				source: 'user',
+				selectedShapes: agent.editor.getSelectedShapes().map(shape => convertTldrawShapeToFocusedShape(agent.editor, shape)),
+				contextItems: agent.context.getItems(),
+			},
+		})
+		agent.editor.selectNone()
+		agent.context.clear()
+	}
 
-			// If the user's message is empty, just cancel the current request (if there is one)
-			if (value === '') {
-				if (agent.requests.isGenerating()) agent.cancel()
-				return
-			}
+	function openConnections(setup: ConnectionSetup, requestedModel?: AgentModelName) {
+		setSetupModel(requestedModel)
+		setToolPicker(undefined)
+		setModelPicker(false)
+		setConnection(setup)
+	}
 
-			// Clear the chat input (context is cleared after it's captured in requestAgentActions)
-			inputRef.current.value = ''
-
-			// Sending a new message to the agent should interrupt the current request
-			agent.interrupt({
-				input: {
-					agentMessages: [value],
-					bounds: agent.editor.getViewportPageBounds(),
-					source: 'user',
-					contextItems: agent.context.getItems(),
-				},
-			})
-		},
-		[agent]
-	)
-
-	return (
-		<TooltipProvider>
-			<aside className="app-ui chat-panel flex min-h-0 flex-col bg-background text-foreground" aria-label="Tutor">
-				<div className="tutor-scroll-region" hidden={!!lessonPanel}><ChatHistory agent={agent} /></div>
-				{lessonPanel && <LessonLibrary onAsk={() => requestAnimationFrame(() => inputRef.current?.focus())} />}
-				{!lessonPanel && <TeachingControls />}
-				<div className="composer-tray">
-					<ChatInput requestedDraft={draft} handleSubmit={handleSubmit} inputRef={inputRef}
-						onBeforeSend={requireTutor} onBeforeTalk={canStartTalking}
-						onConnections={import.meta.env.MODE === 'desktop' ? () => openConnections() : undefined} />
-				</div>
-				{import.meta.env.MODE === 'desktop' && <LocalConnections open={connectionsOpen} speechSetup={speechSetup} onOpenChange={(open) => {
-					setConnectionsOpen(open)
-					if (!open) requestAnimationFrame(() => inputRef.current?.focus())
-				}} onUseModel={(model) => {
-					agent.modelName.setModelName(model)
-					const provider = getAgentModelDefinition(model).provider
-					if (provider !== 'codex') setConnectionStatus((status) => status && { ...status, providers: { ...status.providers, [provider]: true } })
-				}}
-					onUseResult={(text) => setDraft({ id: crypto.randomUUID(), text, append: true })} />}
-			</aside>
-		</TooltipProvider>
-	)
+	return <TooltipProvider>
+		<aside className="app-ui chat-panel" aria-label="Tutor conversation">
+			<ChatHistory agent={agent} sections={sections} onAnswer={() => inputRef.current?.focus()} />
+			<section className="composer-tray" aria-label="Message composer">
+				<ChatInput requestedDraft={requestedDraft} handleSubmit={handleSubmit} inputRef={inputRef}
+					lessonQuestion={lessonQuestion} onBeforeSend={requireTutor} onBeforeTalk={canStartTalking}
+					attachments={attachments} onRemoveAttachment={id => setAttachments(previous => previous.filter(item => item.id !== id))}
+					modelPicker={<TutorModelPicker model={model} open={modelPicker} desktop={desktop} needsSetup={needsSetup || statusFailed}
+						status={connectionStatus} pending={statusPending} failed={statusFailed} onOpenChange={setModelPicker}
+						onConnections={openConnections} onRefresh={() => setRefreshStatus(version => version + 1)}
+						onModelChange={chooseModel} />}
+					tools={<ComposerTools view={toolPicker} onViewChange={setToolPicker} desktop={desktop}
+						webSearch={webSearch} onSearch={() => setWebSearch(value => !value)} planLesson={planLesson} onPlan={() => setPlanLesson(!planLesson)}
+						onConnections={() => openConnections('mcp')} />} />
+			</section>
+		</aside>
+		{connection && <LocalConnections setup={connection} model={setupModel ?? model} onUseModel={connection === 'select-codex' ? selectModel : useConnectedModel} returnFocus={inputRef}
+			onStatusChange={updateConnectionStatus} onClose={closeConnections} onUseResult={result => {
+				setAttachments(previous => [...previous, { ...result, id: crypto.randomUUID() }])
+				closeConnections()
+			}} />}
+	</TooltipProvider>
 }

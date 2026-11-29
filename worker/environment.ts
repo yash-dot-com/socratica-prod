@@ -5,6 +5,7 @@ export interface Environment {
 	GOOGLE_API_KEY: string
 	DESKTOP_TUTOR?: Fetcher
 	DESKTOP_TUTOR_TOKEN?: string
+	DESKTOP_TUTOR_DEV_ORIGIN?: string
 	SARVAM_API_KEY?: string
 	SARVAM_STT_MODEL?: string
 	SARVAM_TTS_MODEL?: string

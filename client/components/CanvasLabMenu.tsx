@@ -1,4 +1,5 @@
-import { ChartNoAxesCombined, FlaskConical, Orbit } from 'lucide-react'
+import { ChartLineData01Icon, FlaskConicalIcon, Orbit01Icon } from '@hugeicons/core-free-icons'
+import { HugeiconsIcon } from '@hugeicons/react'
 import { Box, createShapeId, type Editor } from 'tldraw'
 import { DEFAULT_GRAPH, DEFAULT_MOTIONS, LAB_HEIGHT, LAB_WIDTH, MOTION_HEIGHT, type InteractiveConfig, type InteractiveShape } from '../../shared/types/InteractiveShape'
 import { Button } from './ui/button'
@@ -30,15 +31,13 @@ export function CanvasLabMenu({ editor }: { editor: Editor | undefined }) {
 	}
 
 	return <DropdownMenu>
-		<DropdownMenuTrigger asChild>
-			<Button type="button" variant="ghost" size="sm" className="workspace-explore" disabled={!editor}><FlaskConical />Explore</Button>
-		</DropdownMenuTrigger>
-		<DropdownMenuContent align="end" className="app-ui">
-			<DropdownMenuItem onSelect={() => add('Live graph', DEFAULT_GRAPH)}><ChartNoAxesCombined />Live graph</DropdownMenuItem>
+		<DropdownMenuTrigger render={<Button type="button" variant="outline" size="sm" className="workspace-explore" disabled={!editor} />}><HugeiconsIcon icon={FlaskConicalIcon} strokeWidth={2} />Explore</DropdownMenuTrigger>
+		<DropdownMenuContent align="end" className="app-ui w-40">
+			<DropdownMenuItem onClick={() => add('Live graph', DEFAULT_GRAPH)}><HugeiconsIcon icon={ChartLineData01Icon} strokeWidth={2} />Live graph</DropdownMenuItem>
 			<DropdownMenuSeparator />
-			<DropdownMenuItem onSelect={() => add('Projectile motion', DEFAULT_MOTIONS.projectile)}><Orbit />Projectile motion</DropdownMenuItem>
-			<DropdownMenuItem onSelect={() => add('Free fall', DEFAULT_MOTIONS['free-fall'])}><Orbit />Free fall</DropdownMenuItem>
-			<DropdownMenuItem onSelect={() => add('Pendulum', DEFAULT_MOTIONS.pendulum)}><Orbit />Pendulum</DropdownMenuItem>
+			<DropdownMenuItem onClick={() => add('Projectile motion', DEFAULT_MOTIONS.projectile)}><HugeiconsIcon icon={Orbit01Icon} strokeWidth={2} />Projectile motion</DropdownMenuItem>
+			<DropdownMenuItem onClick={() => add('Free fall', DEFAULT_MOTIONS['free-fall'])}><HugeiconsIcon icon={Orbit01Icon} strokeWidth={2} />Free fall</DropdownMenuItem>
+			<DropdownMenuItem onClick={() => add('Pendulum', DEFAULT_MOTIONS.pendulum)}><HugeiconsIcon icon={Orbit01Icon} strokeWidth={2} />Pendulum</DropdownMenuItem>
 		</DropdownMenuContent>
 	</DropdownMenu>
 }

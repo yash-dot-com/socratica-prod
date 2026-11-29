@@ -5,11 +5,18 @@ import type { SavedBoardReference } from './BoardReference'
 import { AgentRequestSource } from './AgentRequest'
 import { ContextItem } from './ContextItem'
 import { Streaming } from './Streaming'
+import type { WebSearchResult } from './WebSearch'
 
 export type ChatHistoryItem =
 	| ChatHistoryActionItem
 	| ChatHistoryPromptItem
 	| ChatHistoryContinuationItem
+	| ChatHistoryWebSearchItem
+
+export interface ChatHistoryWebSearchItem {
+	type: 'web-search'
+	result: WebSearchResult
+}
 
 /**
  * A prompt from a user, another agent, or the agent itself.
@@ -22,6 +29,9 @@ export interface ChatHistoryPromptItem {
 	contextItems: ContextItem[]
 	selectedShapes: FocusedShape[]
 	lesson?: { recordId: string; stepId: string }
+	webSearch?: boolean
+	planLesson?: boolean
+	attachments?: string[]
 }
 
 /**

@@ -5,26 +5,36 @@ import { desktopCliEnvironment, desktopSearchPath, findExecutable, listCodexMcp 
 
 const exec = promisify(execFile)
 const disabled = [
-	'shell_tool', 'unified_exec', 'apps', 'plugins', 'multi_agent', 'memories', 'skill_mcp_dependency_install',
+	'shell_tool', 'unified_exec', 'apps', 'plugins', 'hooks', 'in_app_browser', 'multi_agent', 'memories', 'skill_mcp_dependency_install',
 ]
 
 export function createDesktopCodex(cwd) {
 	let session
 	let active
 	let stopping = false
+	let generation = 0
 	async function sessionForUser() {
 		if (stopping) throw new Error('The Codex connection is closing.')
+		const current = generation
 		session ??= (async () => {
 			const paths = await desktopSearchPath()
 			const binary = await findExecutable('codex', paths)
 			if (!binary) throw new Error('Codex CLI was not found on this Mac.')
 			const env = desktopCliEnvironment(paths)
-			const servers = await listCodexMcp(binary, cwd, env)
-			const names = servers.map(server => server.name).filter(name => /^[\w-]+$/.test(name))
+			const servers = await listCodexMcp(binary, cwd, env).catch(() => {
+				throw new Error('Socratica could not check the Codex MCP configuration. Check the installed CLI.')
+			})
+			const mcp = servers.map(({ name, transport }) => {
+				if (transport?.type !== 'stdio' && transport?.type !== 'streamable_http') {
+					throw new Error('Socratica could not safely disable a configured Codex MCP server.')
+				}
+				const endpoint = transport.type === 'stdio' ? 'command="/usr/bin/false"' : 'url="http://127.0.0.1:1"'
+				return `${JSON.stringify(name)}={${endpoint},enabled=false}`
+			})
 			const args = ['app-server', '--stdio', '-c', 'web_search="disabled"',
 				...disabled.flatMap(feature => ['--disable', feature]),
-				...names.flatMap(name => ['-c', `mcp_servers.${name}={command="/usr/bin/false",enabled=false}`])]
-			if (stopping) throw new Error('The Codex connection is closing.')
+				'-c', `mcp_servers={${mcp.join(',')}}`]
+			if (stopping || current !== generation) throw new Error('The Codex connection is closing.')
 			const rpc = new CodexRpc(spawn(binary, args, { cwd, env, stdio: ['pipe', 'pipe', 'ignore'] }), () => {
 				if (active === rpc) { active = undefined; session = undefined }
 			})
@@ -34,7 +44,7 @@ export function createDesktopCodex(cwd) {
 				rpc.write({ method: 'initialized' })
 				return rpc
 			} catch (error) { rpc.close(); throw error }
-		})().catch(error => { session = undefined; throw error })
+		})().catch(error => { if (current === generation) session = undefined; throw error })
 		return session
 	}
 	return {
@@ -53,15 +63,21 @@ export function createDesktopCodex(cwd) {
 			}
 			await exec('/usr/bin/open', [url.href], { timeout: 5000 })
 		},
-		async tutor({ system, input }, signal, emit) {
+		async tutor({ system, input, webSearch }, signal, emit, source) {
 			const rpc = await sessionForUser()
 			signal.throwIfAborted()
 			const { thread } = await rpc.call('thread/start', {
 				cwd, approvalPolicy: 'never', sandbox: 'read-only', ephemeral: true,
-				baseInstructions: `${system}\n\nReturn only the JSON for Socratica's canvas and tutor. Do not use tools or run commands.`,
+				config: { web_search: webSearch === true ? 'live' : 'disabled' },
+				baseInstructions: `${system}\n\nReturn only the JSON for Socratica's canvas and tutor. ${webSearch === true ? 'Use only web search.' : 'Do not use tools or run commands.'}`,
 			})
-			try { await rpc.turn(thread.id, input, signal, emit) }
+			try { await rpc.turn(thread.id, input, signal, emit, webSearch === true ? source : undefined) }
 			finally { void rpc.call('thread/unsubscribe', { threadId: thread.id }).catch(() => {}) }
+		},
+		disconnect() {
+			generation++
+			active?.close()
+			active = session = undefined
 		},
 		close() { stopping = true; active?.close() },
 	}
@@ -116,7 +132,7 @@ export class CodexRpc {
 		})
 	}
 
-	async turn(threadId, input, signal, emit) {
+	async turn(threadId, input, signal, emit, source) {
 		let turnId
 		let started = false
 		let rendered = false
@@ -129,6 +145,11 @@ export class CodexRpc {
 			reject(new Error('The tutor turn was cancelled.'))
 		}
 		this.#turns.set(threadId, { reject, receive({ method, params }) {
+			if (source && method === 'item/completed' && params.item.type === 'webSearch') {
+				for (const item of [params.item.action, ...(params.item.results ?? [])]) {
+					if (typeof item?.url === 'string') source({ url: item.url, title: item.title })
+				}
+			}
 			if (method === 'item/started' && params.item.type === 'agentMessage' && params.item.phase !== 'commentary') finalItems.add(params.item.id)
 			if (method === 'item/agentMessage/delta' && finalItems.has(params.itemId) && typeof params.delta === 'string') {
 				started = true

@@ -99,11 +99,11 @@ export class SarvamSpeaker {
 		await this.resumeContext()
 		if (generation !== this.generation) return
 		if (socket.readyState !== WebSocket.OPEN) throw this.lastFailure ?? new SpeechServiceError('Speech connection closed before narration.')
-		this.nextTime = this.context.currentTime + 0.04
+		this.nextTime = this.context.currentTime
 		this.context.addEventListener('statechange', this.onContextStateChange)
 		return new Promise<void>((resolve, reject) => {
 			this.pending = { resolve, reject }
-			this.watchdog()
+			this.watchdog(12000)
 			try {
 				socket.send(JSON.stringify({ type: 'text', data: { text } }))
 				socket.send('{"type":"flush"}')
@@ -147,7 +147,8 @@ export class SarvamSpeaker {
 			source.connect(this.context.destination)
 			this.sources.add(source)
 			source.onended = () => { this.sources.delete(source); source.disconnect(); this.finishIfDrained() }
-			const start = Math.max(this.context.currentTime + 0.025, this.nextTime)
+			const start = this.receivedAudio ? Math.max(this.context.currentTime + 0.025, this.nextTime)
+				: this.context.currentTime + 0.4
 			source.start(start)
 			if (!this.receivedAudio) this.onAudioScheduled()
 			this.nextTime = start + buffer.duration
@@ -157,6 +158,7 @@ export class SarvamSpeaker {
 			clearTimeout(this.timeout)
 			if (!this.receivedAudio) this.fail(new SpeechServiceError('The speech provider returned no audio.', 'EMPTY_AUDIO'))
 			else {
+				this.closeSocket()
 				this.timeout = setTimeout(() => this.fail(new SpeechServiceError('Audio playback did not finish.', 'PLAYBACK_TIMEOUT', false)),
 					Math.max(5000, (this.nextTime - this.context.currentTime) * 1000 + 5000))
 				this.finishIfDrained()
@@ -173,9 +175,9 @@ export class SarvamSpeaker {
 		pending.resolve()
 	}
 
-	private watchdog() {
+	private watchdog(timeout = 30000) {
 		clearTimeout(this.timeout)
-		this.timeout = setTimeout(() => this.fail(new SpeechServiceError('Speech generation timed out.', 'SPEECH_TIMEOUT')), 30000)
+		this.timeout = setTimeout(() => this.fail(new SpeechServiceError('Speech generation timed out.', 'SPEECH_TIMEOUT')), timeout)
 	}
 
 	private resumeContext() {
@@ -247,7 +249,7 @@ export class SarvamSpeaker {
 
 /** Keep punctuation with the completed segment and never cut a word when possible. */
 function segmentEnd(text: string, offset: number) {
-	let limit = Math.min(text.length, offset + 500)
+	let limit = Math.min(text.length, offset + 260)
 	if (limit < text.length && /[\uDC00-\uDFFF]/.test(text.charAt(limit))) limit--
 	if (limit === text.length) return limit
 	const prefix = text.slice(offset, limit)

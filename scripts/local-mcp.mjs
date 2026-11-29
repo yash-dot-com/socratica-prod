@@ -8,15 +8,18 @@ const MAX_OUTPUT = 256 * 1024
 export async function runLocalMcp(server, method, params, signal) {
 	if (typeof server.command !== 'string' || !isAbsolute(server.command)
 		|| !Array.isArray(server.args) || !server.args.every(arg => typeof arg === 'string')) {
-		throw new Error('Set an absolute command path and an args array in .socratica-mcp.json.')
+		throw new Error('Set an absolute command path and an args array in the MCP server configuration.')
 	}
 	signal?.throwIfAborted()
 	// Pass the basic process environment and the server's own explicit configuration.
 	const env = Object.fromEntries(['PATH', 'HOME', 'USERPROFILE', 'SYSTEMROOT', 'TMPDIR', 'TMP', 'TEMP', 'LANG']
 		.filter(name => process.env[name] !== undefined).map(name => [name, process.env[name]]))
-	const child = spawn(server.command, server.args, {
-		shell: false, windowsHide: true, cwd: server.cwd, env: { ...env, ...server.env }, stdio: ['pipe', 'pipe', 'ignore'],
-	})
+	let child
+	try {
+		child = spawn(server.command, server.args, {
+			shell: false, windowsHide: true, cwd: server.cwd, env: { ...env, ...server.env }, stdio: ['pipe', 'pipe', 'ignore'],
+		})
+	} catch { throw new Error('Could not start the MCP server. Check its command and arguments.') }
 	const pending = new Map()
 	const decoder = new StringDecoder('utf8')
 	let nextId = 0
@@ -80,6 +83,6 @@ export async function runLocalMcp(server, method, params, signal) {
 		clearTimeout(timeout)
 		signal?.removeEventListener('abort', cancel)
 		child.stdin.end()
-		child.kill()
+		child.kill('SIGKILL')
 	}
 }

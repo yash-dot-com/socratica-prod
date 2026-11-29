@@ -30,11 +30,15 @@ export function typesetMath(latex: string, fontSize = 28, text = latex): Promise
 			backend ??= import('./mathjaxBackend').catch((error) => { backend = undefined; throw error })
 			return await (await backend).renderMath(latex, fontSize)
 		} catch (error) {
-			const fallback = `Math: ${text || latex}`
-			const width = Math.max(60, Math.min(1200, fallback.length * fontSize * 0.6 + 8))
-			const height = fontSize * 1.5
+			// Keep an invalid expression inside its measured box. The spoken alternative
+			// remains the accessible name, even when it is a full sentence.
+			const source = latex.trim() || text
+			const lines = source.replace(/\s+/g, ' ').match(/.{1,32}/gu) ?? ['?']
+			const width = Math.ceil(Math.max(...lines.map(line => Array.from(line).length)) * fontSize * 0.64) + 8
+			const height = lines.length * fontSize * 1.4 + 4
+			const rows = lines.map((line, index) => `<text x="4" y="${fontSize + index * fontSize * 1.4}">${escapeXml(line)}</text>`).join('')
 			return { width, height, baseline: fontSize,
-				svg: `<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}" viewBox="0 0 ${width} ${height}"><text x="4" y="${fontSize}" font-family="monospace" font-size="${fontSize}" fill="currentColor">${escapeXml(fallback)}</text></svg>`,
+				svg: `<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}" viewBox="0 0 ${width} ${height}" overflow="hidden"><g font-family="monospace" font-size="${fontSize}" fill="currentColor">${rows}</g></svg>`,
 				error: error instanceof Error ? error.message : 'This expression could not be typeset.',
 			}
 		}

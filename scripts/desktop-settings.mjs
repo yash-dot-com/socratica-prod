@@ -50,3 +50,25 @@ export function editKey(settings, provider, input) {
 	// An empty value explicitly disables this desktop key, even when a shell exports one.
 	return { ...settings, [providerKeys[provider]]: key }
 }
+
+// Keep CLI access independent from provider keys and the CLI's own account login.
+export function createCliConnectionStore(directory) {
+	const filename = 'cli-connections.json'
+	const read = () => readObject(join(directory, filename))
+	let pending = Promise.resolve()
+	return {
+		read,
+		set(provider, connected) {
+			if (!['codex', 'claude'].includes(provider) || typeof connected !== 'boolean') {
+				throw new Error('Choose a supported CLI connection.')
+			}
+			const update = pending.then(async () => {
+				const next = { ...await read(), [provider]: connected }
+				await writePrivateObject(directory, filename, next)
+				return next
+			})
+			pending = update.catch(() => {})
+			return update
+		},
+	}
+}

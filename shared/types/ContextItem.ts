@@ -22,6 +22,10 @@ export interface AreaContextItem {
 	source: 'agent' | 'user'
 }
 
+export function isBoardReviewArea(item: ContextItem): item is AreaContextItem & { source: 'agent' } {
+	return item.type === 'area' && item.source === 'agent'
+}
+
 export interface PointContextItem {
 	type: 'point'
 	point: VecModel

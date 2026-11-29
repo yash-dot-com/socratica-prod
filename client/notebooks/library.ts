@@ -34,9 +34,3 @@ export function readLibrary(storage: StorageAdapter): NotebookLibrary {
 	}
 	return library
 }
-/** Read the latest catalog before every edit, including changes from other tabs. */
-export function updateLibrary(storage: StorageAdapter, update: (notebooks: Notebook[]) => Notebook[]) {
-	const library: NotebookLibrary = { version: 1, notebooks: update(readLibrary(storage).notebooks) }
-	storage.setItem(LIBRARY_KEY, JSON.stringify(library))
-	return library
-}

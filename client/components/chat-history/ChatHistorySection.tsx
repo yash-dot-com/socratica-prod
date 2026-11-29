@@ -1,68 +1,74 @@
-import {
-	ChatHistoryActionItem,
-	ChatHistoryContinuationItem,
-	ChatHistoryItem,
-	ChatHistoryPromptItem,
-} from '../../../shared/types/ChatHistoryItem'
-import { useAgent } from '../../agent/TldrawAgentAppProvider'
-import { useValue } from 'tldraw'
-import { ChatHistoryGroup, getActionHistoryGroups } from './ChatHistoryGroup'
-import { ChatHistoryPrompt } from './ChatHistoryPrompt'
+import type { ReactNode } from 'react'
+import type { ChatHistoryActionItem, ChatHistoryContinuationItem, ChatHistoryItem, ChatHistoryPromptItem, ChatHistoryWebSearchItem } from '../../../shared/types/ChatHistoryItem'
+import { ProgressText } from '../ai-elements/loading'
+import { MessageResponse, Sources } from '../ai-elements/sources'
+import { Bubble, BubbleContent } from '../ui/bubble'
+import { Message, MessageContent, MessageGroup } from '../ui/message'
+import { MessageContext } from './MessageContext'
 
 export interface ChatHistorySection {
 	prompt: ChatHistoryPromptItem
-	items: (ChatHistoryActionItem | ChatHistoryContinuationItem)[]
+	items: (ChatHistoryActionItem | ChatHistoryContinuationItem | ChatHistoryWebSearchItem)[]
+	startIndex: number
 }
 
-export function ChatHistorySection({
-	section,
-	loading,
-}: {
+export function ChatHistorySection({ section, loading, reviewing, planning, lesson }: {
 	section: ChatHistorySection
 	loading: boolean
+	reviewing: boolean
+	planning: boolean
+	lesson?: ReactNode
 }) {
-	const agent = useAgent()
-	const savedLessons = useValue('lesson transcripts available', () => agent.teaching.getLibrary(), [agent])
-	const actions = section.items.filter((item) => item.type === 'action')
-	const groups = getActionHistoryGroups(actions.filter((item) => {
-		const lesson = item.lesson
-		if (lesson?.kind !== 'narration') return true
-		return !savedLessons.some((record) => (lesson.recordId ? record.id === lesson.recordId : record.state.plan.id === lesson.planId)
-			&& record.state.plan.steps.some((step) => step.id === lesson.stepId))
-	}), agent)
-	const messages = groups.filter((group) => group.items.some(({ action }) => action._type === 'message' || action._type === 'teach'))
-	const boardEdits = groups.filter((group) => group.withDiff && !messages.includes(group))
-	return (
-		<div className="flex shrink-0 flex-col gap-4">
-			<ChatHistoryPrompt item={section.prompt} editor={agent.editor} />
-			{messages.map((group, i) => {
-				return <ChatHistoryGroup key={'chat-history-group-' + i} group={group} />
-			})}
-			{!!boardEdits.length && <details className="board-edit-disclosure">
-				<summary>Board edits</summary>
-				<div className="grid gap-3 pt-2">{boardEdits.map((group, index) => <ChatHistoryGroup key={index} group={group} />)}</div>
-			</details>}
-			{loading && !messages.length && <div role="status" className="chat-text-detail tutor-writing"><span aria-hidden="true"><i /><i /><i /></span>Preparing a reply…</div>}
+	const { userFacingMessage, agentFacingMessage, promptSource, webSearch, planLesson } = section.prompt
+	const text = userFacingMessage ?? agentFacingMessage
+	const result = section.items.find(item => item.type === 'web-search')?.result
+	const searching = !!webSearch && !result && loading
+	const messages = section.items.flatMap((item) => {
+		if (item.type !== 'action' || item.action._type !== 'message' || !item.action.text) return []
+		return [item.action.text]
+	})
+	const hasResponse = messages.some(message => message.trim())
+	const hasPlan = section.items.some(item => item.type === 'action' && item.action._type === 'teach' && item.action.complete)
+	const waiting = loading && !hasResponse && !hasPlan
+	const latestAction = waiting ? section.items.findLast(item => item.type === 'action')?.action : undefined
+	const progress = planLesson ? 'Planning lesson…'
+		: !latestAction || (latestAction._type === 'think' && !latestAction.complete)
+			? 'Thinking…' : 'Preparing a reply…'
+	return <MessageGroup className="chat-turn">
+		<div className="chat-message-block">
+			{text && <Message align="end">
+				<MessageContent>
+					<Bubble align="end" variant="muted" className="user-message">
+						<BubbleContent className={`chat-text-body chat-history-prompt-${promptSource}`}>{text}</BubbleContent>
+					</Bubble>
+				</MessageContent>
+			</Message>}
+			<MessageContext prompt={section.prompt} />
 		</div>
-	)
+		<div className="chat-message-block">
+			{(result || (webSearch && !reviewing)) && result?.status !== 'complete' && <Sources result={result} pending={searching} />}
+			{hasResponse && <Message>
+				<MessageContent className="tutor-message">
+					{messages.filter(message => message.trim()).map((message, index) => <MessageResponse key={index} sources={result?.status === 'complete' ? result.sources : undefined}>{message}</MessageResponse>)}
+				</MessageContent>
+			</Message>}
+			{result?.status === 'complete' && <Sources result={result} pending={false} />}
+			{(reviewing || (waiting && !searching && !planning)) && <div className="reply-progress" role="status">
+				<ProgressText>{reviewing ? 'Reviewing the board…' : progress}</ProgressText>
+			</div>}
+			{lesson}
+		</div>
+	</MessageGroup>
 }
 
 export function getAgentHistorySections(items: ChatHistoryItem[]): ChatHistorySection[] {
 	const sections: ChatHistorySection[] = []
-
-	for (const item of items) {
+	for (const [index, item] of items.entries()) {
 		if (item.type === 'prompt') {
-			// Filter out 'self' prompts from the UI
-			if (item.promptSource === 'self') continue
-			sections.push({ prompt: item, items: [] })
-			continue
-		}
-
-		// Only add to the last section if one exists
-		if (sections.length > 0) {
-			sections[sections.length - 1].items.push(item)
+			if (item.promptSource !== 'self') sections.push({ prompt: item, items: [], startIndex: index })
+		} else {
+			sections.at(-1)?.items.push(item)
 		}
 	}
-
 	return sections
 }

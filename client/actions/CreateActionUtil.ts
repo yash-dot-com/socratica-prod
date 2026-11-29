@@ -6,7 +6,9 @@ import {
 import { FocusedShape } from '../../shared/format/FocusedShape'
 import { CreateAction } from '../../shared/schema/AgentActionSchemas'
 import { Streaming } from '../../shared/types/Streaming'
+import { getDiagramDrawingStyle } from '../../shared/types/StudyPreferences'
 import { AgentHelpers } from '../AgentHelpers'
+import { readStudyPreferences } from '../notebooks/studyPreferences'
 import { AgentActionUtil, registerActionUtil } from './AgentActionUtil'
 
 export const CreateActionUtil = registerActionUtil(
@@ -99,7 +101,17 @@ function getDefaultShape(shapeType: FocusedShape['_type'], complete: boolean): P
 	const defaultShape = isGeo
 		? SHAPE_DEFAULTS.geo
 		: (SHAPE_DEFAULTS[shapeType as keyof typeof SHAPE_DEFAULTS] ?? SHAPE_DEFAULTS.unknown)
-	return complete ? defaultShape : { ...defaultShape, isLocked: true }
+	const { props } = defaultShape
+	const { font, dash } = getDiagramDrawingStyle(readStudyPreferences()?.diagrams)
+	return {
+		...defaultShape,
+		isLocked: !complete,
+		props: {
+			...props,
+			...(props && 'font' in props ? { font } : {}),
+			...(props && 'dash' in props ? { dash } : {}),
+		},
+	}
 }
 
 type BaseShapeDefaults = Pick<TLShape, 'id' | 'isLocked' | 'opacity' | 'rotation' | 'meta'>

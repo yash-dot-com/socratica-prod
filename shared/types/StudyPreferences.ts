@@ -12,7 +12,7 @@ export const APPROACHES = [
 ] as const
 export const DIAGRAM_STYLES = [
 	{ id: 'sketch', label: 'Hand-drawn' },
-	{ id: 'clean', label: 'Clean lines' },
+	{ id: 'clean', label: 'Serif & dotted' },
 	{ id: 'color', label: 'Color-coded' },
 ] as const
 
@@ -22,6 +22,12 @@ export interface StudyPreferences {
 	diagrams: typeof DIAGRAM_STYLES[number]['id']
 }
 export const DEFAULT_STUDY_PREFERENCES: StudyPreferences = { level: 'flexible', approach: 'flexible', diagrams: 'clean' }
+
+export function getDiagramDrawingStyle(diagrams = DEFAULT_STUDY_PREFERENCES.diagrams) {
+	return diagrams === 'sketch'
+		? { font: 'draw', dash: 'draw' } as const
+		: { font: 'serif', dash: 'dotted' } as const
+}
 
 export function parseStudyPreferences(value: unknown): StudyPreferences | null {
 	if (!value || typeof value !== 'object') return null
@@ -47,8 +53,8 @@ const approachGuidance: Record<StudyPreferences['approach'], string> = {
 }
 const diagramGuidance: Record<StudyPreferences['diagrams'], string> = {
 	sketch: 'Use the hand-drawn font and sketch-style outlines where the shape supports them.',
-	clean: 'Use straight connectors, solid outlines and a sans-serif font where supported. Keep the palette mostly neutral and use one accent for the main relationship.',
-	color: 'Use up to two purposeful accent colors to group related parts. Pair each color with a label or position cue and keep its role consistent across steps.',
+	clean: 'Use straight connectors with the board’s dotted strokes and serif labels. Keep the palette mostly neutral and use one accent for the main relationship.',
+	color: 'Keep the board’s dotted strokes and serif labels. Use up to two purposeful accent colors to group related parts. Pair each color with a label or position cue and keep its role consistent across steps.',
 }
 
 export function studyGuidance(value: unknown): string[] {

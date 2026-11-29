@@ -16,9 +16,10 @@ function load(path, dependencies = {}) {
 }
 const provider = load('../worker/voice/provider.ts')
 const gnani = load('../worker/voice/gnani.ts')
-const { isVoiceLanguage, VOICE_LANGUAGES } = load('../shared/types/Voice.ts')
+const voiceTypes = load('../shared/types/Voice.ts')
+const { VOICE_LANGUAGES } = voiceTypes
 const { voice } = load('../worker/routes/voice.ts', {
-	'../../shared/types/Voice': { isVoiceLanguage }, '../voice/provider': provider, '../voice/gnani': gnani,
+	'../../shared/types/Voice': voiceTypes, '../voice/provider': provider, '../voice/gnani': gnani,
 })
 const key = 'private-test-key'
 const env = { SARVAM_API_KEY: key, GNANI_API_KEY: key }
@@ -186,16 +187,21 @@ function relay(t, upstreamStatus = 101) {
 	t.after(() => { server?.emit('close'); globalThis.fetch = originalFetch; globalThis.WebSocketPair = originalPair; globalThis.Response = originalResponse })
 	return { upstream, calls, server: () => server }
 }
-const request = (channel) => new Request(`https://socratica.test/api/voice?channel=${channel}&language=en-IN`,
+const request = (channel, language = 'en-IN') => new Request(`https://socratica.test/api/voice?channel=${channel}&language=${language}`,
 	{ headers: { Origin: 'https://socratica.test', Upgrade: 'websocket' } })
 
-test('Sarvam STT regression: same model, auto language, credentials, 50 ms frames and event passthrough', async (t) => {
+test('Sarvam STT uses the selected language and relays 50 ms frames and speech events', async (t) => {
 	const { upstream, calls, server } = relay(t)
-	assert.equal((await voice(request('stt'), env)).status, 101)
+	assert.equal((await voice(request('stt', 'hi-IN'), env)).status, 101)
 	const url = new URL(calls[0].url)
 	assert.equal(url.origin + url.pathname, 'https://api.sarvam.ai/speech-to-text-realtime/ws')
-	assert.equal(url.searchParams.get('model'), 'saaras:v3-realtime')
-	assert.equal(url.searchParams.get('language_code'), 'auto')
+	assert.equal(url.searchParams.get('model'), 'saaras:v4')
+	assert.equal(url.searchParams.get('stream_type'), 'balanced')
+	assert.equal(url.searchParams.get('threshold'), '0.5')
+	assert.equal(url.searchParams.get('silence_duration_ms'), '1000')
+	assert.equal(url.searchParams.get('min_speech_duration_ms'), '350')
+	assert.equal(url.searchParams.get('prefix_padding_ms'), '350')
+	assert.equal(url.searchParams.get('language_code'), 'hi-IN')
 	assert.equal(calls[0].options.headers['Api-Subscription-Key'], key)
 	const audio = { event: 'audio_input', audio: base64(new Uint8Array(1600)) }
 	server().emit('message', JSON.stringify(audio))
@@ -207,12 +213,13 @@ test('Sarvam STT regression: same model, auto language, credentials, 50 ms frame
 	}
 })
 
-test('Sarvam TTS regression: original config, text/flush and audio/final passthrough', async (t) => {
+test('Sarvam TTS uses the selected language and relays text, audio, and completion', async (t) => {
 	const { upstream, calls, server } = relay(t)
-	await voice(request('tts'), env)
-	assert.equal(new URL(calls[0].url).searchParams.get('model'), 'bulbul:v3')
+	await voice(request('tts', 'hi-IN'), env)
+	assert.equal(new URL(calls[0].url).searchParams.get('model'), 'bulbul:v4-flash')
 	const config = JSON.parse(upstream.sent[0])
-	assert.equal(config.data.speaker, 'shubh')
+	assert.equal(config.data.language_code, 'hi-IN')
+	assert.equal(config.data.speaker, 'ishita_hi_edtech')
 	assert.equal(config.data.speech_sample_rate, 24000)
 	for (const message of [{ type: 'text', data: { text: 'hello' } }, { type: 'flush' }]) {
 		server().emit('message', JSON.stringify(message))
@@ -224,6 +231,20 @@ test('Sarvam TTS regression: original config, text/flush and audio/final passthr
 	}
 	server().emit('close')
 	assert.equal(upstream.closed, true)
+})
+
+test('Sarvam preserves custom v3 voices and uses v3 for languages without a Flash persona', async (t) => {
+	const { upstream, calls, server } = relay(t)
+	for (const [language, options, speaker] of [
+		['ml-IN', env, 'shubh'],
+		['en-IN', { ...env, SARVAM_TTS_SPEAKER: 'aditya' }, 'aditya'],
+		['en-IN', { ...env, SARVAM_TTS_MODEL: 'bulbul:v3' }, 'shubh'],
+	]) {
+		await voice(request('tts', language), options)
+		assert.equal(new URL(calls.at(-1).url).searchParams.get('model'), 'bulbul:v3')
+		assert.equal(JSON.parse(upstream.sent.at(-1)).data.speaker, speaker)
+		server().emit('close')
+	}
 })
 
 test('Gnani route readiness, private credentials and connection cleanup', async (t) => {
@@ -284,7 +305,7 @@ test('existing playback consumes Gnani WAV, waits for audio drain, orders segmen
 			return { duration: count / rate, getChannelData: () => samples }
 		},
 		createBufferSource() {
-			const source = { connect() {}, disconnect() {}, start() {}, stop() { this.stopped = true } }
+			const source = { connect() {}, disconnect() {}, start(at) { this.startedAt = at }, stop() { this.stopped = true } }
 			sources.push(source)
 			return source
 		},
@@ -295,6 +316,7 @@ test('existing playback consumes Gnani WAV, waits for audio drain, orders segmen
 	await new Promise(setImmediate)
 	assert.equal(requests.length, 1)
 	assert.equal(finished, false)
+	assert.equal(sources[0].startedAt, 0.4)
 	assert.deepEqual([...sources[0].buffer.getChannelData(0)], [0.5, -0.5])
 	sources[0].onended()
 	await new Promise(setImmediate)

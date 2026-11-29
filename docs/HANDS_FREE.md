@@ -1,6 +1,6 @@
 # Optional hands-free mode
 
-Start hands-free in the chat panel, allow microphone access, then ask a question. The existing chat composer, pen, native math shapes, board references and manual lesson controls remain available. Starting voice does not automatically replay an existing lesson; ask to continue it. Ending voice pauses the lesson at its current position and releases the microphone. The existing browser Read aloud preference is preserved.
+Select **Talk**, allow microphone access, then ask a question. If the Mac app asks for a speech key, add it under **Local connections → Voice**. The board, text input, and lesson controls remain available. Starting voice does not automatically replay an existing lesson; ask to continue it. Ending voice pauses the lesson at its current position and releases the microphone.
 
 ## Server configuration
 
@@ -16,9 +16,9 @@ Optional Worker variables:
 | --- | --- |
 | `VOICE_STT_PROVIDER` | `sarvam` |
 | `VOICE_TTS_PROVIDER` | `sarvam` |
-| `SARVAM_STT_MODEL` | `saaras:v3-realtime` |
-| `SARVAM_TTS_MODEL` | `bulbul:v3` |
-| `SARVAM_TTS_SPEAKER` | `shubh` for Bulbul v3; provider default for other models |
+| `SARVAM_STT_MODEL` | `saaras:v4` |
+| `SARVAM_TTS_MODEL` | `bulbul:v4-flash` where supported, `bulbul:v3` for Malayalam or when a custom speaker is set without a model |
+| `SARVAM_TTS_SPEAKER` | A language-matched persona for Bulbul v4 Flash; `shubh` for Bulbul v3 |
 | `GNANI_STT_MODEL` | `prisma-v2.5`; also accepts `prisma-v3.0` |
 | `GNANI_TTS_VOICE` | A Timbre v2.5 voice matched to the selected UI language |
 
@@ -28,7 +28,7 @@ An alternate TTS model must accept the streaming PCM configuration and use a com
 
 All Gnani protocol translation lives in `worker/voice/gnani.ts`; provider validation lives in `worker/voice/provider.ts`. The Sarvam route retains its existing WebSocket relay, models, settings, packets and events. No browser, reasoning, agent, drawing or canvas changes are needed.
 
-- Prisma v2.5/v3.0 use the official `wss://api.vachana.ai/stt/v3/stream` API with `x-api-key-id`, model and language headers. Gnani uses the selected UI language for recognition, unlike Sarvam's automatic input-language detection. The Worker waits for `connected`, translates `speech_start` to `vad.speech_start` and `transcript` to `transcript.final`. The documented API does not emit partial transcripts; Gnani captions therefore show completed segments. `processing` is an end-of-speech acknowledgment, not a partial transcript.
+- Prisma v2.5/v3.0 use the official `wss://api.vachana.ai/stt/v3/stream` API with `x-api-key-id`, model and language headers. The Worker waits for `connected`, translates `speech_start` to `vad.speech_start` and `transcript` to `transcript.final`. The documented API does not emit partial transcripts; Gnani captions therefore show completed segments. `processing` is an end-of-speech acknowledgment, not a partial transcript.
 - Browser capture remains 16 kHz mono PCM16 in 50 ms / 1,600-byte packets. Only Gnani's Worker adapter reframes these into binary 32 ms / 1,024-byte frames, paced by a timer rather than sent in bursts. The queue is bounded to 200 ms and stale/backlogged audio fails the socket so the existing microphone recovery can reconnect. Reframing adds buffering latency; timer delivery depends on Worker scheduling. Closing or reconnecting discards the old queue.
 - Timbre v2.5 uses `wss://api.vachana.ai/api/v1/tts`. Each flushed text segment becomes one synthesis request, requesting raw 24 kHz mono PCM16. Ordered chunks are aggregated into a single valid WAV, followed by the existing playback-complete protocol event. This checkout's playback implementation is named `SarvamSpeaker`, rather than `AudioPlayback`; it already supports WAV and remains unchanged. Its segment ordering, cancellation, retries, language selection and actual playback-drain checks still apply. Closing during synthesis discards buffered audio and prevents late playback.
 - Default voices: English Kaveri, Hindi Nalini, Marathi Zahira, Tamil Asmita, Telugu Suhana, Kannada Saanvi, Malayalam Reshma, Bengali Kirra, Gujarati Falak, Punjabi Mehuli. `GNANI_TTS_VOICE` overrides all languages; choose a compatible Timbre v2.5 voice for the language you use. Timbre v3.0 is outside this adapter's scope.
@@ -40,11 +40,11 @@ Regression checks: `npx tsc --noEmit`, `node --test tests/*.test.mjs`, and `npm 
 ## Interaction loop
 
 - Native AudioWorklet capture sends 16 kHz mono PCM16 packets every 50 ms to a same-origin Worker WebSocket relay. Browser echo cancellation and noise suppression are requested.
-- Sarvam performs automatic input-language detection, streaming partial transcripts and VAD endpointing. Silence is configured to 800 ms to allow pauses while a child speaks. The language menu selects the spoken response language.
-- Partial transcripts appear as captions. Only a final transcript enters the existing agent and chat history. No audio is persisted by the app.
+- **Tools → Spoken language** sets the language for speech recognition, new spoken tutor replies, and synthesis. Sarvam uses the selected language instead of automatic detection. The choice is saved on this device; end an active voice session before switching. Sarvam uses its balanced streaming mode with a full second of silence to tolerate brief pauses.
+- Dictation appears in the editable composer as it is recognized. Finalized speech starts a three-second countdown on Send. Touching or editing the draft cancels the countdown so you can send it manually. No audio is persisted by the app.
 - Short, complete agent messages go to streaming Sarvam TTS as they arrive; reasoning and board actions retain the existing pipeline. The model receives voice-specific instructions only while an unmuted voice session is active.
 - The existing lesson player draws each step before narration. Sarvam replaces the optional narrator for the active session. Advancement waits for all scheduled audio to finish, rather than merely waiting for the provider's generation-complete event. Lesson questions wait for a learner answer.
-- Local sustained audio and Sarvam speech-start/partial events interrupt playback. The app stops scheduled audio sources, closes obsolete TTS connections, cancels the agent request and pauses the lesson. A final new utterance starts the next turn. The model handles clarification, continuation and answers; there is no transcript keyword router.
+- Speech-start and partial transcripts don't pause narration. A final transcript interrupts playback and holds the lesson before the new question is submitted. Multiword matches to recent narration are filtered as likely speaker echo. The model handles clarification, continuation and answers; there is no transcript keyword router.
 - Mute releases the STT connection and disables microphone tracks, while preserving the session UI. Unmute creates a fresh STT connection so old buffered speech cannot become a new question. End, notebook disposal, microphone loss and page exit release audio resources. Errors pause voice and show a restart message.
 
 There are no added dependencies. Every session owns its relay sockets and browser audio resources; keys and transport validation live in the Worker. Sockets have a 30-minute maximum lifetime; restart hands-free after the session ends. Existing authentication/deployment infrastructure is unchanged.
@@ -77,7 +77,7 @@ Voice and lesson playback share the existing composer. Start voice to speak or t
 
 New lessons record operation checkpoints. Restart reuses existing drawing objects and reveals them in sequence; it does not duplicate equation rows. Lessons saved before operation checkpoints existed retain their normal resume/next controls, with restart unavailable. New preparation checkpoints save only whole validated steps, excluding the potentially incomplete final streamed step. If interrupted, the model receives the checkpoint and original goal; completing the plan regenerates the unfinished step rather than attempting to continue broken JSON.
 
-Microphone capture now bounds its pending worklet packets to 200 ms and timestamps them. Old or missing audio triggers a fresh STT connection and a repeat-question notice. It is never flushed as a delayed question. Automatic recovery has a bounded retry count. Voice errors and ending voice release audio resources and hold lesson playback without cancelling model preparation. A finalized utterance waits 400 ms for another speech segment before submission. Local audio onset can extend that window before the speech provider reports a new segment. There is no transcript keyword matching.
+Microphone capture bounds its pending worklet packets to 200 ms and timestamps them. Stale packets are discarded rather than replayed or treated as a disconnected microphone. Recognition transport failures trigger bounded reconnection without stopping narration; a partial transcript that never finishes is not sent to the tutor. If you keep speaking during the countdown, the timer waits for the next finalized segment.
 
 Browser console `[voice]` events carry a question ID and timestamps for queued questions, agent activity and first audio scheduling. Worker terminal `[voice]` events use the same question ID for model start, first action and stream end/cancellation. The events do not log audio or transcript contents. Inspect both logs when investigating latency; audio scheduled is not proof that sound was heard.
 
