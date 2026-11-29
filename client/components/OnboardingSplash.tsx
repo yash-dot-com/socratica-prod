@@ -27,10 +27,10 @@ const figures = {
 		</g>
 		<circle cx="60" cy="60" r="45" />
 	</>,
-	ring: <>
-		<ellipse cx="60" cy="53" rx="44" ry="20" />
-		<ellipse cx="60" cy="53" rx="24" ry="11" />
-		<path d="M16 53V58A44 20 0 0 0 104 58V53 M36.6 55.5A24 11 0 0 1 83.4 55.5" />
+	parabola: <>
+		<path className="surface-line" d="M12 66H105l-5-3 M105 66l-5 3 M60 98V13l-3 5 M60 13l3 5" />
+		<path d="M22 25Q60 139 98 25" />
+		<g className="axis-letters"><text x="105" y="79">x</text><text x="68" y="17">y</text></g>
 	</>,
 	axes: <>
 		<path d="M59 63V17m-3.5 7L59 17l3.5 7 M59 63l43 11.3m-6-5.2 6 5.2-7.7 1.4 M59 63L30 79.8l4.3-6.5 M30 79.8l7.8-.5" />
@@ -42,7 +42,7 @@ const positions = [
 	{ figure: 'cone', x: 20, y: 26, size: 12, tilt: 9 },
 	{ figure: 'sphere', x: 54, y: 15, size: 9, tilt: 18 },
 	{ figure: 'cube', x: 83, y: 32, size: 11, tilt: -12 },
-	{ figure: 'ring', x: 15, y: 70, size: 10, tilt: -24 },
+	{ figure: 'parabola', x: 15, y: 70, size: 10, tilt: 0 },
 	{ figure: 'octahedron', x: 44, y: 84, size: 9, tilt: -5 },
 	{ figure: 'axes', x: 78, y: 71, size: 10, tilt: -6 },
 ] as const
