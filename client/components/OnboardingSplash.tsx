@@ -48,6 +48,15 @@ const figures = {
 		<path className="hidden-edge" d="M15 73A45 17.6 0 0 1 105 73" />
 		<path d="M15 73A45 45 0 0 1 105 73A45 17.6 0 0 1 15 73Z" />
 	</>,
+	ring: <>
+		<ellipse cx="60" cy="53" rx="44" ry="20" />
+		<ellipse cx="60" cy="53" rx="24" ry="11" />
+		<path d="M16 53V58A44 20 0 0 0 104 58V53 M36.6 55.5A24 11 0 0 1 83.4 55.5" />
+	</>,
+	tetrahedron: <>
+		<path className="hidden-edge" d="M16 77L102 66" />
+		<path d="M53 16L102 66L70 99L16 77Z M53 16L70 99" />
+	</>,
 	axes: <>
 		<path d="M59 63V17m-3.5 7L59 17l3.5 7 M59 63l43 11.3m-6-5.2 6 5.2-7.7 1.4 M59 63L30 79.8l4.3-6.5 M30 79.8l7.8-.5" />
 		<g className="axis-letters"><text x="56" y="12">z</text><text x="106" y="80">x</text><text x="20" y="89">y</text></g>
@@ -65,6 +74,8 @@ const positions = [
 	{ figure: 'octahedron', x: 39, y: 91, size: 8, tilt: -5 },
 	{ figure: 'hemisphere', x: 55, y: 79, size: 9, tilt: -15 },
 	{ figure: 'prism', x: 75, y: 83, size: 13, tilt: 11 },
+	{ figure: 'ring', x: 6, y: 85, size: 8, tilt: -24 },
+	{ figure: 'tetrahedron', x: 21, y: 94, size: 6, tilt: 10 },
 ] as const
 
 export function OnboardingSplash({ onStart }: { onStart(): void }) {
@@ -73,7 +84,7 @@ export function OnboardingSplash({ onStart }: { onStart(): void }) {
 		<div className="onboarding-figures" aria-hidden="true">
 			{positions.map(({ figure, x, y, size, tilt }, index) => (
 				<svg key={figure} viewBox="0 0 120 120" focusable="false" style={{
-					left: x + '%', top: y + '%', width: `clamp(64px, ${size}vw, min(22vh, 208px))`,
+					left: x + '%', top: y + '%', width: `clamp(min(64px, ${2 * size}vw), ${size}vw, min(22vh, 208px))`,
 					animationDelay: -index * 1.7 + 's', animationDuration: (7 + index % 4) + 's',
 				}}>
 					<g transform={`rotate(${tilt} 60 60)`}>{figures[figure]}</g>
