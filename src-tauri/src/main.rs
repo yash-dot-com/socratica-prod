@@ -109,7 +109,20 @@ fn main() {
             let mut startup = config.clone();
             startup.url = WebviewUrl::CustomProtocol("socratica-start://localhost/".parse()?);
             let unavailable = "socratica-start://localhost/unavailable".parse::<tauri::Url>()?;
-            let window = WebviewWindowBuilder::from_config(app, &startup)?.build()?;
+            let window = WebviewWindowBuilder::from_config(app, &startup)?
+                .on_new_window(|url, _features| {
+                    if cfg!(target_os = "macos") && url.as_str() == "https://www.tldraw.com/" {
+                        thread::spawn(move || {
+                            if let Err(error) =
+                                Command::new("/usr/bin/open").arg(url.as_str()).status()
+                            {
+                                eprintln!("Socratica could not open tldraw: {error}");
+                            }
+                        });
+                    }
+                    tauri::webview::NewWindowResponse::Deny
+                })
+                .build()?;
             thread::spawn(move || {
                 let result = DesktopRuntime::start(&resources, &data);
                 let state = window.state::<Mutex<Launch>>();

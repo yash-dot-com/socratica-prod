@@ -1,5 +1,6 @@
 import { useRef } from 'react'
-import { Button } from './ui/button'
+import { cn } from 'cn'
+import { Button, buttonVariants } from './ui/button'
 import { DialogContent, DialogTitle } from './ui/dialog'
 
 import './onboarding.css'
@@ -46,7 +47,7 @@ const positions = [
 	{ figure: 'cube', x: 83, y: 32, size: 11, tilt: -12 },
 	{ figure: 'parabola', x: 15, y: 70, size: 10, tilt: 0 },
 	{ figure: 'cylinder', x: 44, y: 84, size: 9, tilt: -5 },
-	{ figure: 'axes', x: 78, y: 60, size: 10, tilt: -6 },
+	{ figure: 'axes', x: 78, y: 71, size: 10, tilt: -6 },
 ] as const
 
 export function OnboardingSplash({ onStart }: { onStart(): void }) {
@@ -65,7 +66,13 @@ export function OnboardingSplash({ onStart }: { onStart(): void }) {
 		<div className="onboarding-brand">
 			<DialogTitle tabIndex={-1} ref={title}>Socratica</DialogTitle>
 			<p className="onboarding-credit">powered by tldraw</p>
+			<div className="onboarding-splash-actions">
+				<Button className="onboarding-start" onClick={onStart}>Get started</Button>
+				<a className={cn(buttonVariants({ variant: 'outline' }), 'no-underline')} data-button-variant="outline"
+					href="https://www.tldraw.com/" target="_blank" rel="noreferrer">
+					Check out tldraw
+				</a>
+			</div>
 		</div>
-		<Button className="onboarding-start" onClick={onStart}>Get started</Button>
 	</DialogContent>
 }

@@ -37,7 +37,7 @@
 .onboarding-figures .surface-line { opacity: .8; stroke-width: 1.1; }
 .onboarding-figures .hidden-edge { opacity: .65; stroke-width: 1; stroke-dasharray: 2 4; }
 .onboarding-figures .axis-letters { fill: currentColor; stroke: none; font: italic 11px Georgia, serif; }
-.onboarding-brand { position: relative; text-align: center; }
+.onboarding-brand { position: relative; padding-inline: var(--space-16); text-align: center; }
 .onboarding-credit {
 	margin: var(--space-8) 0 0;
 	color: #eee;
@@ -50,12 +50,16 @@
 	letter-spacing: -.025em;
 	outline: none;
 }
+.onboarding-splash-actions {
+	display: flex;
+	flex-wrap: wrap;
+	justify-content: center;
+	gap: calc(3 * var(--space-4));
+	margin-top: calc(6 * var(--space-4));
+}
 .onboarding-start {
-	position: absolute;
 	--primary: #0669d6;
 	--primary-foreground: #fff;
-	right: calc((100% - min(100%, var(--onboarding-page-width))) / 2 + var(--onboarding-right-padding));
-	bottom: var(--onboarding-actions-inset);
 }
 @keyframes onboarding-drift {
 	0%, 100% { transform: translate(0, calc(-1 * var(--drift-y))) rotate(-4deg); }
