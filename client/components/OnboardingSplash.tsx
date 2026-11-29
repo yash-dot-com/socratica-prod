@@ -15,8 +15,10 @@ const figures = {
 		<path className="hidden-edge" d="M19.9 79.4A41 16 0 0 1 100.1 79.4" />
 		<path d="M60 12L19.9 79.4A41 16 0 1 0 100.1 79.4Z" />
 	</>,
-	octahedron: <>
-		<path d="M60 15L105 58L60 105L15 62Z M15 62L68 71L105 58 M60 15L68 71L60 105" />
+	cylinder: <>
+		<path className="hidden-edge" d="M25 85A35 13.7 0 0 1 95 85" />
+		<path d="M25 35V85A35 13.7 0 0 0 95 85V35" />
+		<ellipse cx="60" cy="35" rx="35" ry="13.7" />
 	</>,
 	sphere: <>
 		<path className="hidden-edge" d="M15 60A45 17.6 0 0 1 105 60" />
@@ -43,7 +45,7 @@ const positions = [
 	{ figure: 'sphere', x: 54, y: 15, size: 9, tilt: 18 },
 	{ figure: 'cube', x: 83, y: 32, size: 11, tilt: -12 },
 	{ figure: 'parabola', x: 15, y: 70, size: 10, tilt: 0 },
-	{ figure: 'octahedron', x: 44, y: 84, size: 9, tilt: -5 },
+	{ figure: 'cylinder', x: 44, y: 84, size: 9, tilt: -5 },
 	{ figure: 'axes', x: 78, y: 71, size: 10, tilt: -6 },
 ] as const
 
