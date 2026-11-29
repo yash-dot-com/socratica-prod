@@ -5,7 +5,7 @@ import { APPROACHES, DEFAULT_STUDY_PREFERENCES, DIAGRAM_STYLES, LEVELS, type Stu
 import type { Appearance } from '../appearance'
 import { getAgentModelDefinition, type AgentModelName } from '../../shared/models'
 import { type ConnectionStatus } from './TutorOptions'
-import { DevelopmentApiSetup, TutorConnection, VoiceConnection, type TutorConnectionView } from './LocalConnections'
+import { DevelopmentApiSetup, TutorConnection, TutorConnectionLoading, VoiceConnection, type TutorConnectionView } from './LocalConnections'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from './ui/tabs'
 import { OnboardingSplash } from './OnboardingSplash'
 import { Button, buttonVariants } from './ui/button'
@@ -163,6 +163,8 @@ const connectionChoices = [
 function OnboardingConnection({ model, status, onUseModel, onChange, checking, failed, refresh, voice }: TutorSetupProps & { voice: boolean }) {
 	const provider = getAgentModelDefinition(model).provider
 	const [view, setView] = useState<TutorConnectionView>(provider === 'codex' || provider === 'claude-code' ? provider : 'tutor-api')
+	const cliLabel = connectionChoices.find(choice => choice.id === view && choice.id !== 'tutor-api')?.label
+	const loadingTutor = checking && !voice && (cliLabel || !status)
 	const content = import.meta.env.MODE !== 'desktop'
 		? voice ? <DevelopmentApiSetup voice /> : <WebSetupGuide view={view} />
 		: <>
@@ -170,8 +172,9 @@ function OnboardingConnection({ model, status, onUseModel, onChange, checking, f
 				<p role="alert">Couldn’t check local connections.</p>
 				<Button variant="outline" onClick={refresh}>Retry</Button>
 			</div>}
-			{checking && !status && <p role="status">Checking local connections…</p>}
-			{status && (voice ? <VoiceConnection settings={status} onChange={onChange} />
+			{loadingTutor && <TutorConnectionLoading message={cliLabel ? `Looking for ${cliLabel}…` : 'Checking local connections…'} />}
+			{voice && checking && !status && <p role="status">Checking local connections…</p>}
+			{status && !loadingTutor && (voice ? <VoiceConnection settings={status} onChange={onChange} />
 				: <TutorConnection view={view} settings={status} model={model} onChange={onChange}
 					onUseModel={onUseModel} checking={checking} refresh={refresh} selectCodexOnSignIn={false} enableApiSelection />)}
 		</>

@@ -8,6 +8,7 @@ import { ArrowDown01Icon, InformationCircleIcon } from '@hugeicons/core-free-ico
 import { HugeiconsIcon } from '@hugeicons/react'
 import { DropdownMenu, DropdownMenuContent, DropdownMenuRadioGroup, DropdownMenuRadioItem, DropdownMenuTrigger } from './ui/dropdown-menu'
 import { Popover, PopoverContent, PopoverTrigger } from './ui/popover'
+import { Skeleton } from './ui/skeleton'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from './ui/tabs'
 import { Textarea } from './ui/textarea'
 import { ComposerChoiceMark } from './ComposerMenu'
@@ -209,6 +210,16 @@ export function VoiceConnection({ settings, onChange, provider }: {
 		settings={settings} onChange={onChange} />
 }
 
+export function TutorConnectionLoading({ message }: { message: string }) {
+	return <div className="connection-stack" role="status">
+		<p className={note}>{message}</p>
+		<div className="connection-stack" aria-hidden="true">
+			<Skeleton className="h-2.5 w-48 max-w-full bg-border motion-reduce:animate-none" />
+			<Skeleton className="h-6 w-24 rounded-full bg-border motion-reduce:animate-none" />
+		</div>
+	</div>
+}
+
 export function TutorConnection({ settings, model, view, onUseModel, onChange, checking, refresh, selectCodexOnSignIn = true, enableApiSelection }: {
 	settings: Connections; model: AgentModelName; view: TutorConnectionView; onUseModel(model: AgentModelName): void
 	onChange(status: Connections): void; checking: boolean; refresh(): void; selectCodexOnSignIn?: boolean; enableApiSelection?: boolean
@@ -305,6 +316,7 @@ function CodexConnection({ onUse, selectOnSignIn, children }: { onUse(): void; s
 		return () => pending.current?.abort()
 	}, [action])
 
+	if (busy === 'checking') return <TutorConnectionLoading message="Checking Codex sign-in…" />
 	if (signedIn && !busy) return children
 
 	if (failure) return <div className={actions}>
@@ -323,7 +335,7 @@ function CodexConnection({ onUse, selectOnSignIn, children }: { onUse(): void; s
 	</div>
 
 	return <>
-		<p className={note} role="status">{busy ? busy === 'opening' ? 'Opening sign-in in your browser…' : 'Checking the Codex CLI account…'
+		<p className={note} role="status">{busy === 'opening' ? 'Opening sign-in in your browser…'
 			: opened ? 'Finish signing in in your browser, then check sign-in here.'
 			: 'Connect your ChatGPT account to use Codex.'}</p>
 		{!busy && <div className={actions}>
