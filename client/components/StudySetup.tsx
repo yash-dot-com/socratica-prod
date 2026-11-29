@@ -5,7 +5,7 @@ import { APPROACHES, DEFAULT_STUDY_PREFERENCES, DIAGRAM_STYLES, LEVELS, type Stu
 import type { Appearance } from '../appearance'
 import { getAgentModelDefinition, type AgentModelName } from '../../shared/models'
 import { type ConnectionStatus } from './TutorOptions'
-import { DevelopmentApiSetup, TutorConnection, type TutorConnectionView } from './LocalConnections'
+import { DevelopmentApiSetup, TutorConnection, VoiceConnection, type TutorConnectionView } from './LocalConnections'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from './ui/tabs'
 import { OnboardingSplash } from './OnboardingSplash'
 import { Button, buttonVariants } from './ui/button'
@@ -125,7 +125,8 @@ function StudyQuestions({ onFinish, onBack, ...tutor }: TutorSetupProps & { onFi
 	const [draft, setDraft] = useState(DEFAULT_STUDY_PREFERENCES)
 	const title = useRef<HTMLHeadingElement>(null)
 	const question = questions[step]
-	const last = step === questions.length
+	const connection = step >= questions.length
+	const last = step === questions.length + 1
 	useEffect(() => { title.current?.focus() }, [step])
 
 	return <DialogContent className="app-ui onboarding-screen onboarding-questions" showCloseButton={false} initialFocus={title}>
@@ -135,10 +136,10 @@ function StudyQuestions({ onFinish, onBack, ...tutor }: TutorSetupProps & { onFi
 				<Button variant="ghost" onClick={onFinish}>Skip setup</Button>
 			</header>
 			<div className="onboarding-form">
-				<div className="onboarding-question" key={last ? 'connection' : question.key}>
-					<p className="onboarding-progress">Step {step + 1} of {questions.length + 1}</p>
-					<DialogTitle id="onboarding-question-title" tabIndex={-1} ref={title}>{last ? 'Connect your tutor' : question.title}</DialogTitle>
-					{last ? <OnboardingTutor {...tutor} /> : <RadioGroup className="onboarding-options" aria-labelledby="onboarding-question-title"
+				<div className="onboarding-question" key={last ? 'voice' : connection ? 'tutor' : question.key}>
+					<p className="onboarding-progress">Step {step + 1} of {questions.length + 2}</p>
+					<DialogTitle id="onboarding-question-title" tabIndex={-1} ref={title}>{last ? 'Set up voice' : connection ? 'Connect your tutor' : question.title}</DialogTitle>
+					{connection ? <OnboardingConnection {...tutor} voice={last} /> : <RadioGroup className="onboarding-options" aria-labelledby="onboarding-question-title"
 						name={question.key} value={draft[question.key]} onValueChange={value => setDraft({ ...draft, [question.key]: value })}>
 						{question.options.map(option => <label key={option.id} className={buttonVariants({
 							variant: draft[question.key] === option.id ? 'secondary' : 'outline', size: 'sm',
@@ -160,24 +161,27 @@ const connectionChoices = [
 	{ id: 'tutor-api', label: 'API key' },
 ] as const
 
-function OnboardingTutor({ model, status, onUseModel, onChange, checking, failed, refresh }: TutorSetupProps) {
+function OnboardingConnection({ model, status, onUseModel, onChange, checking, failed, refresh, voice }: TutorSetupProps & { voice: boolean }) {
 	const provider = getAgentModelDefinition(model).provider
 	const [view, setView] = useState<TutorConnectionView>(provider === 'codex' || provider === 'claude-code' ? provider : 'tutor-api')
+	const content = import.meta.env.MODE !== 'desktop'
+		? voice ? <DevelopmentApiSetup voice /> : <WebSetupGuide view={view} />
+		: <>
+			{failed && <div className="flex items-center gap-2">
+				<p role="alert">Couldn’t check local connections.</p>
+				<Button variant="outline" onClick={refresh}>Retry</Button>
+			</div>}
+			{checking && !status && <p role="status">Checking local connections…</p>}
+			{status && (voice ? <VoiceConnection settings={status} onChange={onChange} />
+				: <TutorConnection view={view} settings={status} model={model} onChange={onChange}
+					onUseModel={onUseModel} checking={checking} refresh={refresh} selectCodexOnSignIn={false} enableApiSelection />)}
+		</>
+	if (voice) return content
 	return <Tabs value={view} onValueChange={setView}>
 		<TabsList aria-label="Tutor connection">
 			{connectionChoices.map(choice => <TabsTrigger value={choice.id} key={choice.id}>{choice.label}</TabsTrigger>)}
 		</TabsList>
-		<TabsContent key={view} value={view} className="pt-2">
-			{import.meta.env.MODE !== 'desktop' ? <WebSetupGuide view={view} /> : <>
-				{failed && <div className="flex items-center gap-2">
-					<p role="alert">Couldn’t check local connections.</p>
-					<Button variant="outline" onClick={refresh}>Retry</Button>
-				</div>}
-				{checking && !status && <p role="status">Checking local connections…</p>}
-				{status && <TutorConnection view={view} settings={status} model={model} onChange={onChange}
-					onUseModel={onUseModel} checking={checking} refresh={refresh} selectCodexOnSignIn={false} enableApiSelection />}
-			</>}
-		</TabsContent>
+		<TabsContent key={view} value={view} className="pt-2">{content}</TabsContent>
 	</Tabs>
 }
 

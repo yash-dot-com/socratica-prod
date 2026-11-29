@@ -179,12 +179,8 @@ export function LocalConnections({ onUseResult, onStatusChange, setup, model, on
 								onChange={updateStatus} checking={checking} refresh={settingsTools.refresh} selectCodexOnSignIn={setup === 'select-codex'} />
 						</TabsContent>}
 						<TabsContent value="voice">
-							<ConnectionSection title="Voice providers">
-								<p className={note}>The configured speech provider receives audio to transcribe what you say, or the tutor’s reply text to read it aloud.</p>
-								<p className={note}>{settings.missingSpeech?.length ? `Missing voice API ${settings.missingSpeech.length === 1 ? 'key' : 'keys'}: ${settings.missingSpeech.map(id => providers[id].label).join(' and ')}.` : 'No configured voice provider is missing a key.'}</p>
-								<ProviderKeyForm choices={['sarvam', 'gnani']} provider={setup === 'gnani' ? 'gnani' : setup === 'sarvam' ? 'sarvam' : settings.missingSpeech?.[0] ?? 'sarvam'}
-									settings={settings} onChange={updateStatus} />
-							</ConnectionSection>
+							<VoiceConnection settings={settings} onChange={updateStatus}
+								provider={setup === 'sarvam' || setup === 'gnani' ? setup : undefined} />
 						</TabsContent>
 						<TabsContent value="mcp">
 							<McpConnection settings={settings} onUseResult={onUseResult} onAdd={serversSaved} {...settingsTools} />
@@ -194,6 +190,17 @@ export function LocalConnections({ onUseResult, onStatusChange, setup, model, on
 			</Tabs>
 		</DialogContent>
 	</Dialog>
+}
+
+export function VoiceConnection({ settings, onChange, provider }: {
+	settings: Connections; onChange(status: Connections): void; provider?: 'sarvam' | 'gnani'
+}) {
+	return <ConnectionSection title="Voice providers">
+		<p className={note}>The configured speech provider receives audio to transcribe what you say, or the tutor’s reply text to read it aloud.</p>
+		<p className={note}>{settings.missingSpeech?.length ? `Missing voice API ${settings.missingSpeech.length === 1 ? 'key' : 'keys'}: ${settings.missingSpeech.map(id => providers[id].label).join(' and ')}.` : 'No configured voice provider is missing a key.'}</p>
+		<ProviderKeyForm choices={['sarvam', 'gnani']} provider={provider ?? settings.missingSpeech?.[0] ?? 'sarvam'}
+			settings={settings} onChange={onChange} />
+	</ConnectionSection>
 }
 
 export function TutorConnection({ settings, model, view, onUseModel, onChange, checking, refresh, selectCodexOnSignIn = true, enableApiSelection }: {
@@ -307,14 +314,15 @@ function CodexConnection({ onUse, selectOnSignIn, children }: { onUse(): void; s
 	</>
 }
 
-export function DevelopmentApiSetup() {
-	const [provider, setProvider] = useState<keyof typeof tutorModels>('openai')
+export function DevelopmentApiSetup({ voice = false }: { voice?: boolean }) {
+	const choices: Provider[] = voice ? ['sarvam', 'gnani'] : ['openai', 'anthropic', 'google']
+	const [provider, setProvider] = useState<Provider>(choices[0])
 	const info = providers[provider]
 	return <div className="connection-stack">
-		<ConnectionChoice<keyof typeof tutorModels> title="API provider" value={provider} options={['openai', 'anthropic', 'google'] as const} disabled={false}
+		<ConnectionChoice<Provider> title={voice ? 'Voice provider' : 'API provider'} value={provider} options={choices} disabled={false}
 			optionLabel={id => providers[id].label} onChange={setProvider} />
 		<p className={note}>Set <code>{info.variable}</code> in <code>.dev.vars</code> and restart the development server.</p>
-		<ExternalLink href={info.url}>Get {info.label === 'Google' ? 'a' : 'an'} {info.label} API key</ExternalLink>
+		{'url' in info && <ExternalLink href={info.url}>Get {provider === 'anthropic' || provider === 'openai' ? 'an' : 'a'} {info.label} API key</ExternalLink>}
 	</div>
 }
 
