@@ -306,6 +306,8 @@
 :is([aria-pressed=true], [aria-checked=true]) > .composer-choice-mark { visibility: visible; }
 .lesson-inline { display: grid; gap: var(--space-8); min-width: 0; }
 .lesson-row { display: flex; align-items: center; flex-wrap: wrap; gap: var(--space-8); }
+.lesson-row > .confirm-action { display: contents; }
+.lesson-row > .confirm-action > .confirm-action-panel { flex-basis: 100%; min-width: 0; }
 .lesson-row .lesson-summary {
 	flex: 1 1 14ch;
 	min-height: var(--size-32);
@@ -367,7 +369,7 @@
 .chat-panel [data-slot=trace-line] { font-size: var(--chat-font-detail); line-height: 1.5; }
 .lesson-inline [data-slot=trace-line][data-status=pending] { opacity: 1; }
 .lesson-outline > [data-slot=trace-collapsible-content] { height: auto; overflow: visible; transition: none; }
-.lesson-row > [data-slot=button] { min-height: var(--size-32); }
+.lesson-row > [data-slot=button], .lesson-row > .confirm-action > [data-slot=button] { min-height: var(--size-32); }
 .lesson-inline [data-slot=trace-collapsible-trigger]:focus-visible { outline: 2px solid var(--ring); outline-offset: 2px; }
 .lesson-actions { display: flex; align-items: center; flex-wrap: wrap; gap: var(--space-8); }
 .lesson-restart-layer {

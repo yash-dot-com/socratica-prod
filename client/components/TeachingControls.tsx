@@ -107,21 +107,6 @@ export function TeachingControls({ focusComposer }: { focusComposer(): void }) {
 				</Button>}
 				{lesson && !finishing && <Button type="button" variant="outline" size="sm"
 					onClick={() => run(() => { agent.teaching.stop(); focusComposer() })}>End lesson</Button>}
-			</>}>
-			<Trace>
-				{steps.map((item, position) => <QueueStep key={item.id} title={item.intent}
-					question={position === index ? question : undefined}
-					status={position < index || position === index && lesson?.phase === 'done' ? 'done'
-						: !lesson || position !== index || starting ? 'pending' : playing ? 'running' : 'current'} />)}
-			</Trace>
-			<div className="lesson-actions">
-				{question && <Button type="button" variant="outline" size="sm" disabled={generating} onClick={() => run(() => { agent.teaching.next(); focusComposer() })}>Skip question</Button>}
-				{lesson && <>
-					<RestartLessonDialog disabled={generating || !agent.teaching.canRestart()}
-						onRestart={() => run(() => agent.teaching.restart())} />
-					<Button type="button" variant="outline" size="sm" disabled={voice} aria-pressed={readAloud}
-						onClick={() => run(() => agent.teaching.setReadAloud(!readAloud))}>Read aloud<HugeiconsIcon data-icon="inline-end" aria-hidden="true" icon={readAloud ? Tick02Icon : VolumeHighIcon} /></Button>
-				</>}
 				{draft && <ConfirmAction label="Discard plan" keepLabel="Keep plan" disabled={generating && !preparing}
 					description={preparing ? 'This stops generation and deletes the unfinished plan. A new plan will need to be generated.'
 						: 'This deletes the saved draft. A new plan will need to be generated.'}
@@ -130,7 +115,20 @@ export function TeachingControls({ focusComposer }: { focusComposer(): void }) {
 						agent.teaching.discardDraft()
 						focusComposer()
 					})} />}
-			</div>
+			</>}>
+			<Trace>
+				{steps.map((item, position) => <QueueStep key={item.id} title={item.intent}
+					question={position === index ? question : undefined}
+					status={position < index || position === index && lesson?.phase === 'done' ? 'done'
+						: !lesson || position !== index || starting ? 'pending' : playing ? 'running' : 'current'} />)}
+			</Trace>
+			{lesson && <div className="lesson-actions">
+				{question && <Button type="button" variant="outline" size="sm" disabled={generating} onClick={() => run(() => { agent.teaching.next(); focusComposer() })}>Skip question</Button>}
+				<RestartLessonDialog disabled={generating || !agent.teaching.canRestart()}
+					onRestart={() => run(() => agent.teaching.restart())} />
+				<Button type="button" variant="outline" size="sm" disabled={voice} aria-pressed={readAloud}
+					onClick={() => run(() => agent.teaching.setReadAloud(!readAloud))}>Read aloud<HugeiconsIcon data-icon="inline-end" aria-hidden="true" icon={readAloud ? Tick02Icon : VolumeHighIcon} /></Button>
+			</div>}
 		</LessonOutline>
 		{lesson?.error && <p className="text-sm text-destructive" role="alert">{lesson.error}</p>}
 	</section>
