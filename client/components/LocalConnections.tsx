@@ -67,12 +67,26 @@ function ExternalLink({ href, children }: { href: string; children: ReactNode })
 	return <a className={inlineLink} href={href} target="_blank" rel="noreferrer">{children}</a>
 }
 
-function ConnectionChoice<T extends string>({ title, value, options, optionLabel, disabled, onChange }: {
-	title: string; value: T; options: readonly T[]; optionLabel?(value: T): string; disabled: boolean; onChange(value: T): void
+function ConnectionHelp({ title, children }: { title: string; children: ReactNode }) {
+	return <Popover>
+		<PopoverTrigger aria-label={`Help with ${title}`} render={<Button type="button" variant="ghost" size="icon-sm" />}>
+			<HugeiconsIcon icon={InformationCircleIcon} aria-hidden="true" />
+		</PopoverTrigger>
+		<PopoverContent aria-label={`${title} help`} className="app-ui w-64 max-w-[var(--available-width)] p-4">
+			{children}
+		</PopoverContent>
+	</Popover>
+}
+
+function ConnectionChoice<T extends string>({ title, help, value, options, optionLabel, disabled, onChange }: {
+	title: string; help?: ReactNode; value: T; options: readonly T[]; optionLabel?(value: T): string; disabled: boolean; onChange(value: T): void
 }) {
 	const id = useId()
 	return <div className={label}>
-		<span id={id}>{title}</span>
+		<div className="flex items-center gap-1">
+			<span id={id}>{title}</span>
+			{help && <ConnectionHelp title={title}>{help}</ConnectionHelp>}
+		</div>
 		<DropdownMenu modal={false}>
 			<DropdownMenuTrigger disabled={disabled} aria-labelledby={id + ' ' + id + '-value'}
 				render={<Button type="button" variant="outline" className="w-full justify-between" />}>
@@ -95,14 +109,7 @@ function ConnectionSection({ title, help, children }: { title: string; help?: Re
 	return <section className="connection-stack">
 		<div className="flex items-center gap-1">
 			<h3 className="text-sm font-semibold">{title}</h3>
-			{help && <Popover>
-				<PopoverTrigger aria-label={`Help with ${title}`} render={<Button type="button" variant="ghost" size="icon-sm" />}>
-					<HugeiconsIcon icon={InformationCircleIcon} aria-hidden="true" />
-				</PopoverTrigger>
-				<PopoverContent aria-label={`${title} help`} className="app-ui w-64 max-w-[var(--available-width)] p-4">
-					{help}
-				</PopoverContent>
-			</Popover>}
+			{help && <ConnectionHelp title={title}>{help}</ConnectionHelp>}
 		</div>
 		{children}
 	</section>
@@ -179,8 +186,11 @@ export function LocalConnections({ onUseResult, onStatusChange, setup, model, on
 								onChange={updateStatus} checking={checking} refresh={settingsTools.refresh} selectCodexOnSignIn={setup === 'select-codex'} />
 						</TabsContent>}
 						<TabsContent value="voice">
-							<VoiceConnection settings={settings} onChange={updateStatus}
-								provider={setup === 'sarvam' || setup === 'gnani' ? setup : undefined} />
+							<ConnectionSection title="Voice providers">
+								<p className={note}>{settings.missingSpeech?.length ? `Missing voice API ${settings.missingSpeech.length === 1 ? 'key' : 'keys'}: ${settings.missingSpeech.map(id => providers[id].label).join(' and ')}.` : 'No configured voice provider is missing a key.'}</p>
+								<VoiceConnection settings={settings} onChange={updateStatus}
+									provider={setup === 'sarvam' || setup === 'gnani' ? setup : undefined} />
+							</ConnectionSection>
 						</TabsContent>
 						<TabsContent value="mcp">
 							<McpConnection settings={settings} onUseResult={onUseResult} onAdd={serversSaved} {...settingsTools} />
@@ -195,12 +205,8 @@ export function LocalConnections({ onUseResult, onStatusChange, setup, model, on
 export function VoiceConnection({ settings, onChange, provider }: {
 	settings: Connections; onChange(status: Connections): void; provider?: 'sarvam' | 'gnani'
 }) {
-	return <ConnectionSection title="Voice providers">
-		<p className={note}>The configured speech provider receives audio to transcribe what you say, or the tutor’s reply text to read it aloud.</p>
-		<p className={note}>{settings.missingSpeech?.length ? `Missing voice API ${settings.missingSpeech.length === 1 ? 'key' : 'keys'}: ${settings.missingSpeech.map(id => providers[id].label).join(' and ')}.` : 'No configured voice provider is missing a key.'}</p>
-		<ProviderKeyForm choices={['sarvam', 'gnani']} provider={provider ?? settings.missingSpeech?.[0] ?? 'sarvam'}
-			settings={settings} onChange={onChange} />
-	</ConnectionSection>
+	return <ProviderKeyForm choices={['sarvam', 'gnani']} provider={provider ?? settings.missingSpeech?.[0] ?? 'sarvam'}
+		settings={settings} onChange={onChange} />
 }
 
 export function TutorConnection({ settings, model, view, onUseModel, onChange, checking, refresh, selectCodexOnSignIn = true, enableApiSelection }: {
@@ -355,6 +361,7 @@ function ProviderKeyForm({ settings, onChange, provider: initialProvider, choice
 	const configured = (id: Provider) => settings.providers[id] || settings.speech[id]
 	const info = providers[provider]
 	const connected = configured(provider)
+	const voice = provider === 'sarvam' || provider === 'gnani'
 	const keyLink = 'url' in info && <ExternalLink href={info.url}>Get {provider === 'anthropic' || provider === 'openai' ? 'an' : 'a'} {info.label} API key</ExternalLink>
 
 	async function save(value: string) {
@@ -376,7 +383,9 @@ function ProviderKeyForm({ settings, onChange, provider: initialProvider, choice
 	}
 
 	return <form className="connection-stack" onSubmit={(event) => { event.preventDefault(); if (key.trim()) void save(key.trim()) }}>
-		{choices && <ConnectionChoice title="API provider" value={provider} disabled={!!saving} options={choices}
+		{choices && <ConnectionChoice title={voice ? 'Voice provider' : 'API provider'}
+			help={voice && 'Your voice provider receives audio for transcription or reply text to read aloud.'}
+			value={provider} disabled={!!saving} options={choices}
 			optionLabel={id => providers[id].label + (configured(id) ? ' · key configured' : '')}
 			onChange={id => { setProvider(id); setReplacing(false); setKey(''); setFeedback(''); setError('') }} />}
 		{settings.canSaveKeys ? connected && !replacing ? <>
