@@ -1,5 +1,6 @@
 import { FlashIcon } from '@hugeicons/core-free-icons'
 import { HugeiconsIcon } from '@hugeicons/react'
+import { cn } from 'cn'
 import { useEffect, useRef, useState, type RefObject } from 'react'
 import { APPROACHES, DEFAULT_STUDY_PREFERENCES, DIAGRAM_STYLES, LEVELS, type StudyPreferences } from '../../shared/types/StudyPreferences'
 import type { Appearance } from '../appearance'
@@ -170,15 +171,17 @@ function StudyQuestions({ onFinish, onBack, title, ...tutor }: TutorSetupProps &
 			<div className="onboarding-question" key={last ? 'voice' : connection ? 'tutor' : question.key}>
 				<p className="onboarding-progress">Step {step + 1} of {questions.length + 2}</p>
 				<DialogTitle id="onboarding-question-title" tabIndex={-1} ref={title}>{last ? 'Set up voice' : connection ? 'Connect your tutor' : question.title}</DialogTitle>
-				{connection ? <OnboardingConnection {...tutor} voice={last} /> : <RadioGroup className="onboarding-options" aria-labelledby="onboarding-question-title"
-					name={question.key} value={draft[question.key]} onValueChange={value => setDraft({ ...draft, [question.key]: value })}>
-					{question.options.map(option => <label key={option.id} className={buttonVariants({
-						variant: draft[question.key] === option.id ? 'secondary' : 'outline', size: 'sm',
-					})}>
-						<RadioGroupItem value={option.id} aria-label={option.label} />
-						{option.label}
-					</label>)}
-				</RadioGroup>}
+				{connection ? <OnboardingConnection {...tutor} voice={last} /> : <fieldset className="onboarding-options" aria-labelledby="onboarding-question-title">
+					{question.options.map(option => {
+						const checked = draft[question.key] === option.id
+						const variant = checked ? 'secondary' : 'outline'
+						return <label key={option.id} data-button-variant={variant} className={cn(buttonVariants({ variant, size: 'sm' }), 'onboarding-choice')}>
+							<input className="sr-only" type="radio" name={question.key} value={option.id} checked={checked}
+								onChange={() => setDraft(previous => ({ ...previous, [question.key]: option.id }))} />
+							{option.label}
+						</label>
+					})}
+				</fieldset>}
 				<div className="onboarding-actions">
 					<Button variant="ghost" onClick={() => step ? setStep(step - 1) : onBack()}>Back</Button>
 					<Button onClick={() => last ? onFinish() : setStep(step + 1)}>{last ? 'Open my notebook' : 'Continue'}</Button>
