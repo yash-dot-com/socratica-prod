@@ -82,7 +82,7 @@
 .onboarding-navigation { display: flex; justify-content: flex-end; }
 .onboarding-form { flex: 1; display: flex; flex-direction: column; gap: var(--space-16); }
 .onboarding-question {
-	width: min(100%, 28rem);
+	width: 100%;
 	margin: auto;
 	padding-block: var(--space-16);
 	animation: onboarding-question-in .2s ease-out;
