@@ -150,7 +150,6 @@ export class AgentHighlightOverlayUtil extends OverlayUtil<AgentHighlightOverlay
 					generating: overlay.props.generating,
 					dashOffset,
 					label: overlay.props.label,
-					labelText: colors.labelText,
 					zoom,
 				})
 			} else {
@@ -299,14 +298,12 @@ export class AgentHighlightOverlayUtil extends OverlayUtil<AgentHighlightOverlay
 			generating,
 			dashOffset,
 			label,
-			labelText,
 			zoom,
 		}: {
 			color: string
 			generating: boolean
 			dashOffset: number
 			label?: string
-			labelText: string
 			zoom: number
 		}
 	): void {
@@ -325,7 +322,7 @@ export class AgentHighlightOverlayUtil extends OverlayUtil<AgentHighlightOverlay
 		ctx.restore()
 
 		if (label) {
-			this.renderLabel(ctx, bounds, label, color, labelText, zoom)
+			this.renderLabel(ctx, bounds, label, zoom)
 		}
 	}
 
@@ -364,15 +361,11 @@ export class AgentHighlightOverlayUtil extends OverlayUtil<AgentHighlightOverlay
 		ctx: CanvasRenderingContext2D,
 		bounds: Box,
 		label: string,
-		color: string,
-		labelText: string,
 		zoom: number
 	): void {
 		const scale = 1 / zoom
 		const height = 28
-		const radius = 8
 		const fontFamily = this.editor.getCurrentTheme().fonts.sans.fontFamily
-		const background = this.editor.getCurrentTheme().colors[this.editor.getColorMode()].background
 		const viewport = this.editor.getViewportPageBounds().clone().expandBy(-12 * scale)
 
 		ctx.save()
@@ -393,12 +386,9 @@ export class AgentHighlightOverlayUtil extends OverlayUtil<AgentHighlightOverlay
 		const x = clamp(Math.min(bounds.x, bounds.midX - w / 2), viewport.minX, viewport.maxX - w)
 		const y = clamp(bounds.midY - h / 2, viewport.minY, viewport.maxY - h)
 		const areaRadius = Math.min(AREA_CORNER_RADIUS * scale, bounds.w / 2, bounds.h / 2)
-		const labelRadius = radius * scale
 		// Slide along each edge to stay visible while keeping the straight edges in contact.
-		const fitsHorizontalEdge =
-			x + w - labelRadius >= bounds.minX + areaRadius && x + labelRadius <= bounds.maxX - areaRadius
-		const fitsVerticalEdge =
-			y + h - labelRadius >= bounds.minY + areaRadius && y + labelRadius <= bounds.maxY - areaRadius
+		const fitsHorizontalEdge = x + w >= bounds.minX + areaRadius && x <= bounds.maxX - areaRadius
+		const fitsVerticalEdge = y + h >= bounds.minY + areaRadius && y <= bounds.maxY - areaRadius
 		const candidates = [
 			fitsHorizontalEdge && new Box(x, bounds.minY - h, w, h),
 			fitsVerticalEdge && new Box(bounds.maxX, y, w, h),
@@ -424,18 +414,9 @@ export class AgentHighlightOverlayUtil extends OverlayUtil<AgentHighlightOverlay
 
 		ctx.translate(position.x, position.y)
 		ctx.scale(scale, scale)
-		ctx.fillStyle = background
-		ctx.shadowColor = 'rgba(24, 48, 88, 0.14)'
-		ctx.shadowBlur = 10
-		ctx.shadowOffsetY = 3
-		ctx.beginPath()
-		ctx.roundRect(0, 0, width, height, radius)
-		ctx.fill()
-		ctx.shadowColor = 'transparent'
-		ctx.strokeStyle = color
-		ctx.lineWidth = 1
-		ctx.stroke()
-		ctx.fillStyle = labelText
+		ctx.fillStyle = '#fff'
+		ctx.fillRect(0, 0, width, height)
+		ctx.fillStyle = '#000'
 		ctx.textBaseline = 'middle'
 		ctx.fillText(text, padding, height / 2)
 		ctx.restore()
@@ -446,7 +427,6 @@ export class AgentHighlightOverlayUtil extends OverlayUtil<AgentHighlightOverlay
 		return {
 			selected: themeColors.selectionStroke,
 			tooltip: themeColors.text,
-			labelText: themeColors.text,
 		}
 	}
 
