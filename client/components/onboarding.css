@@ -125,7 +125,7 @@
 	min-block-size: calc(var(--control-height) + var(--space-8));
 	padding-inline: var(--space-16);
 }
-.onboarding-content :where(button, a)[data-button-variant]:not([aria-label]) {
+.onboarding-content :where(button, a)[data-button-variant]:not([aria-label], .onboarding-choice) {
 	min-inline-size: 6.5rem;
 }
 .onboarding-start {
@@ -175,21 +175,9 @@
 	margin: 0;
 	padding: 0;
 }
-.onboarding-options .onboarding-choice {
-	position: relative;
-}
-.onboarding-choice:has(> input:checked) {
+.onboarding-choice[aria-pressed=true] {
 	border-color: light-dark(#0669d6, #70aaff);
 }
-.onboarding-choice:has(> input:focus-visible) {
-	outline: 2px solid var(--ring);
-	outline-offset: 2px;
-}
-.onboarding-back {
-	background-color: light-dark(var(--border), var(--sidebar));
-	color: var(--foreground);
-}
-.onboarding-back:hover { background-color: var(--accent); }
 .onboarding-tutor-tabs {
 	display: grid;
 	grid-template-rows: auto clamp(11rem, 32dvh, 13rem);

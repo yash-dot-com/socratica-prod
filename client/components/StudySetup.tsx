@@ -1,6 +1,5 @@
 import { FlashIcon } from '@hugeicons/core-free-icons'
 import { HugeiconsIcon } from '@hugeicons/react'
-import { cn } from 'cn'
 import { useEffect, useRef, useState, type RefObject } from 'react'
 import { APPROACHES, DEFAULT_STUDY_PREFERENCES, DIAGRAM_STYLES, LEVELS, type StudyPreferences } from '../../shared/types/StudyPreferences'
 import type { Appearance } from '../appearance'
@@ -10,7 +9,7 @@ import { DevelopmentApiSetup, TutorConnection, TutorConnectionLoading, VoiceConn
 import { Tabs, TabsContent, TabsList, TabsTrigger } from './ui/tabs'
 import { OnboardingSplash } from './OnboardingSplash'
 import { GradientASCII } from './GradientASCII'
-import { Button, buttonVariants } from './ui/button'
+import { Button } from './ui/button'
 import { Dialog, DialogTrigger, DialogContent, DialogDescription, DialogTitle } from './ui/dialog'
 import { RadioGroup, RadioGroupItem } from './ui/radio-group'
 
@@ -170,20 +169,22 @@ function StudyQuestions({ onFinish, onBack, title, ...tutor }: TutorSetupProps &
 			<div className="onboarding-question" key={last ? 'voice' : connection ? 'tutor' : question.key}>
 				<p className="onboarding-progress">Step {step + 1} of {questions.length + 2}</p>
 				<DialogTitle id="onboarding-question-title" tabIndex={-1} ref={title}>{last ? 'Set up voice' : connection ? 'Connect your tutor' : question.title}</DialogTitle>
-				{connection ? <OnboardingConnection {...tutor} voice={last} /> : <fieldset className="onboarding-options" aria-labelledby="onboarding-question-title">
+				{connection ? <OnboardingConnection {...tutor} voice={last} /> : <div className="onboarding-options" role="group" aria-labelledby="onboarding-question-title">
 					{question.options.map(option => {
 						const checked = draft[question.key] === option.id
-						const variant = checked ? 'secondary' : 'outline'
-						return <label key={option.id} data-button-variant={variant} className={cn(buttonVariants({ variant, size: 'sm' }), 'onboarding-choice')}>
-							<input className="sr-only" type="radio" name={question.key} value={option.id} checked={checked}
-								onChange={() => setDraft(previous => ({ ...previous, [question.key]: option.id }))} />
+						return <Button key={option.id} type="button" size="sm" variant={checked ? 'secondary' : 'outline'}
+							className="onboarding-choice" aria-pressed={checked}
+							onClick={() => {
+								setDraft(previous => ({ ...previous, [question.key]: option.id }))
+								setStep(step + 1)
+							}}>
 							{option.label}
-						</label>
+						</Button>
 					})}
-				</fieldset>}
+				</div>}
 				<div className="onboarding-actions">
-					<Button variant="ghost" className="onboarding-back" onClick={() => step ? setStep(step - 1) : onBack()}>Back</Button>
-					<Button onClick={() => last ? onFinish() : setStep(step + 1)}>{last ? 'Open my notebook' : 'Continue'}</Button>
+					<Button variant="secondary" onClick={() => step ? setStep(step - 1) : onBack()}>Back</Button>
+					{connection && <Button onClick={() => last ? onFinish() : setStep(step + 1)}>{last ? 'Open my notebook' : 'Continue'}</Button>}
 				</div>
 			</div>
 		</div>
