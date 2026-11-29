@@ -64,18 +64,18 @@ const figures = {
 }
 
 const positions = [
-	{ figure: 'frustum', x: 6, y: 9, size: 8, tilt: -17 },
-	{ figure: 'cone', x: 30, y: 20, size: 13, tilt: 9 },
-	{ figure: 'sphere', x: 63, y: 5, size: 9, tilt: 18 },
-	{ figure: 'cube', x: 87, y: 22, size: 12, tilt: -12 },
-	{ figure: 'cylinder', x: 3, y: 46, size: 11, tilt: 27 },
-	{ figure: 'pyramid', x: 95, y: 67, size: 8, tilt: -21 },
-	{ figure: 'axes', x: 19, y: 72, size: 10, tilt: -6 },
-	{ figure: 'octahedron', x: 39, y: 91, size: 8, tilt: -5 },
-	{ figure: 'hemisphere', x: 55, y: 79, size: 9, tilt: -15 },
-	{ figure: 'prism', x: 75, y: 83, size: 13, tilt: 11 },
-	{ figure: 'ring', x: 6, y: 85, size: 8, tilt: -24 },
-	{ figure: 'tetrahedron', x: 21, y: 94, size: 6, tilt: 10 },
+	{ figure: 'frustum', x: 89, y: 64, size: 8, tilt: -17 },
+	{ figure: 'cone', x: 25, y: 11, size: 13, tilt: 9 },
+	{ figure: 'sphere', x: 59, y: 12, size: 9, tilt: 18 },
+	{ figure: 'cube', x: 88, y: 10, size: 12, tilt: -12 },
+	{ figure: 'cylinder', x: 10, y: 34, size: 11, tilt: 27 },
+	{ figure: 'pyramid', x: 89, y: 36, size: 8, tilt: -21 },
+	{ figure: 'axes', x: 39, y: 29, size: 8, tilt: -6 },
+	{ figure: 'octahedron', x: 36, y: 89, size: 8, tilt: -5 },
+	{ figure: 'hemisphere', x: 56, y: 72, size: 9, tilt: -15 },
+	{ figure: 'prism', x: 76, y: 85, size: 13, tilt: 11 },
+	{ figure: 'ring', x: 10, y: 85, size: 8, tilt: -24 },
+	{ figure: 'tetrahedron', x: 23, y: 65, size: 6, tilt: 10 },
 ] as const
 
 export function OnboardingSplash({ onStart }: { onStart(): void }) {
