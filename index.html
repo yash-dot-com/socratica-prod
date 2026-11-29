@@ -6,10 +6,19 @@
 		<meta name="viewport" content="width=device-width, initial-scale=1.0" />
 		<meta name="color-scheme" content="dark light" />
 		<title>Socratica</title>
-		<style>html.dark { color-scheme: dark; background: #191919; }</style>
+		<!-- workspace-loading.css -->
+		<script>
+			try {
+				const root = document.documentElement
+				if (localStorage.getItem('socratica:appearance') === 'light') root.classList.remove('dark')
+				const width = Number(localStorage.getItem('socratica:chat-panel-width'))
+				if (Number.isFinite(width) && width > 0) root.style.setProperty('--saved-chat-width', `${Math.round(width)}px`)
+			} catch { /* Use default workspace settings when storage is unavailable. */ }
+		</script>
 	</head>
 	<body>
 		<div id="root"></div>
+		<!-- workspace-loading.html -->
 		<script type="module" src="/client/main.tsx"></script>
 	</body>
 </html>

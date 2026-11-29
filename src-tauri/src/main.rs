@@ -19,14 +19,18 @@ enum Launch {
 }
 
 const LAUNCH_HTML: &str = include_str!("launch.html");
+const WORKSPACE_LOADING_HTML: &str = include_str!("../../client/workspace-loading.html");
+const WORKSPACE_LOADING_CSS: &str = include_str!("../../client/workspace-loading.css");
 
 fn launch_page(failed: bool) -> String {
-    let message = if failed {
-        "Could not open the workspace. Quit other copies of Socratica or its development server, then reopen the app."
+    let content = if failed {
+        "<main class=\"launch-error\" role=\"alert\"><p>Could not open the workspace. Quit other copies of Socratica or its development server, then reopen the app.</p></main>"
     } else {
-        ""
+        WORKSPACE_LOADING_HTML
     };
-    LAUNCH_HTML.replace("__MESSAGE__", message)
+    LAUNCH_HTML
+        .replace("/* workspace-loading.css */", WORKSPACE_LOADING_CSS)
+        .replace("__CONTENT__", content)
 }
 
 impl Drop for DesktopRuntime {

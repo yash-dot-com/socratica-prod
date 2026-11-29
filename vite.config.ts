@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs'
 import { fileURLToPath } from 'url'
 import { cloudflare } from '@cloudflare/vite-plugin'
 import react from '@vitejs/plugin-react'
@@ -18,6 +19,19 @@ export default defineConfig(({ mode, command, isPreview }) => {
 			watch: { ignored: ['**/src-tauri/**'] },
 		},
 		plugins: [
+			{
+				name: 'workspace-loading',
+				transformIndexHtml: {
+					order: 'post',
+					handler(html) {
+						const styles = readFileSync(new URL('./client/workspace-loading.css', import.meta.url), 'utf8')
+						const markup = readFileSync(new URL('./client/workspace-loading.html', import.meta.url), 'utf8')
+						return html
+							.replace('<!-- workspace-loading.css -->', () => `<style>${styles}</style>`)
+							.replace('<!-- workspace-loading.html -->', () => markup)
+					},
+				},
+			},
 			...(mode === 'desktop' ? [tutor?.plugin ?? localConnections()] : []),
 			zodLocalePlugin(fileURLToPath(new URL('./scripts/zod-locales-shim.js', import.meta.url))),
 			cloudflare(tutor ? { config: { vars: tutor.vars } } : undefined),
