@@ -182,7 +182,7 @@ function StudyQuestions({ onFinish, onBack, title, ...tutor }: TutorSetupProps &
 					})}
 				</fieldset>}
 				<div className="onboarding-actions">
-					<Button variant="ghost" onClick={() => step ? setStep(step - 1) : onBack()}>Back</Button>
+					<Button variant="ghost" className="onboarding-back" onClick={() => step ? setStep(step - 1) : onBack()}>Back</Button>
 					<Button onClick={() => last ? onFinish() : setStep(step + 1)}>{last ? 'Open my notebook' : 'Continue'}</Button>
 				</div>
 			</div>

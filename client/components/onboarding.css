@@ -142,6 +142,11 @@
 	outline-offset: 2px;
 }
 .onboarding-actions { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: calc(var(--space-16) + var(--space-8)); margin-top: calc(3 * var(--space-16)); }
+.onboarding-back {
+	background-color: light-dark(var(--border), var(--sidebar));
+	color: var(--foreground);
+}
+.onboarding-back:hover { background-color: var(--accent); }
 .onboarding-tutor-tabs {
 	display: grid;
 	grid-template-rows: auto clamp(10rem, 32dvh, 13rem);
