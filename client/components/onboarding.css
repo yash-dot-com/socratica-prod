@@ -1,5 +1,14 @@
+@font-face {
+	font-family: 'Nunito';
+	font-style: normal;
+	font-weight: 400 600;
+	font-display: swap;
+	src: url('/fonts/nunito-latin.woff2') format('woff2');
+}
+
 .onboarding-screen[data-slot=dialog-content] {
 	--onboarding-form-width: 26rem;
+	--onboarding-brand-font: 'Nunito', system-ui, sans-serif;
 	inset: 0;
 	translate: none;
 	display: grid;
@@ -63,11 +72,11 @@
 .onboarding-credit {
 	margin: var(--space-8) 0 0;
 	color: var(--muted-foreground);
-	font: 500 clamp(.875rem, 1.45vw, 1.5rem)/1.4 ui-monospace, monospace;
+	font: 500 clamp(.875rem, 1.45vw, 1.5rem)/1.4 var(--onboarding-brand-font);
 }
 .onboarding-brand [data-slot=dialog-title] {
 	margin: 0;
-	font: 400 clamp(3rem, 5.5vw, 5.5rem)/1.05 system-ui, sans-serif;
+	font: 400 clamp(3rem, 5.5vw, 5.5rem)/1.05 var(--onboarding-brand-font);
 	letter-spacing: -.025em;
 	outline: none;
 }
@@ -100,6 +109,7 @@
 	margin-block-end: var(--space-16);
 	font-weight: 600;
 }
+.onboarding-wordmark { font-family: var(--onboarding-brand-font); }
 .onboarding-form { flex: 1; display: flex; flex-direction: column; }
 .onboarding-question {
 	width: 100%;
