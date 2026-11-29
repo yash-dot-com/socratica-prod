@@ -1,0 +1,72 @@
+.onboarding-screen[data-slot=dialog-content] {
+	inset: 0;
+	translate: none;
+	display: grid;
+	place-items: center;
+	width: 100%;
+	height: 100%;
+	max-width: none;
+	max-height: none;
+	padding: 0;
+	border: 0;
+	border-radius: 0;
+	background: #191919;
+	color: #fff;
+	box-shadow: none;
+	overflow: hidden;
+	animation: none;
+}
+.onboarding-figures { position: absolute; inset: 0; overflow: hidden; pointer-events: none; }
+.onboarding-figures svg {
+	position: absolute;
+	translate: -50% -50%;
+	fill: none;
+	stroke: currentColor;
+	stroke-width: 1.55;
+	stroke-linecap: round;
+	stroke-linejoin: round;
+	animation: onboarding-drift 8s ease-in-out infinite alternate;
+}
+.onboarding-figures [pathLength] { animation: onboarding-draw 1.1s ease-out backwards; }
+.onboarding-figures .hidden-edge { opacity: .65; stroke-width: 1; stroke-dasharray: 2 4; }
+.onboarding-figures .construction { stroke-width: 1; }
+.onboarding-figures .axis-letters { fill: currentColor; stroke: none; font: italic 11px Georgia, serif; }
+.onboarding-brand { position: relative; text-align: center; }
+.onboarding-brand [data-slot=dialog-title] {
+	margin: 0;
+	color: #fff;
+	font: 400 clamp(3.5rem, 6vw, 8rem)/1.05 system-ui, sans-serif;
+	letter-spacing: -.045em;
+	outline: none;
+}
+.onboarding-screen .onboarding-primary {
+	min-height: 48px;
+	padding-inline: calc(1.5 * var(--space-16));
+	background: #0669d6;
+	color: white;
+	border: 1px solid #408eef;
+	border-radius: 999px;
+	box-shadow: 0 0 0 2px #214b72;
+	font-size: 16px;
+}
+.onboarding-screen .onboarding-primary:hover { background: #075cbe; }
+.onboarding-screen button:focus-visible { outline: 2px solid white; outline-offset: 4px; }
+.onboarding-start {
+	position: absolute;
+	right: max(var(--space-16), 4vw, env(safe-area-inset-right));
+	bottom: max(var(--space-16), 5vh, env(safe-area-inset-bottom));
+}
+@keyframes onboarding-drift {
+	from { transform: translate(-3px, -6px) rotate(-3deg); }
+	to { transform: translate(3px, 6px) rotate(3deg); }
+}
+@keyframes onboarding-draw {
+	from { stroke-dasharray: 1; stroke-dashoffset: 1; }
+	to { stroke-dasharray: 1; stroke-dashoffset: 0; }
+}
+@media (max-width: 600px) {
+	.onboarding-figures svg:nth-child(7) { visibility: hidden; }
+}
+@media (prefers-reduced-motion: reduce) {
+	.onboarding-figures svg, .onboarding-figures [pathLength] { animation: none; }
+}

@@ -3,6 +3,7 @@ import { HugeiconsIcon } from '@hugeicons/react'
 import { useRef, useState, useSyncExternalStore } from 'react'
 import { APPROACHES, DEFAULT_STUDY_PREFERENCES, DIAGRAM_STYLES, LEVELS, type StudyPreferences } from '../../shared/types/StudyPreferences'
 import { readAppearance, type Appearance } from '../appearance'
+import { OnboardingSplash } from './OnboardingSplash'
 import { Button } from './ui/button'
 import { Dialog, DialogTrigger, DialogContent, DialogDescription, DialogTitle } from './ui/dialog'
 import { RadioGroup, RadioGroupItem } from './ui/radio-group'
@@ -21,12 +22,18 @@ export default function OnboardingPreview() {
 
 function PreviewDialog() {
 	const [open, setOpen] = useState(true)
-	const close = () => setOpen(false)
-	return <Dialog open={open} onOpenChange={setOpen}>
+	const [started, setStarted] = useState(false)
+	const changeOpen = (next: boolean) => {
+		setOpen(next)
+		if (!next) setStarted(false)
+	}
+	const close = () => changeOpen(false)
+	return <Dialog open={open} onOpenChange={changeOpen}>
 		<div className="app-ui fixed top-2 left-1/2 z-40 -translate-x-1/2">
 			<DialogTrigger render={<Button type="button" size="sm" variant="secondary" />}>Preview onboarding</DialogTrigger>
 		</div>
-		{open && <StudySetup appearance={readAppearance()} onSave={close} onSkip={close} />}
+		{open && !started && <OnboardingSplash onStart={() => setStarted(true)} />}
+		{open && started && <StudySetup appearance={readAppearance()} onSave={close} onSkip={close} />}
 	</Dialog>
 }
 
