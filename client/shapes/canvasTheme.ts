@@ -1,4 +1,5 @@
-import { atom, computed, createTLCurrentUser, DEFAULT_THEME, type TLThemes } from 'tldraw'
+import { atom, computed, createTLCurrentUser, DEFAULT_THEME, type TLThemeColors, type TLThemes } from 'tldraw'
+import { diagramPalettes } from './diagramPalette'
 
 function getCanvasColorScheme(): 'light' | 'dark' {
 	return typeof document === 'undefined' || document.documentElement.classList.contains('dark') ? 'dark' : 'light'
@@ -28,21 +29,25 @@ export function observeCanvasAppearance() {
 	return () => observer.disconnect()
 }
 
-const { dark } = DEFAULT_THEME.colors
+function canvasColors(mode: 'light' | 'dark'): TLThemeColors {
+	const colors = { ...DEFAULT_THEME.colors[mode] }
+	const palette = diagramPalettes[mode]
+	for (const name of Object.keys(palette) as (keyof typeof palette)[]) {
+		const [stroke, tint, fill] = palette[name]
+		colors[name] = { ...colors[name], solid: stroke, semi: tint, fill, linedFill: fill, noteFill: fill }
+	}
+	return colors
+}
 
 export const canvasThemes: TLThemes = {
 	default: {
 		...DEFAULT_THEME,
 		colors: {
-			...DEFAULT_THEME.colors,
+			light: canvasColors('light'),
 			dark: {
-				...dark,
+				...canvasColors('dark'),
 				background: '#191919',
 				negativeSpace: '#191919',
-				blue: { ...dark.blue, solid: '#7494ff', fill: '#7494ff' },
-				green: { ...dark.green, solid: '#39b88d', fill: '#39b88d' },
-				red: { ...dark.red, solid: '#f06464', fill: '#f06464' },
-				violet: { ...dark.violet, solid: '#ce75e4', fill: '#ce75e4' },
 			},
 		},
 	},
