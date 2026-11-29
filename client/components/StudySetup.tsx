@@ -8,7 +8,7 @@ import { type ConnectionStatus } from './TutorOptions'
 import { DevelopmentApiSetup, TutorConnection, type TutorConnectionView } from './LocalConnections'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from './ui/tabs'
 import { OnboardingSplash } from './OnboardingSplash'
-import { Button } from './ui/button'
+import { Button, buttonVariants } from './ui/button'
 import { Dialog, DialogTrigger, DialogContent, DialogDescription, DialogTitle } from './ui/dialog'
 import { RadioGroup, RadioGroupItem } from './ui/radio-group'
 
@@ -138,13 +138,15 @@ function StudyQuestions({ onFinish, onBack, ...tutor }: TutorSetupProps & { onFi
 				<div className="onboarding-question" key={last ? 'connection' : question.key}>
 					<p className="onboarding-progress">Step {step + 1} of {questions.length + 1}</p>
 					<DialogTitle id="onboarding-question-title" tabIndex={-1} ref={title}>{last ? 'Connect your tutor' : question.title}</DialogTitle>
-					{last ? <OnboardingTutor {...tutor} /> : <div className="onboarding-options" role="radiogroup" aria-labelledby="onboarding-question-title">
-						{question.options.map(option => <label key={option.id}>
-							<input type="radio" name={question.key} value={option.id} checked={draft[question.key] === option.id}
-								onChange={() => setDraft({ ...draft, [question.key]: option.id })} />
+					{last ? <OnboardingTutor {...tutor} /> : <RadioGroup className="onboarding-options" aria-labelledby="onboarding-question-title"
+						name={question.key} value={draft[question.key]} onValueChange={value => setDraft({ ...draft, [question.key]: value })}>
+						{question.options.map(option => <label key={option.id} className={buttonVariants({
+							variant: draft[question.key] === option.id ? 'secondary' : 'outline', size: 'sm',
+						})}>
+							<RadioGroupItem value={option.id} aria-label={option.label} />
 							{option.label}
 						</label>)}
-					</div>}
+					</RadioGroup>}
 				</div>
 				<div className="onboarding-next"><Button type="button" onClick={() => last ? onFinish() : setStep(step + 1)}>{last ? 'Open my notebook' : 'Continue'}</Button></div>
 			</div>
