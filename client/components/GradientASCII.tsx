@@ -1,4 +1,4 @@
-import { useEffect, useRef } from 'react'
+import { useEffect, useRef, useState } from 'react'
 
 // The field and glyph shaders are from the supplied GradientASCII visual.
 
@@ -8,6 +8,7 @@ const MAX_TRAIL = 24;
 const CLICK_LIFE = 1.2;
 const TRAIL_LIFE = 0.7;
 const TRAIL_STEP = 0.015;
+const INTRO_DELAY_MS = 1350;
 const INTRO_SECONDS = 2.4;
 const ATLAS_CELL_W = 60;
 const ATLAS_CELL_H = 100;
@@ -490,6 +491,7 @@ export function GradientASCII({
   const containerRef = useRef<HTMLDivElement>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const wakeRef = useRef<(() => void) | null>(null);
+  const [canRender, setCanRender] = useState(false);
   const palette = (colors.length ? colors : DEFAULT_COLORS).slice(0, MAX_COLORS);
   const settings = {
     colors: palette.length > 1 ? palette : [palette[0], palette[0]],
@@ -521,15 +523,40 @@ export function GradientASCII({
 
   useEffect(() => {
     const container = containerRef.current;
+    if (!container) return;
+    let timer = 0;
+    const observer = new IntersectionObserver(([entry]) => {
+      window.clearTimeout(timer);
+      if (!entry.isIntersecting) return;
+      timer = window.setTimeout(() => {
+        observer.disconnect();
+        setCanRender(true);
+      }, intro ? INTRO_DELAY_MS : 0);
+    });
+    observer.observe(container);
+    return () => {
+      observer.disconnect();
+      window.clearTimeout(timer);
+    };
+  }, [intro]);
+
+  useEffect(() => {
+    if (!canRender) return undefined;
+    const container = containerRef.current;
     const canvas = canvasRef.current;
-    const gl = canvas?.getContext('webgl2', {
+    if (!container || !canvas) return undefined;
+    const showFallback = () => container.setAttribute('data-fallback', '');
+    const gl = canvas.getContext('webgl2', {
       alpha: true,
       premultipliedAlpha: true,
       antialias: false,
       depth: false,
       stencil: false
     });
-    if (!container || !canvas || !gl) return undefined;
+    if (!gl) {
+      showFallback();
+      return undefined;
+    }
 
     const parallel = gl.getExtension('KHR_parallel_shader_compile');
     const field = link(gl, FIELD);
@@ -538,11 +565,13 @@ export function GradientASCII({
     const composite = link(gl, COMPOSITE);
     if (!field || !halo || !blur || !composite) {
       [field, halo, blur, composite].forEach(item => gl.deleteProgram(item?.program ?? null));
+      showFallback();
       return undefined;
     }
     const programs = [field, halo, blur, composite];
     if (!parallel && !programs.every(item => resolve(gl, item))) {
       programs.forEach(item => gl.deleteProgram(item.program));
+      showFallback();
       return undefined;
     }
     const vao = gl.createVertexArray();
@@ -738,8 +767,10 @@ export function GradientASCII({
       view.width = Math.max(1, container.clientWidth);
       view.height = Math.max(1, container.clientHeight);
       view.ratio = Math.min(s.dpr || window.devicePixelRatio || 1, 2);
-      canvas.width = Math.max(1, Math.round(view.width * view.ratio));
-      canvas.height = Math.max(1, Math.round(view.height * view.ratio));
+      const width = Math.max(1, Math.round(view.width * view.ratio));
+      const height = Math.max(1, Math.round(view.height * view.ratio));
+      if (canvas.width !== width) canvas.width = width;
+      if (canvas.height !== height) canvas.height = height;
       sizeTarget(
         gl,
         fieldTarget,
@@ -794,6 +825,7 @@ export function GradientASCII({
         }
         if (!programs.every(item => resolve(gl, item))) {
           dispose();
+          showFallback();
           return;
         }
         ready = true;
@@ -876,8 +908,8 @@ export function GradientASCII({
     };
 
     const onContextLost = () => {
-      container.removeAttribute('data-rendered');
       dispose();
+      showFallback();
     };
 
     const resizeObserver = new ResizeObserver(resize);
@@ -926,7 +958,7 @@ export function GradientASCII({
     };
 
     return dispose;
-  }, []);
+  }, [canRender]);
 
   useEffect(() => {
     wakeRef.current?.();

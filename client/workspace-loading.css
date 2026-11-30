@@ -1,6 +1,19 @@
 html { background: #fff; }
 html.dark { color-scheme: dark; background: #191919; }
 
+.onboarding-startup { display: none; }
+.onboarding-startup:target {
+	position: fixed;
+	inset: 0;
+	z-index: 50;
+	display: block;
+	background: var(--background, #fff);
+}
+.dark .onboarding-startup { background: var(--background, #212121); }
+.workspace-loading:has(+ .onboarding-startup:target),
+#root:has([role="alert"], .tl-error-boundary) ~ .onboarding-startup { display: none; }
+#root:has(~ .onboarding-startup:target):not(:has([role="alert"], .tl-error-boundary)) { visibility: hidden; }
+
 /* The same shell is embedded in the native startup page and the web entry. */
 #root:has(+ .workspace-loading):not(:has(.composer-tray, [role="alert"], .tl-error-boundary)) {
 	visibility: hidden;

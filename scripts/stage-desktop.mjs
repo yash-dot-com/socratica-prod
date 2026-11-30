@@ -9,16 +9,21 @@ const root = fileURLToPath(new URL('..', import.meta.url))
 const tauri = join(root, 'src-tauri')
 const runtime = join(tauri, 'desktop-runtime')
 const binaries = join(tauri, 'binaries')
-if (process.platform !== 'darwin') throw new Error('The standalone bundle is currently configured for macOS.')
+const windows = process.platform === 'win32'
+if (process.platform !== 'darwin' && !windows) throw new Error('Standalone bundles are supported on macOS and Windows.')
+const suffix = windows ? '.exe' : ''
 const host = execFileSync('rustc', ['--print', 'host-tuple'], { encoding: 'utf8' }).trim()
 const worker = require('workerd').default
 const node = await realpath(process.execPath)
+const nodeLicense = join(windows ? dirname(node) : dirname(dirname(node)), 'LICENSE')
+const nodeSidecar = join(binaries, `socratica-node-${host}${suffix}`)
+const workerSidecar = join(binaries, `socratica-workerd-${host}${suffix}`)
 await mkdir(binaries, { recursive: true })
 await rm(runtime, { recursive: true, force: true })
 await mkdir(runtime)
 await Promise.all([
-	cp(node, join(binaries, `socratica-node-${host}`)),
-	cp(worker, join(binaries, `socratica-workerd-${host}`)),
+	cp(node, nodeSidecar),
+	cp(worker, workerSidecar),
 	cp(join(root, 'dist/client'), join(runtime, 'client'), { recursive: true, filter: source => !source.endsWith('/.assetsignore') }),
 	cp(join(root, 'dist/agent_template/index.js'), join(runtime, 'index.js')),
 	cp(join(root, 'scripts/desktop-runtime.mjs'), join(runtime, 'desktop-runtime.mjs')),
@@ -30,10 +35,12 @@ await Promise.all([
 	cp(join(root, 'scripts/vite-local-connections.mjs'), join(runtime, 'vite-local-connections.mjs')),
 	cp(join(root, 'scripts/local-mcp.mjs'), join(runtime, 'local-mcp.mjs')),
 	cp(join(root, 'scripts/desktop-worker.capnp'), join(runtime, 'worker.capnp')),
-	cp(join(dirname(dirname(node)), 'LICENSE'), join(runtime, 'NODE-LICENSE.txt')),
+	cp(nodeLicense, join(runtime, 'NODE-LICENSE.txt')),
+	cp(join(root, 'LICENSE'), join(runtime, 'SOCRATICA-LICENSE.txt')),
+	cp(join(root, 'LICENSE.md'), join(runtime, 'TLDRAW-STARTER-LICENSE.txt')),
+	cp(join(root, 'scripts/tldraw-SDK-LICENSE.txt'), join(runtime, 'TLDRAW-SDK-LICENSE.txt')),
 ])
 const workerdLicense = join(root, 'scripts/workerd-LICENSE.txt')
 await cp(workerdLicense, join(runtime, 'WORKERD-LICENSE.txt'))
 // The copy above selects only public assets and executable code. Never stage .dev.vars.
-await chmod(join(binaries, `socratica-node-${host}`), 0o755)
-await chmod(join(binaries, `socratica-workerd-${host}`), 0o755)
+if (!windows) await Promise.all([chmod(nodeSidecar, 0o755), chmod(workerSidecar, 0o755)])

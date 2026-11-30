@@ -99,8 +99,6 @@ body { margin: 0; font-family: var(--font-sans); background: var(--background); 
 		drop-shadow(calc(var(--tl-scale) * -1px) calc(var(--tl-scale) * 1px) 0px rgba(0, 100, 255, 50%));
 }
 
-/* Cover the board while a direct onboarding preview initializes. */
-.onboarding-loading { position: fixed; inset: 0; z-index: 50; background: #191919; }
 
 /* Notebook workspace */
 .notebook-workspace { position: fixed; inset: 0; display: flex; overflow: hidden; background: var(--background); }

@@ -13,8 +13,6 @@ import { Button } from './ui/button'
 import { Dialog, DialogTrigger, DialogContent, DialogDescription, DialogTitle } from './ui/dialog'
 import { RadioGroup, RadioGroupItem } from './ui/radio-group'
 
-import { useOnboardingPreview } from './OnboardingLoading'
-
 import './study-setup.css'
 
 interface TutorSetupProps {
@@ -27,12 +25,11 @@ interface TutorSetupProps {
 	refresh(): void
 }
 
-export default function OnboardingPreview(props: TutorSetupProps) {
-	const enabled = useOnboardingPreview()
-	return enabled ? <PreviewDialog {...props} /> : null
+function dismissOnboardingStartup(content: HTMLDivElement | null) {
+	if (content) document.querySelector('.onboarding-startup')?.remove()
 }
 
-function PreviewDialog(props: TutorSetupProps) {
+export default function OnboardingPreview(props: TutorSetupProps) {
 	const [open, setOpen] = useState(true)
 	const [started, setStarted] = useState(false)
 	const title = useRef<HTMLHeadingElement>(null)
@@ -46,7 +43,7 @@ function PreviewDialog(props: TutorSetupProps) {
 			<DialogTrigger render={<Button type="button" size="sm" variant="secondary" />}>Preview onboarding</DialogTrigger>
 		</div>
 		{open && <DialogContent className="app-ui onboarding-screen" showCloseButton={false} initialFocus={title}>
-			<div className="onboarding-content">
+			<div className="onboarding-content" ref={dismissOnboardingStartup}>
 				{started
 					? <StudyQuestions {...props} title={title} onFinish={close} onBack={() => setStarted(false)} />
 					: <OnboardingSplash title={title} onStart={() => setStarted(true)} />}

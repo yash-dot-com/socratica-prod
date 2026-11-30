@@ -55,16 +55,21 @@ impl DesktopRuntime {
             .parent()
             .ok_or_else(|| io::Error::other("Missing app binaries"))?;
         std::fs::create_dir_all(data)?;
-        let mut runtime = Self(
-            Command::new(binaries.join("socratica-node"))
-                .arg(resources.join("desktop-runtime.mjs"))
-                .arg(binaries.join("socratica-workerd"))
-                .env("SOCRATICA_APP_DATA", data)
-                .env_remove("NODE_OPTIONS")
-                .stdin(Stdio::piped())
-                .stdout(Stdio::piped())
-                .spawn()?,
-        );
+        let suffix = std::env::consts::EXE_SUFFIX;
+        let mut command = Command::new(binaries.join(format!("socratica-node{suffix}")));
+        command
+            .arg(resources.join("desktop-runtime.mjs"))
+            .arg(binaries.join(format!("socratica-workerd{suffix}")))
+            .env("SOCRATICA_APP_DATA", data)
+            .env_remove("NODE_OPTIONS")
+            .stdin(Stdio::piped())
+            .stdout(Stdio::piped());
+        #[cfg(windows)]
+        {
+            use std::os::windows::process::CommandExt;
+            command.creation_flags(0x0800_0000); // CREATE_NO_WINDOW
+        }
+        let mut runtime = Self(command.spawn()?);
         let output = runtime
             .0
             .stdout

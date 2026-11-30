@@ -18,6 +18,10 @@ const router = AutoRouter<IRequest, [env: Environment, ctx: ExecutionContext]>({
 
 export default class extends WorkerEntrypoint<Environment> {
 	override fetch(request: Request): Promise<Response> {
+		const token = this.env.DESKTOP_WORKER_TOKEN
+		if (token && request.headers.get('x-socratica-worker-token') !== token) {
+			return Promise.resolve(new Response('Forbidden', { status: 403 }))
+		}
 		const path = new URL(request.url).pathname
 		// Return upgrade responses directly; CORS wrappers must not strip the WebSocket.
 		if (path === '/api/voice' || path === '/api/voice/config') return voice(request, this.env)

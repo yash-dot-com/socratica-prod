@@ -1,0 +1,40 @@
+name: Windows desktop beta
+
+on:
+  push:
+    branches: [codex/desktop-release]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  installer:
+    runs-on: windows-2025
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v7.0.1
+      - uses: actions/setup-node@v7.1.0
+        with:
+          node-version: '24.16.0'
+          architecture: x64
+          cache: npm
+      - run: rustup default stable-x86_64-pc-windows-msvc
+      - run: npm ci
+      - name: Build Windows x64 installer
+        run: npx --yes @tauri-apps/cli@2.12.6 build --config src-tauri/tauri.standalone.conf.json --bundles nsis --no-sign --ci -- --locked
+      - name: Install and check bundled runtime
+        shell: pwsh
+        run: |
+          $installer = Get-ChildItem src-tauri/target/release/bundle/nsis/*-setup.exe | Select-Object -First 1
+          if (-not $installer) { throw 'Windows installer not found.' }
+          $install = Join-Path $env:RUNNER_TEMP 'SocraticaSmoke'
+          $result = Start-Process -FilePath $installer.FullName -ArgumentList '/S', "/D=$install" -Wait -PassThru
+          if ($result.ExitCode -ne 0) { throw "Installer returned $($result.ExitCode)." }
+          node scripts/smoke-desktop-runtime.mjs "$install/desktop-runtime" "$install/socratica-node.exe" "$install/socratica-workerd.exe"
+      - uses: actions/upload-artifact@v7.0.2
+        with:
+          name: socratica-windows-x64
+          path: src-tauri/target/release/bundle/nsis/*-setup.exe
+          if-no-files-found: error
+          compression-level: 0

@@ -38,7 +38,7 @@
 	min-width: 0;
 	overflow: hidden;
 	border-radius: var(--control-radius);
-	background: #0d1118;
+	background: #000;
 }
 
 .gradient-ascii-container {
@@ -46,8 +46,20 @@
 	width: 100%;
 	height: 100%;
 }
-.gradient-ascii-container:not([data-rendered]) {
+.gradient-ascii-container[data-fallback]::before {
+	content: '';
+	position: absolute;
+	inset: 0;
 	background: linear-gradient(180deg, #b9e3ff 0%, #578be8 30%, #1e3fd8 52%, transparent 78%);
+	mask-image: linear-gradient(to top, #000 45%, transparent 55%);
+	mask-repeat: no-repeat;
+	mask-size: 100% 250%;
+	mask-position: center bottom;
+	animation: onboarding-art-rise 2.4s ease-in-out;
+}
+@keyframes onboarding-art-rise {
+	from { mask-position: center top; }
+	to { mask-position: center bottom; }
 }
 .gradient-ascii-container canvas {
 	position: absolute;
@@ -209,5 +221,5 @@
 	to { opacity: 1; transform: none; }
 }
 @media (prefers-reduced-motion: reduce) {
-	.onboarding-question, .onboarding-figures svg { animation: none; }
+	.onboarding-question, .onboarding-figures svg, .gradient-ascii-container[data-fallback]::before { animation: none; }
 }

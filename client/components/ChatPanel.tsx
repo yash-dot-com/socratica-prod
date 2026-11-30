@@ -10,15 +10,19 @@ import { ChatInput, type ComposerDraft } from './ChatInput'
 import { getConnectionStatus, LocalConnections, tutorModels, type ConnectionSetup, type LocalToolResult } from './LocalConnections'
 import { TutorModelPicker, tutorNeedsSetup, type ConnectionStatus } from './TutorOptions'
 import { TooltipProvider } from './ui/tooltip'
-import { OnboardingLoading, onboardingPreviewEnabled } from './OnboardingLoading'
+import { onboardingPreviewEnabled, useOnboardingPreview } from './onboardingPreview'
 import './tutor-workspace.css'
 
 const desktop = import.meta.env.MODE === 'desktop'
-const OnboardingPreview = onboardingPreviewEnabled
-	? lazy(() => import('./StudySetup')) : null
+const onboardingModule = onboardingPreviewEnabled && window.location.hash === '#onboarding'
+	? import('./StudySetup') : undefined
+// React.lazy reads the same rejection if the preview fails to load.
+void onboardingModule?.catch(() => {})
+const OnboardingPreview = lazy(() => onboardingModule ?? import('./StudySetup'))
 
 export function ChatPanel({ requestedDraft }: { requestedDraft?: ComposerDraft }) {
 	const agent = useAgent()
+	const showOnboarding = useOnboardingPreview()
 	const inputRef = useRef<HTMLTextAreaElement>(null)
 	const [toolPicker, setToolPicker] = useState<ToolPickerView>()
 	const [modelPicker, setModelPicker] = useState(false)
@@ -161,7 +165,7 @@ export function ChatPanel({ requestedDraft }: { requestedDraft?: ComposerDraft }
 						onConnections={() => openConnections('mcp')} />} />
 			</section>
 		</aside>
-		{OnboardingPreview && <Suspense fallback={<OnboardingLoading />}><OnboardingPreview model={model} onUseModel={useConnectedModel}
+		{showOnboarding && <Suspense fallback={null}><OnboardingPreview model={model} onUseModel={useConnectedModel}
 			status={connectionStatus} checking={statusPending} failed={statusFailed} onChange={updateConnectionStatus}
 			refresh={() => setRefreshStatus(version => version + 1)} /></Suspense>}
 		{connection && <LocalConnections setup={connection} model={setupModel ?? model} onUseModel={connection === 'select-codex' ? selectModel : useConnectedModel} returnFocus={inputRef}

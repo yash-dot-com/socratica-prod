@@ -1,10 +1,11 @@
 import { spawn } from 'node:child_process'
 import { randomBytes } from 'node:crypto'
 import { createReadStream } from 'node:fs'
-import { mkdtemp, rm, stat } from 'node:fs/promises'
+import { stat } from 'node:fs/promises'
 import { createServer, request } from 'node:http'
-import { homedir, tmpdir } from 'node:os'
+import { homedir } from 'node:os'
 import { extname, join, resolve, sep } from 'node:path'
+import { createInterface } from 'node:readline'
 import { fileURLToPath } from 'node:url'
 import { createDesktopClaude } from './desktop-claude.mjs'
 import { createDesktopCodex } from './desktop-codex.mjs'
@@ -24,33 +25,43 @@ const binary = process.argv[2]
 const data = process.env.SOCRATICA_APP_DATA ?? join(homedir(), 'Library', 'Application Support', 'app.socratica.notebook')
 const settingsFile = 'providers.json'
 const tutorToken = randomBytes(32).toString('hex')
+const workerToken = randomBytes(32).toString('hex')
 const codex = createDesktopCodex(data)
 const workers = new Set()
 
 async function startWorker(settings) {
-	const directory = await mkdtemp(join(tmpdir(), 'socratic-'))
-	const socketPath = join(directory, 'w.sock')
-	const child = spawn(binary, ['serve', workerConfig, '--socket-addr', `worker=unix:${socketPath}`, '--control-fd', '3',
+	const child = spawn(binary, ['serve', workerConfig, '--socket-addr', `worker=${host}:0`, '--control-fd', '3',
 		'--external-addr', `native-tutor=${host}:${parentPort}`], {
-		env: { PATH: process.env.PATH ?? '/usr/bin:/bin', ...workerEnvironment(settings), DESKTOP_TUTOR_TOKEN: tutorToken },
+		env: { PATH: process.env.PATH ?? '/usr/bin:/bin', SystemRoot: process.env.SystemRoot,
+			...workerEnvironment(settings), DESKTOP_TUTOR_TOKEN: tutorToken, DESKTOP_WORKER_TOKEN: workerToken },
 		stdio: ['ignore', 'ignore', 'inherit', 'pipe'],
+		windowsHide: true,
 	})
-	const instance = { child, socketPath, active: 0, retired: false }
+	const instance = { child, port: 0, active: 0, retired: false }
 	instance.closed = new Promise(resolve => child.once('close', () => {
 		workers.delete(instance)
-		void rm(directory, { recursive: true, force: true })
 		resolve()
 	}))
 	workers.add(instance)
 	try {
-		await new Promise((resolve, reject) => {
-			const timeout = setTimeout(() => reject(new Error('The Worker did not start.')), 10000)
-			const ready = () => { clearTimeout(timeout); resolve() }
-			const failed = () => { clearTimeout(timeout); reject(new Error('The Worker could not start.')) }
-			child.stdio[3].once('data', ready)
-			child.once('error', failed)
-			child.once('exit', failed)
-		})
+		const control = createInterface({ input: child.stdio[3] })
+		let timeout
+		try {
+			instance.port = await new Promise((resolve, reject) => {
+				timeout = setTimeout(() => reject(new Error('The Worker did not start.')), 10000)
+				child.once('error', reject)
+				child.once('exit', () => reject(new Error('The Worker could not start.')))
+				control.on('line', line => {
+					let event
+					try { event = JSON.parse(line) } catch { return }
+					if (event.event === 'listen' && event.socket === 'worker' &&
+						Number.isInteger(event.port) && event.port > 0) resolve(event.port)
+				})
+			})
+		} finally {
+			clearTimeout(timeout)
+			control.close()
+		}
 		return instance
 	} catch (error) {
 		child.kill()
@@ -104,7 +115,8 @@ function proxy(req, client, onError) {
 		instance.active--
 		if (instance.retired && !instance.active) instance.child.kill()
 	})
-	const outgoing = request({ socketPath: instance.socketPath, path: req.url, method: req.method, headers: req.headers })
+	const outgoing = request({ host, port: instance.port, path: req.url, method: req.method,
+		headers: { ...req.headers, 'x-socratica-worker-token': workerToken } })
 	outgoing.on('error', onError)
 	return outgoing
 }
