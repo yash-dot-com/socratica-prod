@@ -50,7 +50,7 @@ export function ChatInput({ handleSubmit, inputRef, requestedDraft, onBeforeSend
 	}), [agent, inputRef, inputValue, keepDictation])
 	useEffect(() => {
 		if (!requestedDraft) return
-		const frame = requestAnimationFrame(() => inputRef.current?.focus())
+		const frame = requestAnimationFrame(() => inputRef.current?.focus({ preventScroll: true }))
 		return () => cancelAnimationFrame(frame)
 	}, [requestedDraft, inputRef])
 	if (requestedDraft && requestedDraft.id !== appliedDraft) {
@@ -65,7 +65,7 @@ export function ChatInput({ handleSubmit, inputRef, requestedDraft, onBeforeSend
 	return <>
 		<VoiceStatus countingDown={autoSendAt !== undefined} onEditQuestion={(text) => {
 			setInputValue((draft) => draft.trim() && draft.trim() !== text ? `${draft}\n\n${text}` : text)
-			inputRef.current?.focus()
+			inputRef.current?.focus({ preventScroll: true })
 		}} />
 		<PromptInput onSubmit={event => {
 			if (event.target !== event.currentTarget) return

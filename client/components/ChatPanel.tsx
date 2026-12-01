@@ -151,7 +151,7 @@ export function ChatPanel({ requestedDraft }: { requestedDraft?: ComposerDraft }
 
 	return <TooltipProvider>
 		<aside className="app-ui chat-panel" aria-label="Tutor conversation">
-			<ChatHistory agent={agent} sections={sections} onAnswer={() => inputRef.current?.focus()} />
+			<ChatHistory agent={agent} sections={sections} onAnswer={() => inputRef.current?.focus({ preventScroll: true })} />
 			<section className="composer-tray" aria-label="Message composer">
 				<ChatInput requestedDraft={requestedDraft} handleSubmit={handleSubmit} inputRef={inputRef}
 					lessonQuestion={lessonQuestion} onBeforeSend={requireTutor} onBeforeTalk={canStartTalking}

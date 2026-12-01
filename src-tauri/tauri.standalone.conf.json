@@ -16,7 +16,7 @@
   "bundle": {
     "active": true,
     "targets": ["app"],
-    "icon": ["icons/icon.png", "icons/icon.ico"],
+    "icon": ["icons/icon.png", "icons/icon.ico", "icons/icon.icns"],
     "externalBin": ["binaries/socratica-node", "binaries/socratica-workerd"],
     "resources": { "desktop-runtime/": "desktop-runtime/" }
   }

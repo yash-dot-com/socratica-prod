@@ -1,6 +1,6 @@
 import { ArrowDown02Icon } from '@hugeicons/core-free-icons'
 import { HugeiconsIcon } from '@hugeicons/react'
-import { type ReactNode, useCallback, useEffect, useRef, useState } from 'react'
+import { type ReactNode, useCallback, useLayoutEffect, useRef, useState } from 'react'
 import { useValue } from 'tldraw'
 import { TldrawAgent } from '../../agent/TldrawAgent'
 import { SavedLessonTrace, TeachingControls } from '../TeachingControls'
@@ -44,48 +44,48 @@ export function ChatHistory({ agent, sections, onAnswer, children }: {
 	const contentRef = useRef<HTMLDivElement>(null)
 	const [hasScrolled, setHasScrolled] = useState(false)
 	const [awayFromEnd, setAwayFromEnd] = useState(false)
-	const previousScrollDistanceFromBottomRef = useRef(0)
-	const updateScrollFade = useCallback(() => {
-		const history = historyRef.current
-		if (!history) return
+	const followLatest = useRef(true)
+	const lastScrollLimit = useRef(0)
+	const updateScrollFade = useCallback((history: HTMLDivElement, scrollLimit: number) => {
 		setHasScrolled(history.scrollTop > 1)
-		setAwayFromEnd(history.scrollHeight - history.scrollTop - history.clientHeight > 72)
+		setAwayFromEnd(scrollLimit - history.scrollTop > 72)
 	}, [])
 
-	useEffect(() => {
+	useLayoutEffect(() => {
 		const history = historyRef.current
 		const content = contentRef.current
 		if (!history || !content) return
 		let openOutlines = new Set<Element>()
-		// Cover viewport resizing, streaming content and expanding board-change cards.
-		const observer = new ResizeObserver(() => {
+		const syncScroll = () => {
+			if (!history.clientHeight) return
+			const scrollLimit = Math.max(0, history.scrollHeight - history.clientHeight)
 			const expanded = content.querySelectorAll('.lesson-summary[aria-expanded="true"]')
 			const openedOutline = Array.from(expanded).some(trigger => !openOutlines.has(trigger))
 			openOutlines = new Set(expanded)
-			if (openedOutline) {
-				// Leave the title in view when the learner opens a long outline.
-				previousScrollDistanceFromBottomRef.current = history.scrollHeight - history.scrollTop - history.clientHeight
-			} else if (previousScrollDistanceFromBottomRef.current < 2 && history.clientHeight > 0) {
-				history.scrollTop = history.scrollHeight
+			// Leave the title in view when the learner opens a long outline.
+			if (openedOutline && scrollLimit - history.scrollTop > 2) followLatest.current = false
+			if (followLatest.current && Math.abs(scrollLimit - history.scrollTop) > 1) {
+				history.scrollTop = scrollLimit
 			}
-			updateScrollFade()
-		})
+			lastScrollLimit.current = scrollLimit
+			updateScrollFade(history, scrollLimit)
+		}
+		const observer = new ResizeObserver(syncScroll)
 		observer.observe(history)
 		observer.observe(content, { box: 'border-box' })
-		updateScrollFade()
+		syncScroll()
 		return () => observer.disconnect()
 	}, [updateScrollFade])
 
-	// Keep track of the user's scroll position
 	const handleScroll = () => {
-		if (!historyRef.current) return
-		const scrollDistanceFromBottom =
-			historyRef.current.scrollHeight -
-			historyRef.current.scrollTop -
-			historyRef.current.clientHeight
-
-		previousScrollDistanceFromBottomRef.current = scrollDistanceFromBottom
-		updateScrollFade()
+		const history = historyRef.current
+		if (!history?.clientHeight) return
+		const scrollLimit = Math.max(0, history.scrollHeight - history.clientHeight)
+		// A resize can change the bottom before its observer runs. Only detach
+		// from the latest turn if the viewport moved above both bottom positions.
+		const limit = followLatest.current ? Math.min(scrollLimit, lastScrollLimit.current) : scrollLimit
+		followLatest.current = limit - history.scrollTop <= 2
+		updateScrollFade(history, scrollLimit)
 	}
 
 	const isGenerating = useValue('isGenerating', () => agent.requests.isGenerating(), [agent])
@@ -114,7 +114,9 @@ export function ChatHistory({ agent, sections, onAnswer, children }: {
 		{awayFromEnd && !children && <Button type="button" variant="outline" size="icon-sm" className="chat-jump-to-latest"
 			aria-label="Jump to latest message" title="Jump to latest message" onClick={() => {
 				const viewport = historyRef.current
-				if (viewport) viewport.scrollTop = viewport.scrollHeight
+				if (!viewport) return
+				followLatest.current = true
+				viewport.scrollTop = viewport.scrollHeight
 			}}><HugeiconsIcon icon={ArrowDown02Icon} strokeWidth={2} /></Button>}
 	</div>
 }
