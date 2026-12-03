@@ -43,8 +43,8 @@ export function VoiceStatus({ countingDown, onEditQuestion }: { countingDown?: b
 	</div>
 }
 
-export function VoiceControls({ primary = true, onBeforeStart, onPreserveDraft }: {
-	typing?: boolean; onToggleTyping?(): void; primary?: boolean; onBeforeStart?(): boolean; onPreserveDraft?(): void
+export function VoiceControls({ onBeforeStart, onPreserveDraft }: {
+	onBeforeStart?(): boolean; onPreserveDraft?(): void
 } = {}) {
 	const agent = useAgent()
 	const state = useValue('composer microphone controls', () => {
@@ -53,13 +53,13 @@ export function VoiceControls({ primary = true, onBeforeStart, onPreserveDraft }
 	}, [agent])
 	return <div className="composer-talk">
 		{state.active ? <>
-			<Button type="button" variant={state.muted ? 'secondary' : 'outline'} size="icon-lg" disabled={state.connecting}
+			<Button type="button" variant="ghost" size="icon-lg" disabled={state.connecting} aria-pressed={!state.muted}
 				aria-label={state.muted ? 'Unmute microphone' : 'Mute microphone'} title={state.muted ? 'Unmute microphone' : 'Mute microphone'}
 				onClick={() => { if (!state.muted) onPreserveDraft?.(); void agent.voice.toggleMute() }}>{state.muted ? <HugeiconsIcon icon={MicOff01Icon} strokeWidth={2} /> : <HugeiconsIcon icon={Mic01Icon} strokeWidth={2} />}</Button>
-			<Button type="button" variant="outline" size="lg" aria-label="End voice session" onClick={() => { onPreserveDraft?.(); agent.voice.stop() }}><HugeiconsIcon icon={StopIcon} strokeWidth={2} /><span className="composer-talk-label">End</span></Button>
-		</> : <Button type="button" variant={primary ? 'secondary' : 'outline'} size="lg" aria-label="Talk" onClick={() => {
+			<Button type="button" variant="ghost" size="icon-lg" aria-label="End voice session" title="End voice session" onClick={() => { onPreserveDraft?.(); agent.voice.stop() }}><HugeiconsIcon icon={StopIcon} strokeWidth={2} /></Button>
+		</> : <Button type="button" variant="ghost" size="icon-lg" aria-label="Talk" title="Talk" onClick={() => {
 			if (onBeforeStart?.() !== false) void agent.voice.start()
-		}}><HugeiconsIcon icon={Mic01Icon} strokeWidth={2} /><span className="composer-talk-label">Talk</span></Button>}
+		}}><HugeiconsIcon icon={Mic01Icon} strokeWidth={2} /></Button>}
 	</div>
 }
 

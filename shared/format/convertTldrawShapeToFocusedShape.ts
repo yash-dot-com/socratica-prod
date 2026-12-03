@@ -4,6 +4,7 @@ import {
 	Editor,
 	isPageId,
 	reverseRecordsDiff,
+	sortByIndex,
 	TLArrowBinding,
 	TLArrowShape,
 	TLDrawShape,
@@ -119,6 +120,7 @@ export function convertTldrawIdToSimpleId(id: TLShapeId): SimpleShapeId {
 function convertDrawShapeToFocused(editor: Editor, shape: TLDrawShape): FocusedDrawShape {
 	return {
 		_type: 'draw',
+		dash: shape.props.dash,
 		color: shape.props.color,
 		fill: convertTldrawFillToFocusedFill(shape.props.fill),
 		note: (shape.meta.note as string) ?? '',
@@ -192,6 +194,7 @@ function convertGeoShapeToFocused(editor: Editor, shape: TLGeoShape): FocusedGeo
 
 	return {
 		_type: GEO_TO_FOCUSED_TYPES[shape.props.geo],
+		dash: shape.props.dash,
 		color: shape.props.color,
 		fill: convertTldrawFillToFocusedFill(shape.props.fill),
 		h: shape.props.h,
@@ -206,17 +209,22 @@ function convertGeoShapeToFocused(editor: Editor, shape: TLGeoShape): FocusedGeo
 }
 
 function convertLineShapeToFocused(editor: Editor, shape: TLLineShape): FocusedLineShape {
-	const bounds = getSimpleBounds(editor, shape)
-	const points = Object.values(shape.props.points).sort((a, b) => a.index.localeCompare(b.index))
+	const points = Object.values(shape.props.points).sort(sortByIndex)
+	const first = points[0], last = points[points.length - 1]
+	const transform = editor.getShapePageTransform(shape)
+	const start = transform.applyToPoint(first), end = transform.applyToPoint(last)
+	const bindings = editor.getBindingsFromShape(shape, 'line-endpoint')
+	const from = bindings.find(b => b.props.pointId === first.id)
+	const to = bindings.find(b => b.props.pointId === last.id)
 	return {
 		_type: 'line',
+		dash: shape.props.dash,
 		color: shape.props.color,
 		note: (shape.meta.note as string) ?? '',
 		shapeId: convertTldrawIdToSimpleId(shape.id),
-		x1: points[0].x + bounds.x,
-		x2: points[1].x + bounds.x,
-		y1: points[0].y + bounds.y,
-		y2: points[1].y + bounds.y,
+		...(from && { fromId: convertTldrawIdToSimpleId(from.toId) }),
+		...(to && { toId: convertTldrawIdToSimpleId(to.toId) }),
+		x1: start.x, y1: start.y, x2: end.x, y2: end.y,
 	}
 }
 
@@ -231,6 +239,7 @@ function convertArrowShapeToFocused(editor: Editor, shape: TLArrowShape): Focuse
 
 	return {
 		_type: 'arrow',
+		dash: shape.props.dash,
 		bend: shape.props.bend * -1,
 		color: shape.props.color,
 		fromId: startBinding ? convertTldrawIdToSimpleId(startBinding.toId) : null,

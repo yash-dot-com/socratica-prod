@@ -1,12 +1,25 @@
 import { execFile, spawn } from 'node:child_process'
+import { win32 } from 'node:path'
 import { createInterface } from 'node:readline'
 import { promisify } from 'node:util'
-import { desktopCliEnvironment, desktopSearchPath, findExecutable, listCodexMcp } from './desktop-discovery.mjs'
+import { desktopCliEnvironment, desktopSearchPath, findTutorCli, listCodexMcp } from './desktop-discovery.mjs'
 
 const exec = promisify(execFile)
 const disabled = [
 	'shell_tool', 'unified_exec', 'apps', 'plugins', 'hooks', 'in_app_browser', 'multi_agent', 'memories', 'skill_mcp_dependency_install',
 ]
+
+export function codexSignInCommand(authUrl, platform = process.platform, systemRoot = process.env.SystemRoot) {
+	const url = new URL(authUrl)
+	if (url.protocol !== 'https:' || url.hostname !== 'auth.openai.com' || url.username || url.password) {
+		throw new Error('Codex did not return a supported OpenAI sign-in page.')
+	}
+	if (platform === 'win32') {
+		const system = win32.join(systemRoot, 'System32')
+		return [win32.join(system, 'rundll32.exe'), [win32.join(system, 'url.dll') + ',FileProtocolHandler', url.href]]
+	}
+	return ['/usr/bin/open', [url.href]]
+}
 
 export function createDesktopCodex(cwd) {
 	let session
@@ -18,8 +31,8 @@ export function createDesktopCodex(cwd) {
 		const current = generation
 		session ??= (async () => {
 			const paths = await desktopSearchPath()
-			const binary = await findExecutable('codex', paths)
-			if (!binary) throw new Error('Codex CLI was not found on this Mac.')
+			const binary = await findTutorCli('codex', paths)
+			if (!binary) throw new Error('Codex CLI was not found on this computer.')
 			const env = desktopCliEnvironment(paths)
 			const servers = await listCodexMcp(binary, cwd, env).catch(() => {
 				throw new Error('Socratica could not check the Codex MCP configuration. Check the installed CLI.')
@@ -35,7 +48,7 @@ export function createDesktopCodex(cwd) {
 				...disabled.flatMap(feature => ['--disable', feature]),
 				'-c', `mcp_servers={${mcp.join(',')}}`]
 			if (stopping || current !== generation) throw new Error('The Codex connection is closing.')
-			const rpc = new CodexRpc(spawn(binary, args, { cwd, env, stdio: ['pipe', 'pipe', 'ignore'] }), () => {
+			const rpc = new CodexRpc(spawn(binary, args, { cwd, env, windowsHide: true, stdio: ['pipe', 'pipe', 'ignore'] }), () => {
 				if (active === rpc) { active = undefined; session = undefined }
 			})
 			active = rpc
@@ -48,7 +61,7 @@ export function createDesktopCodex(cwd) {
 		return session
 	}
 	return {
-		async installed() { return Boolean(await findExecutable('codex', await desktopSearchPath())) },
+		async installed() { return Boolean(await findTutorCli('codex', await desktopSearchPath())) },
 		async account() {
 			const rpc = await sessionForUser()
 			const result = await rpc.call('account/read', { refreshToken: false })
@@ -57,11 +70,8 @@ export function createDesktopCodex(cwd) {
 		async signIn() {
 			const rpc = await sessionForUser()
 			const result = await rpc.call('account/login/start', { type: 'chatgpt' })
-			const url = new URL(result.authUrl)
-			if (url.protocol !== 'https:' || url.hostname !== 'auth.openai.com' || url.username || url.password) {
-				throw new Error('Codex did not return a supported OpenAI sign-in page.')
-			}
-			await exec('/usr/bin/open', [url.href], { timeout: 5000 })
+			const [launcher, args] = codexSignInCommand(result.authUrl)
+			await exec(launcher, args, { timeout: 5000, windowsHide: true })
 		},
 		async tutor({ system, input, webSearch }, signal, emit, source) {
 			const rpc = await sessionForUser()

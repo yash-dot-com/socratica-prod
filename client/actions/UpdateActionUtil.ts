@@ -1,4 +1,4 @@
-import { TLBindingId } from 'tldraw'
+import { sortByIndex, TLBindingId, Vec } from 'tldraw'
 import {
 	convertFocusedShapeToTldrawShape,
 	convertSimpleIdToTldrawId,
@@ -7,6 +7,7 @@ import { UpdateAction } from '../../shared/schema/AgentActionSchemas'
 import { toSimpleShapeId } from '../../shared/types/ids-schema'
 import { Streaming } from '../../shared/types/Streaming'
 import { AgentHelpers } from '../AgentHelpers'
+import { attachLineEnds } from '../shapes/lineConnections'
 import { AgentActionUtil, registerActionUtil } from './AgentActionUtil'
 
 export const UpdateActionUtil = registerActionUtil(
@@ -30,8 +31,7 @@ export const UpdateActionUtil = registerActionUtil(
 			if (!shapeId) return null
 			update.shapeId = shapeId
 
-			// If it's an arrow, ensure the from and to IDs refer to real shapes
-			if (update._type === 'arrow') {
+			if (update._type === 'arrow' || update._type === 'line') {
 				if (update.fromId) {
 					update.fromId = helpers.ensureShapeIdExists(update.fromId)
 				}
@@ -80,7 +80,21 @@ export const UpdateActionUtil = registerActionUtil(
 				defaultShape: existingShape,
 			})
 
-			editor.updateShape(result.shape)
+			if (existingShape.type === 'line' && result.shape.type === 'line' && action.update._type === 'line') {
+				const points = Object.values(result.shape.props.points).sort(sortByIndex)
+				const start = action.update.fromId ? convertSimpleIdToTldrawId(action.update.fromId) : undefined
+				const end = action.update.toId ? convertSimpleIdToTldrawId(action.update.toId) : undefined
+				for (const binding of editor.getBindingsFromShape(existingShape, 'line-endpoint')) {
+					const key = binding.props.pointId
+					const target = key === points[0]?.id ? start : end
+					const prior = existingShape.props.points[key], next = result.shape.props.points[key]
+					if ((target && target !== binding.toId) || !prior || !next || Vec.Dist2(prior, next) > 0.01) editor.deleteBinding(binding.id)
+				}
+				editor.updateShape(result.shape)
+				attachLineEnds(editor, result.shape, { start, end })
+			} else {
+				editor.updateShape({ ...result.shape, meta: { ...existingShape.meta, ...result.shape.meta } })
+			}
 
 			// Handle arrow bindings if they exist
 			if (result.bindings) {
@@ -91,15 +105,7 @@ export const UpdateActionUtil = registerActionUtil(
 				}
 
 				// Create new bindings
-				for (const binding of result.bindings) {
-					editor.createBinding({
-						type: binding.type,
-						fromId: binding.fromId,
-						toId: binding.toId,
-						props: binding.props,
-						meta: binding.meta,
-					})
-				}
+				editor.createBindings(result.bindings)
 			}
 		}
 	}

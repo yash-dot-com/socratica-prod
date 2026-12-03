@@ -2,17 +2,42 @@
 <html lang="en" class="dark">
 	<head>
 		<meta charset="UTF-8" />
-		<link rel="icon" href="/favicon.ico" />
+		<link rel="icon" href="data:," />
 		<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+		<meta name="description" content="Ask Socratica a question. Learn with an AI tutor that draws each step on a whiteboard you can change." />
 		<meta name="color-scheme" content="dark light" />
 		<title>Socratica</title>
 		<!-- workspace-loading.css -->
+		<style>html[data-landing], html[data-landing] body { margin: 0; color-scheme: light; background: #5067cf; } html.dark[data-landing], html.dark[data-landing] body { color-scheme: dark; background: #192747; } html[data-landing] .workspace-loading, html[data-notebook-library] .workspace-loading { display: none; } html[data-landing] body #root { visibility: visible; }</style>
 		<script>
+			if ((location.pathname === '/' || location.pathname === '/index.html') && !new URLSearchParams(location.search).has('workspace') && location.hash !== '#onboarding') {
+				document.documentElement.setAttribute('data-landing', '')
+				document.title = 'Socratica – A visual AI tutor'
+			}
+			const root = document.documentElement
+			const params = new URLSearchParams(location.search)
+			const boardHash = new URLSearchParams(location.hash.slice(1))
+			if (!root.hasAttribute('data-landing') && !params.get('notebook') && !params.get('chat') &&
+				!params.has('lesson') && !boardHash.has('board') && !boardHash.has('question')) {
+				root.setAttribute('data-notebook-library', '')
+				document.title = 'Notebooks · Socratica'
+			}
+			const linked = params.get('theme')
+			const embedded = params.has('workspace') && params.get('lesson') === 'sphere' && params.has('embed')
+			let theme = root.hasAttribute('data-landing') || embedded ? 'light' : 'dark'
 			try {
-				const root = document.documentElement
-				if (localStorage.getItem('socratica:appearance') === 'light') root.classList.remove('dark')
-				const width = Number(localStorage.getItem('socratica:chat-panel-width'))
-				if (Number.isFinite(width) && width > 0) root.style.setProperty('--saved-chat-width', `${Math.round(width)}px`)
+				const saved = localStorage.getItem('socratica:appearance')
+				if (saved === 'light' || saved === 'dark') theme = saved
+			} catch { /* Use the route's default appearance. */ }
+			if (linked === 'light' || linked === 'dark') theme = linked
+			root.classList.toggle('dark', theme === 'dark')
+			try {
+				const dock = localStorage.getItem('socratica:chat-placement')
+				const position = JSON.parse(localStorage.getItem('socratica:floating-chat-position') ?? 'null')
+				const x = dock === 'left' ? 0 : dock === 'right' ? 1 : position?.x
+				if (Number.isFinite(x)) root.style.setProperty('--loading-chat-x', Math.max(0, Math.min(1, x)))
+				const y = dock === 'top' ? 0 : dock === 'bottom' ? 1 : position?.y
+				if (Number.isFinite(y)) root.style.setProperty('--loading-chat-y', Math.max(0, Math.min(1, y)))
 			} catch { /* Use default workspace settings when storage is unavailable. */ }
 		</script>
 	</head>

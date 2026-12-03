@@ -1,13 +1,15 @@
 import { IndexKey, TLShape, TLShapeId, toRichText } from 'tldraw'
 import {
 	convertPartialFocusedShapeToTldrawShape,
+	convertSimpleIdToTldrawId,
 	FOCUSED_TO_GEO_TYPES,
 } from '../../shared/format/convertFocusedShapeToTldrawShape'
 import { FocusedShape } from '../../shared/format/FocusedShape'
 import { CreateAction } from '../../shared/schema/AgentActionSchemas'
 import { Streaming } from '../../shared/types/Streaming'
-import { getDiagramDrawingStyle } from '../../shared/types/StudyPreferences'
+import { getDiagramDrawingStyle, type StudyPreferences } from '../../shared/types/StudyPreferences'
 import { AgentHelpers } from '../AgentHelpers'
+import { attachLineEnds } from '../shapes/lineConnections'
 import { readStudyPreferences } from '../notebooks/studyPreferences'
 import { AgentActionUtil, registerActionUtil } from './AgentActionUtil'
 
@@ -33,8 +35,7 @@ export const CreateActionUtil = registerActionUtil(
 				shape.shapeId = helpers.ensureShapeIdIsUnique(shape.shapeId)
 			}
 
-			// If the shape is an arrow and complete, ensure the from and to IDs are real shapes
-			if (action.complete && shape._type === 'arrow') {
+			if (action.complete && (shape._type === 'arrow' || shape._type === 'line')) {
 				if (shape.fromId) {
 					shape.fromId = helpers.ensureShapeIdExists(shape.fromId)
 				}
@@ -70,39 +71,41 @@ export const CreateActionUtil = registerActionUtil(
 
 			// Translate the shape back to the chat's position
 			const shapePartial = helpers.removeOffsetFromShapePartial(shape)
+			const diagrams = readStudyPreferences()?.diagrams
 
 			const result = convertPartialFocusedShapeToTldrawShape(editor, shapePartial, {
-				defaultShape: getDefaultShape(shape._type, action.complete),
+				defaultShape: getDefaultShape(shape._type, action.complete, diagrams),
 				complete: action.complete,
 			})
 
 			if (!result.shape) return
 
-			editor.createShape(result.shape)
+			const illustration = ['geo', 'line', 'arrow'].includes(result.shape.type)
+			editor.createShape(illustration && diagrams !== 'clean'
+				? { ...result.shape, meta: { ...result.shape.meta, tutorInk: true } } : result.shape)
+			if (action.complete && shape._type === 'line' && result.shape.type === 'line') {
+				const line = editor.getShape(result.shape.id)
+				if (line?.type === 'line') attachLineEnds(editor, line, {
+					start: shape.fromId && convertSimpleIdToTldrawId(shape.fromId),
+					end: shape.toId && convertSimpleIdToTldrawId(shape.toId),
+				})
+			}
 
 			// Handle arrow bindings if they exist
 			if (result.bindings) {
-				for (const binding of result.bindings) {
-					editor.createBinding({
-						type: binding.type,
-						fromId: binding.fromId,
-						toId: binding.toId,
-						props: binding.props,
-						meta: binding.meta,
-					})
-				}
+				editor.createBindings(result.bindings)
 			}
 		}
 	}
 )
 
-function getDefaultShape(shapeType: FocusedShape['_type'], complete: boolean): Partial<TLShape> {
+function getDefaultShape(shapeType: FocusedShape['_type'], complete: boolean, diagrams?: StudyPreferences['diagrams']): Partial<TLShape> {
 	const isGeo = shapeType in FOCUSED_TO_GEO_TYPES
 	const defaultShape = isGeo
 		? SHAPE_DEFAULTS.geo
 		: (SHAPE_DEFAULTS[shapeType as keyof typeof SHAPE_DEFAULTS] ?? SHAPE_DEFAULTS.unknown)
 	const { props } = defaultShape
-	const { font, dash } = getDiagramDrawingStyle(readStudyPreferences()?.diagrams)
+	const { font, dash } = getDiagramDrawingStyle(diagrams)
 	return {
 		...defaultShape,
 		isLocked: !complete,
@@ -110,6 +113,7 @@ function getDefaultShape(shapeType: FocusedShape['_type'], complete: boolean): P
 			...props,
 			...(props && 'font' in props ? { font } : {}),
 			...(props && 'dash' in props ? { dash } : {}),
+			...(diagrams !== 'clean' && (isGeo || shapeType === 'line' || shapeType === 'arrow') ? { color: 'blue' as const } : {}),
 		},
 	}
 }

@@ -1,0 +1,8 @@
+.sphere-study { flex: 1; min-height: 0; position: relative; display: flex; flex-direction: column; }
+.sphere-study-heading { position: absolute; right: 16px; top: 4px; font: italic 1.03rem/1.25 var(--lp-serif); color: #475d84; pointer-events: none; }
+.sphere-study-plot { display: block; flex: 1; min-height: 0; height: 0; width: 100%; touch-action: none; cursor: grab; }
+.sphere-study-plot:active { cursor: grabbing; }
+.sphere-study-plot:focus-visible { outline-offset: -3px; }
+.sphere-study-controls { display: flex; align-items: center; gap: 12px; padding: 0 16px; min-height: 40px; border-top: 1px solid #d8dfe9; background: #f6f8fc; font-size: .78rem; color: #344253; font-weight: 550; }
+.sphere-study-controls input { flex: 1; min-width: 24px; width: auto; height: 28px; cursor: pointer; accent-color: var(--lp-blue); }
+.sphere-study-controls output { min-width: 6ch; text-align: right; color: var(--lp-blue); font-variant-numeric: tabular-nums; }

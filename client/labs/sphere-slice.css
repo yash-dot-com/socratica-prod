@@ -1,0 +1,19 @@
+.canvas-lab-sphere { display: flex; flex-direction: column; }
+.canvas-lab-sphere .lab-content { display: flex; flex: 1; min-height: 0; }
+.sphere-slice-lab.lab-controls { flex: 1; min-width: 0; display: flex; flex-direction: column; padding: 8px; gap: 6px; }
+.sphere-slice-body { display: flex; flex: 1; align-items: center; min-height: 0; gap: 12px; }
+.sphere-slice-figure { width: 53%; height: 100%; touch-action: none; cursor: grab; }
+.sphere-slice-figure:active { cursor: grabbing; }
+.sphere-slice-equations { display: grid; align-content: center; gap: 4px; font-size: 18px; }
+.sphere-slice-equations span, .sphere-slice-lab p { font: 13px/1.4 system-ui,sans-serif; }
+.sphere-slice-equations span:not(:first-child) { margin-top: 15px; }
+.sphere-slice-equations output { color: #7652af; font-size: 15px; }
+.tl-theme__dark .sphere-slice-equations output { color: #d9a3ff; }
+.sphere-slice-range { display: flex; align-items: center; gap: 10px; font-size: 14px; }
+.sphere-slice-range input { min-width: 32px; flex: 1; accent-color: #9860cd; touch-action: none; }
+.sphere-slice-range output { min-width: 6ch; text-align: right; font-variant-numeric: tabular-nums; }
+.sphere-slice-lab p { margin: 0; opacity: .8; }
+.sphere-slice-shortcut { position: absolute; z-index: 99999; width: max-content; pointer-events: auto; cursor: pointer;
+	border: 1px solid var(--tl-color-divider); border-radius: 6px; background: var(--tl-color-panel); color: var(--tl-color-text);
+	padding: 5px 9px; font: 500 14px/1.35 system-ui,sans-serif; }
+.tl-canvas[data-tilt] .sphere-slice-shortcut { display: none; }

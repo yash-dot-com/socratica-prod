@@ -1,0 +1,11 @@
+.tutor-chat-bar .chat-title-trigger, .chat-fallback-title { flex: 1; min-width: 0; }
+.tutor-chat-bar .chat-title-trigger { justify-content: flex-start; gap: 4px; padding: 0 4px; font-size: 13px; font-weight: 600; }
+.chat-title-trigger span, .chat-history-row-title { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.tutor-chat-bar .chat-title-trigger svg { flex: none; width: 13px; height: 13px; color: var(--muted-foreground); }
+.chat-title-menu { min-width: 198px; max-width: min(290px,calc(100vw - 16px)); font-family: inherit; }
+.chat-title-menu [role=menuitem] { min-height: 30px; gap: 9px; font-size: 13px; }
+.chat-title-menu [role=menuitem] svg { width: 15px; height: 15px; }
+.chat-session-history { max-height: min(400px,70dvh); overflow-y: auto; }
+.chat-history-row-title { flex: 1; }
+.chat-menu-dialog form { display: grid; gap: 14px; }
+.chat-menu-error { position: absolute; z-index: 2; inset: 40px 8px auto; display: flex; align-items: center; gap: 8px; padding: 8px; border-radius: 6px; background: var(--popover); color: var(--destructive); font-size: 12px; box-shadow: 0 2px 10px #0002; }

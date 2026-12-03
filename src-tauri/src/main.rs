@@ -111,6 +111,11 @@ fn main() {
             let runtime_url = runtime_url.clone();
             app.manage(Mutex::new(Launch::Starting));
             let mut startup = config.clone();
+            #[cfg(target_os = "windows")]
+            {
+                // WebView2 delivers precision touchpad pinch as cancellable wheel events only when enabled.
+                startup.zoom_hotkeys_enabled = true;
+            }
             startup.url = WebviewUrl::CustomProtocol("socratica-start://localhost/".parse()?);
             let unavailable = "socratica-start://localhost/unavailable".parse::<tauri::Url>()?;
             let window = WebviewWindowBuilder::from_config(app, &startup)?

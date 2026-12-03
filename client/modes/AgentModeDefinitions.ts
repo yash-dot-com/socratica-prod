@@ -17,6 +17,7 @@ import { PenActionUtil } from '../actions/PenActionUtil'
 import { PlaceActionUtil } from '../actions/PlaceActionUtil'
 import { ResizeActionUtil } from '../actions/ResizeActionUtil'
 import { ReviewActionUtil } from '../actions/ReviewActionUtil'
+import { SetShapeDepthActionUtil } from '../actions/SetShapeDepthActionUtil'
 import { RotateActionUtil } from '../actions/RotateActionUtil'
 import { SendToBackActionUtil } from '../actions/SendToBackActionUtil'
 import { SetMyViewActionUtil } from '../actions/SetMyViewActionUtil'
@@ -164,6 +165,7 @@ export const AGENT_MODE_DEFINITIONS = [
 			BringToFrontActionUtil.type,
 			SendToBackActionUtil.type,
 			RotateActionUtil.type,
+			SetShapeDepthActionUtil.type,
 			ResizeActionUtil.type,
 			AlignActionUtil.type,
 			DistributeActionUtil.type,

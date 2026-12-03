@@ -1,3 +1,4 @@
+import { desktopAssetUrls } from '../../desktopAssets'
 import { useEffect, useRef, useState } from 'react'
 import {
 	defaultAddFontsFromNode,
@@ -13,9 +14,13 @@ import {
 	TLShape,
 } from 'tldraw'
 import { customShapeUtils } from '../../shapes/MathShapeUtil'
+import { styledBoardShapes } from '../../shapes/boardTextSizing'
 import { canvasThemes, canvasUser } from '../../shapes/canvasTheme'
 
-const viewerShapeUtils = [...defaultShapeUtils, ...customShapeUtils]
+const viewerShapeUtils = [
+	...defaultShapeUtils.filter(util => !styledBoardShapes.some(styled => styled.type === util.type)),
+	...styledBoardShapes, ...customShapeUtils,
+]
 
 export function TldrawViewer({
 	shapes,
@@ -67,7 +72,7 @@ export function TldrawViewer({
 
 	return (
 		<div ref={containerRef} className="tldraw-viewer">
-			<TldrawUiContextProvider>
+			<TldrawUiContextProvider assetUrls={desktopAssetUrls}>
 				<TldrawEditor
 					licenseKey={import.meta.env.VITE_TLDRAW_LICENSE_KEY}
 					themes={canvasThemes}
@@ -79,7 +84,7 @@ export function TldrawViewer({
 					bindingUtils={defaultBindingUtils}
 					tools={tools}
 					options={defaultOptions}
-					assetUrls={defaultEditorAssetUrls}
+					assetUrls={desktopAssetUrls ?? defaultEditorAssetUrls}
 					initialState="inspect"
 				/>
 			</TldrawUiContextProvider>

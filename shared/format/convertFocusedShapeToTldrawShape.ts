@@ -4,6 +4,7 @@ import {
 	Editor,
 	IndexKey,
 	reverseRecordsDiff,
+	sortByIndex,
 	TLArrowShape,
 	TLBindingCreate,
 	TLDefaultShape,
@@ -341,6 +342,24 @@ function convertLineShapeToTldrawShape(
 	const y2 = focusedShape.y2 ?? 0
 	const minX = Math.min(x1, x2)
 	const minY = Math.min(y1, y2)
+	const previous = editor.getShape(shapeId)
+	if (previous?.type === 'line' && defaultShape.id === shapeId) {
+		const points = Object.values(previous.props.points).sort(sortByIndex)
+		const first = points[0], last = points[points.length - 1]
+		if (first && last) {
+			const start = editor.getPointInShapeSpace(previous, { x: x1, y: y1 })
+			const end = editor.getPointInShapeSpace(previous, { x: x2, y: y2 })
+			return { shape: {
+				...previous,
+				meta: { ...previous.meta, note: focusedShape.note ?? previous.meta.note },
+				props: {
+					...previous.props, color: asColor(focusedShape.color ?? previous.props.color),
+					dash: focusedShape.dash ?? previous.props.dash,
+					points: { ...previous.props.points, [first.id]: { ...first, x: start.x, y: start.y }, [last.id]: { ...last, x: end.x, y: end.y } },
+				},
+			} }
+		}
+	}
 
 	return {
 		shape: {
@@ -371,7 +390,7 @@ function convertLineShapeToTldrawShape(
 					},
 				},
 				color: asColor(focusedShape.color ?? defaultLineShape.props?.color ?? 'black'),
-				dash: defaultLineShape.props?.dash ?? 'draw',
+				dash: focusedShape.dash ?? defaultLineShape.props?.dash ?? 'draw',
 				scale: defaultLineShape.props?.scale ?? 1,
 				spline: defaultLineShape.props?.spline ?? 'line',
 			},
@@ -423,7 +442,7 @@ function convertArrowShapeToTldrawShape(
 			arrowheadStart: defaultArrowShape.props?.arrowheadStart ?? 'none',
 			bend: (focusedShape.bend ?? (defaultArrowShape.props?.bend ?? 0) * -1) * -1,
 			color: asColor(focusedShape.color ?? defaultArrowShape.props?.color ?? 'black'),
-			dash: defaultArrowShape.props?.dash ?? 'draw',
+			dash: focusedShape.dash ?? defaultArrowShape.props?.dash ?? 'draw',
 			elbowMidPoint: defaultArrowShape.props?.elbowMidPoint ?? 0.5,
 			end: { x: x2 - minX, y: y2 - minY },
 			fill: defaultArrowShape.props?.fill ?? 'none',
@@ -538,7 +557,7 @@ function convertGeoShapeToTldrawShape(
 			props: {
 				align: focusedShape.textAlign ?? defaultGeoShape.props?.align ?? 'middle',
 				color: asColor(focusedShape.color ?? defaultGeoShape.props?.color ?? 'black'),
-				dash: defaultGeoShape.props?.dash ?? 'draw',
+				dash: focusedShape.dash ?? defaultGeoShape.props?.dash ?? 'draw',
 				fill,
 				font: defaultGeoShape.props?.font ?? 'draw',
 				geo: shapeType,
@@ -646,6 +665,7 @@ function convertDrawShapeToTldrawShape(
 			props: {
 				...editor.getShapeUtil('draw').getDefaultProps(),
 				...defaultDrawShape.props,
+				dash: focusedShape.dash ?? defaultDrawShape.props?.dash ?? 'draw',
 				color: asColor(focusedShape.color ?? defaultDrawShape.props?.color ?? 'black'),
 				fill,
 			},
@@ -827,7 +847,7 @@ export function convertPartialFocusedShapeToTldrawShape(
 			_type: focusedShape._type as FocusedGeoShape['_type'],
 			shapeId: partial.shapeId ?? ('streaming-shape' as any),
 			note: partial.note ?? '',
-			color: partial.color ?? 'black',
+			color: partial.color ?? (defaultShape as Partial<TLGeoShape>).props?.color ?? 'black',
 			textAlign: partial.textAlign || 'middle',
 		} as FocusedGeoShape
 		const result = convertGeoShapeToTldrawShape(editor, fullShape, { defaultShape })

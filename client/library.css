@@ -17,10 +17,11 @@
 }
 @container notebook (width > 680px) {
 	/* The chat panel supplies the whole gutter on this shared edge. */
-	.tldraw-agent-container:not([data-chat-collapsed]) > .tldraw-canvas {
+	.tldraw-agent-container[data-chat-dock=right] > .tldraw-canvas {
 		margin-inline-end: 0;
 		border-end-end-radius: var(--composer-radius);
 	}
+	.tldraw-agent-container[data-chat-dock=left] > .tldraw-canvas { margin-inline-start: 0; }
 }
 .notebook-stage .tlui-menu-zone {
 	margin: var(--notebook-menu-inset);
@@ -36,7 +37,7 @@
 .notebook-stage .tlui-menu-zone .tlui-page-menu__trigger { height: var(--control-height); padding-block: 0; }
 .notebook-stage .tlui-menu-zone .tlui-row > * { margin: 0; }
 .notebook-stage .tlui-main-toolbar--horizontal {
-	justify-content: flex-start;
+	justify-content: center;
 	padding: 0 var(--notebook-menu-inset) calc(var(--notebook-menu-inset) + var(--tl-sab));
 }
 /* Keep the dock's popovers inside the board. */
@@ -56,15 +57,8 @@
 }
 .board-navigation-buttons > button { width: var(--control-height); min-width: var(--control-height); height: var(--control-height); border-radius: 50%; }
 .board-zoom-percentage { inline-size: var(--board-zoom-readout-width); text-align: center; font-size: var(--chat-font-detail); font-variant-numeric: tabular-nums; }
-.board-drawing-dock, .board-drawing-options { display: flex; align-items: center; pointer-events: auto; }
+.board-drawing-dock { display: flex; align-items: center; pointer-events: auto; }
 .notebook-stage .board-drawing-dock .tlui-main-toolbar__tools[role=toolbar] { padding: 0; background: transparent; box-shadow: none; }
-.notebook-stage .board-drawing-options .tlui-main-toolbar__lock-button {
-	position: relative;
-	inset: auto;
-	width: var(--board-tool-size);
-	height: var(--board-tool-size);
-	border-radius: var(--radius-pill);
-}
 @container notebook-board (max-width: 435px) {
 	/* A submenu opening sideways here would cross the clipped board edge. */
 	[data-radix-popper-content-wrapper]:has(> .tlui-popover__content > .tlui-toolbar > button[data-testid^="style."]) {
@@ -81,4 +75,24 @@
 }
 @container notebook-board (max-width: 380px) {
 	.notebook-stage .study-starters { inset-block-start: 96px; }
+}
+.board-control-pod {
+	position: absolute; display: flex; align-items: center; width: max-content; max-width: calc(100% - 16px);
+	left: calc(8px + (100% - 16px) * var(--pod-x)); top: calc(8px + (100% - 16px) * var(--pod-y));
+	transform: translate(calc(-100% * var(--pod-x)), calc(-100% * var(--pod-y)));
+	z-index: 2; pointer-events: auto; padding: var(--space-4); border: 1px solid var(--border);
+	border-radius: var(--radius-pill); background: var(--card); color: var(--foreground);
+}
+.board-control-pod:focus-within { z-index: 3; }
+.notebook-stage .board-control-pod :is(.tlui-menu-zone,.board-navigation-buttons) {
+	background: transparent; border: 0; padding: 0; margin: 0; max-inline-size: none;
+}
+.board-control-pod > button { display: grid; place-items: center; height: var(--control-height); border: 0; background: transparent; color: inherit; }
+.board-control-pod .pod-grip { padding: 0; width: 16px; cursor: grab; touch-action: none; color: var(--muted-foreground); }
+.board-control-pod .pod-grip:active { cursor: grabbing; }
+.board-control-pod .pod-theme { width: var(--control-height); border-radius: var(--radius-pill); }
+.board-control-pod .pod-theme:hover { background: var(--accent); }
+.board-control-pod button:focus-visible { outline: 2px solid var(--board-tool-blue); }
+@container notebook-board (max-width: 530px) {
+	.board-control-pod[data-kind=zoom][data-home=true] { top: calc(2 * var(--notebook-menu-inset) + 2px + 2 * var(--space-4) + var(--control-height)); }
 }

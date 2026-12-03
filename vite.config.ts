@@ -13,6 +13,7 @@ export default defineConfig(({ mode, command, isPreview }) => {
 	const tutor = mode === 'desktop' && command === 'serve' && !isPreview ? desktopTutorDev() : undefined
 	return {
 		cacheDir: mode === 'desktop' ? 'node_modules/.vite-desktop' : 'node_modules/.vite',
+		optimizeDeps: { exclude: ['@tldraw/assets/imports.vite'] },
 		resolve: { alias: { '@': fileURLToPath(new URL('./client', import.meta.url)) } },
 		server: {
 			fs: { deny: ['.env', '.env.*', '*.{crt,pem}', '**/.git/**', '**/.dev.vars*', '**/.socratica-mcp.json'] },
@@ -21,6 +22,21 @@ export default defineConfig(({ mode, command, isPreview }) => {
 		plugins: [
 			{
 				name: 'workspace-loading',
+				// Serve the local app shell even while the tutor worker is restarting.
+				configureServer(server) {
+					server.middlewares.use(async (request, response, next) => {
+						const url = request.url ?? '/'
+						const path = url.split('?')[0]
+						if (request.method !== 'GET' || (path !== '/' && path !== '/index.html')) return next()
+						try {
+							const source = readFileSync(new URL('./index.html', import.meta.url), 'utf8')
+							const html = await server.transformIndexHtml(url, source)
+							response.setHeader('Content-Type', 'text/html; charset=utf-8')
+							response.setHeader('Cache-Control', 'no-cache')
+							response.end(html)
+						} catch (error) { next(error) }
+					})
+				},
 				transformIndexHtml: {
 					order: 'post',
 					handler(html) {

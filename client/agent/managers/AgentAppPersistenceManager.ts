@@ -71,6 +71,7 @@ export class AgentAppPersistenceManager extends BaseAgentAppManager {
 	 * Creates agents for all persisted agent IDs that don't already exist.
 	 */
 	loadState() {
+		if (this.app.options.persistenceKey === null) return
 		this.isLoadingState = true
 
 		try {
@@ -107,6 +108,7 @@ export class AgentAppPersistenceManager extends BaseAgentAppManager {
 	 * Reactively watches the agents list and all agent state.
 	 */
 	startAutoSave() {
+		if (this.app.options.persistenceKey === null) return
 		const flush = () => this.saveState()
 		window.addEventListener('pagehide', flush)
 		const onVisibility = () => { if (document.visibilityState === 'hidden') flush() }
@@ -174,6 +176,8 @@ export class AgentAppPersistenceManager extends BaseAgentAppManager {
 	 */
 	/** Save synchronously before navigating away. Failures must block navigation. */
 	flush() {
+		if (this.app.options.persistenceKey === null) return
+		if (this.app.options.persistenceKey && globalThis.localStorage.getItem(this.app.options.persistenceKey + ':deleted')) return
 		if (this.saveTimer !== null) clearTimeout(this.saveTimer)
 		this.saveTimer = null
 		if (this.loadError) throw new Error('The saved conversation could not be loaded. Reload before switching notebooks.')

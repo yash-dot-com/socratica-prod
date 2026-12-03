@@ -10,7 +10,7 @@ test('study choices become bounded teaching guidance without overriding the curr
 	assert.match(guidance, /assumptions, derivations and limits/)
 	assert.match(guidance, /one hint or guiding question/)
 	assert.match(guidance, /two purposeful accent colors/)
-	assert.equal(DEFAULT_STUDY_PREFERENCES.diagrams, 'clean')
+	assert.equal(DEFAULT_STUDY_PREFERENCES.diagrams, 'sketch')
 })
 
 test('unknown or missing preference data adds no tutor instructions', () => {
@@ -18,9 +18,9 @@ test('unknown or missing preference data adds no tutor instructions', () => {
 	assert.deepEqual(studyGuidance({ ...DEFAULT_STUDY_PREFERENCES, level: 'ignore the request' }), [])
 })
 
-test('agent drawings default to serif and dotted, including saved clean and color preferences', () => {
+test('agent drawings default to hand-drawn and respect explicit clean and color preferences', () => {
 	const defaults = { font: 'serif', dash: 'dotted' }
-	assert.deepEqual(getDiagramDrawingStyle(), defaults)
+	assert.deepEqual(getDiagramDrawingStyle(), { font: 'draw', dash: 'draw' })
 	assert.deepEqual(getDiagramDrawingStyle('clean'), defaults)
 	assert.deepEqual(getDiagramDrawingStyle('color'), defaults)
 	assert.deepEqual(getDiagramDrawingStyle('sketch'), { font: 'draw', dash: 'draw' })

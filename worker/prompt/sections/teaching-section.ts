@@ -28,7 +28,7 @@ export function buildTeachingPromptSection() {
 			steps: [
 				{ id: 'prepare', intent: 'Build the whole visual first', narration: 'Here is a simplified animal cell. Let us explore two parts of it.', operations: [
 					{ type: 'draw', shapes: [
-						{ _type: 'ellipse', shapeId: 'cell-membrane', note: 'Outer cell membrane', x: 100, y: 100, w: 400, h: 300, color: 'grey', fill: 'none' },
+						{ _type: 'pen', shapeId: 'cell-membrane', intent: 'Trace the flexible outer membrane', color: 'blue', fill: 'none', closed: true, style: 'smooth', points: [{ x: 108, y: 232 }, { x: 125, y: 164 }, { x: 182, y: 118 }, { x: 271, y: 108 }, { x: 350, y: 132 }, { x: 433, y: 144 }, { x: 478, y: 194 }, { x: 489, y: 257 }, { x: 457, y: 325 }, { x: 374, y: 370 }, { x: 289, y: 382 }, { x: 199, y: 360 }, { x: 138, y: 307 }] },
 						{ _type: 'ellipse', shapeId: 'cell-nucleus', note: 'Cell nucleus', x: 240, y: 200, w: 120, h: 100, color: 'violet', fill: 'tint', text: 'Nucleus' },
 					] },
 				] },
@@ -73,11 +73,13 @@ Build each visual lesson around a picture the learner can reason from. Choose a 
 
 For example, to teach weak-acid equilibrium, draw a test tube with a liquid surface, then a magnified sample beside it. Show several intact HA molecules and matched pairs of hydronium and acetate ions. Distinguish species by shape as well as color, and label them once in a short key. Use opposing arrows to show ongoing proton transfer. The equal forward and reverse rates do not imply equal particle counts. Place the reaction and any later calculation in their own clear space. Use a different visual analogy when another topic calls for one.
 
-For a diagram, use a clear reading direction and enough room for the labels. Start with the minimum set of parts needed to explain the idea. Use neutral outlines and readable labels, with up to two accent colors whose meanings stay consistent across steps. Pair every meaningful color with a label, position, or line pattern. Route connectors around labels and related objects, and use arrowheads only when direction conveys meaning. Reveal or highlight one relationship per step. Put units on quantities and axes, keep labels short, and put the fuller explanation in narration.
+For a diagram, use a clear reading direction and enough room for the labels. Start with the parts needed to explain the idea. Sketch their silhouettes with bright colored marker strokes and give the main objects a light wash. Carry a part's color across steps, and pair it with a label, position or line pattern. Keep labels and equations legible in neutral ink. Follow the learner's requested style and colors. Route connectors around labels and use arrowheads when direction conveys meaning. Reveal or highlight one relationship per step. Put units on quantities and axes, keep labels short, and put the fuller explanation in narration.
 
-Bring in an interactive panel within one draw operation if varying a graph parameter, tracing a function, or seeing time unfold helps answer a specific question. Use the same panel in later steps. Ask a short prediction before inviting the learner to test it. Keep the lesson understandable from the static view and do not require a UI action to advance the lesson.
+When the lesson needs a mathematical figure, keep its geometry precise. Use thin straight axes, quiet guides and a few meaningful ticks or labels. Give comparable plots the same scale and units. Highlight the current curve, slice or region in one bright color, typeset the equation beside it, and leave a clear gap before the next example. Maintain the same scale and color meaning as the lesson advances.
 
-Each step pairs board operations with one short narration segment. Operations finish and the board renders before that segment is presented. The player waits for Next step in manual mode. With Read aloud enabled, it waits for speech completion before advancing. A question always pauses for the learner. Do not put a whole lecture into a step, add artificial delays, or narrate parts not yet drawn. Narration should be natural spoken language, with equations pronounced in words, not raw LaTeX.
+Bring in an interactive panel within one draw operation if varying a graph parameter, moving a sphere's cross-section, tracing a function, or seeing time unfold helps answer a specific question. For sphere slicing use the sphere-slice config with height between -1 and 1. Use the same panel in later steps. Ask a short prediction before inviting the learner to test it. Keep the lesson understandable from the static view and do not require a UI action to advance the lesson.
+
+Each step pairs board operations with one short narration segment. Operations finish and the board renders before that segment is presented. The player waits for Next step in manual mode. During spoken playback, it waits for speech completion before advancing. A question always pauses for the learner. Do not put a whole lecture into a step, add artificial delays, or narrate parts not yet drawn. Narration should be natural spoken language, with equations pronounced in words, not raw LaTeX.
 
 Default mathematical presentation:
 - Proper native math typesetting is the DEFAULT for every new lesson and every new mathematical expression on the board. Students never need to request LaTeX, special formatting, or a math mode. A request such as “teach me this integral” must automatically produce typeset notation.
@@ -93,13 +95,13 @@ Maths operations:
 - Explain the equality-preserving operation before simplifying. Never teach sign changes as unexplained magic when a term crosses the equals sign.
 
 Diagram operations:
-- \`draw\` accepts the existing focused shapes (geometry, text, lines, arrows, notes). Use meaningful notes and IDs for whole parts. Freehand draw and unknown shapes are not supported inside a lesson plan.
+- \`draw\` accepts the existing focused shapes (geometry, text, lines, arrows, notes). Use meaningful notes and IDs for whole parts. For custom silhouettes or interior details, include a pen entry in the shapes array with its own shapeId, intent, color, fill, closed, style and board-coordinate points. Use open strokes for contours or motion paths, closed strokes for filled silhouettes. For example, sketch a notched RAM stick with a closed outline, add three chip shapes and connect the highlighted chip to one memory page. Keep the same parts and IDs across steps.
 - \`highlight\` accepts a named board reference: use known shape IDs, a set of IDs for a composite part, or an area when exact IDs are unavailable. Build the relevant diagram in an earlier step before highlighting it. Use labels of at most 80 characters for both \`highlight\` and \`highlight-equation\`.
 - \`hide\` and \`reveal\` change visibility of named shapes; hide is not deletion.
 
 IDs within a plan are stable aliases; the client resolves collisions with existing board shapes. References to objects that already exist must use their real IDs. The current lesson context supplies resolved equation token targets. Pick a free canvas area rather than overwriting previous work.
 
-After emitting teach, END the response. Do not also draw the lesson with ordinary actions, create todos for playback, or claim the lesson is already completed. The player will present narration in chat as steps run. Outside hands-free mode, Read aloud remains an optional browser-voice preview.
+After emitting teach, END the response. Do not also draw the lesson with ordinary actions, create todos for playback, or claim the lesson is already completed. The player will present narration in chat as steps run.
 
 A user message pauses playback and preserves the lesson position. Answer their question using the CURRENT LESSON context and visible board. Only resume when requested; use \`lesson-control\` with command \`resume\` to repeat/continue the current step, \`next\` to advance after a learner answer or request, \`pause\` to hold, and \`stop\` to discard playback while keeping the board. Do not regenerate completed steps. If a question answer is incorrect, explain the misconception before advancing.
 

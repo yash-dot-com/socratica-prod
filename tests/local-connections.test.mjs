@@ -8,6 +8,7 @@ import { test } from 'node:test'
 import { createMcpServerStore, discoverMcpServers } from '../scripts/desktop-discovery.mjs'
 import { createCliConnectionStore } from '../scripts/desktop-settings.mjs'
 import { createLocalConnections } from '../scripts/vite-local-connections.mjs'
+import { desktopTutorDev } from '../scripts/vite-desktop-tutor.mjs'
 
 async function openConnections(t, options) {
 	let middleware
@@ -26,6 +27,33 @@ async function openConnections(t, options) {
 		return { status: response.status, body: await response.json() }
 	}
 }
+
+test('desktop dev uses its configured loopback port for the panel and tutor callbacks', async t => {
+	const { plugin, vars } = desktopTutorDev()
+	const handlers = []
+	const server = createServer((req, res) => {
+		let i = 0
+		function next() {
+			if (i === handlers.length) { res.writeHead(204).end(); return }
+			return handlers[i++](req, res, next)
+		}
+		void next()
+	})
+	server.listen(0, '127.0.0.1')
+	await once(server, 'listening')
+	t.after(() => new Promise(resolve => server.close(resolve)))
+	const port = server.address().port
+	const origin = 'http://127.0.0.1:' + port
+	assert.deepEqual(plugin.config({ server: { port } }, {}), { server: { host: '127.0.0.1', port, strictPort: true } })
+	assert.equal(vars.DESKTOP_TUTOR_DEV_ORIGIN, origin)
+	plugin.configureServer({ middlewares: { use: fn => handlers.push(fn) } })
+	const stream = await fetch(origin + '/stream', { method: 'POST', headers: { origin } })
+	assert.equal(stream.status, 204)
+	const status = await fetch(origin + '/api/local-connections/status?quick=1', { headers: { 'x-socratica-local': '1', origin } })
+	assert.equal(status.status, 200)
+	assert.equal(typeof (await status.json()).canSaveKeys, 'boolean')
+	assert.deepEqual(plugin.config({ preview: { port } }, { isPreview: true }), { preview: { host: '127.0.0.1', port, strictPort: true } })
+})
 
 test('quick status skips discovery but distinguishes available runtimes and installed CLIs without sending keys', async t => {
 	let discovery = 0

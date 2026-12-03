@@ -1,0 +1,10 @@
+@media (prefers-reduced-motion: no-preference) {
+	[data-sphere-playback=active] .tl-shape[data-shape-id^="shape:sphere-demo-"] { animation: sphere-demo-ink .4s ease-out both; }
+	[data-sphere-playback=active] .tl-shape[data-shape-id="shape:sphere-demo-1"] { animation: sphere-demo-circle .65s linear both; }
+	[data-sphere-playback=active] .tl-shape[data-shape-id="shape:sphere-demo-3"] { animation-name: sphere-demo-height; }
+	@keyframes sphere-demo-ink { from { clip-path: inset(-10% 104% -10% -4%); } to { clip-path: inset(-10% -4%); } }
+	@keyframes sphere-demo-height { from { clip-path: inset(-4% -10% 104%); } to { clip-path: inset(-4% -10%); } }
+	@keyframes sphere-demo-circle { from { mask-image: conic-gradient(#000 var(--slice-sweep), transparent 0); --slice-sweep:0deg; } to { mask-image: conic-gradient(#000 var(--slice-sweep), transparent 0); --slice-sweep:360deg; } }
+}
+@property --slice-sweep { syntax: "<angle>"; inherits:false; initial-value:0deg; }
+

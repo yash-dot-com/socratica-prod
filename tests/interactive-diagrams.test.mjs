@@ -2,7 +2,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { compileExpression, plotSamples, axisTicks } from '../client/labs/graphMath.ts'
 import { motionAt, motionDuration } from '../client/labs/motionMath.ts'
-import { DEFAULT_GRAPH, DEFAULT_MOTIONS, InteractiveConfigSchema } from '../shared/types/InteractiveShape.ts'
+import { DEFAULT_GRAPH, DEFAULT_MOTIONS, DEFAULT_SPHERE, InteractiveConfigSchema } from '../shared/types/InteractiveShape.ts'
 
 const close = (actual, expected) => assert.ok(Math.abs(actual - expected) < 1e-8, `${actual} differs from ${expected}`)
 
@@ -29,7 +29,10 @@ test('graphs reject unsupported source and keep discontinuous curves separated',
 })
 
 test('interactive configurations enforce bounded axis ranges and classroom model parameters', () => {
-	for (const shape of [DEFAULT_GRAPH, ...Object.values(DEFAULT_MOTIONS)]) assert.equal(InteractiveConfigSchema.safeParse(shape).success, true)
+	for (const shape of [DEFAULT_GRAPH, DEFAULT_SPHERE, ...Object.values(DEFAULT_MOTIONS)]) assert.equal(InteractiveConfigSchema.safeParse(shape).success, true)
+	for (const height of [-1, 0, 1, 1.01, -1.01]) {
+		assert.equal(InteractiveConfigSchema.safeParse({ ...DEFAULT_SPHERE, height }).success, Math.abs(height) <= 1)
+	}
 	assert.equal(InteractiveConfigSchema.safeParse({ ...DEFAULT_GRAPH, xMax: DEFAULT_GRAPH.xMin }).success, false)
 	assert.equal(InteractiveConfigSchema.safeParse({ ...DEFAULT_MOTIONS.pendulum, angle: 45 }).success, false)
 	assert.equal(InteractiveConfigSchema.safeParse({ ...DEFAULT_MOTIONS.projectile, gravity: 0 }).success, false)

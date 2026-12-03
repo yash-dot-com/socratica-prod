@@ -620,12 +620,14 @@ export class AgentTeachingManager extends BaseAgentManager {
 					if (rawShape._type === 'draw' || rawShape._type === 'unknown') throw new Error('Use supported diagram shapes in a teaching step.')
 					const mapped = helpers.shapeIdMap.get(rawShape.shapeId) ?? rawShape.shapeId
 					if (this.getState()!.createdShapeIds.includes(mapped) && editor.getShape(createShapeId(mapped))) continue
-					const util = this.agent.actions.getAgentActionUtil('create')
-					const action = util.sanitizeAction({ _type: 'create', intent: state.plan.title,
-						shape: structuredClone(rawShape), complete: true, time: 0 }, helpers)
-					if (!action || action._type !== 'create' || !action.complete) throw new Error('Could not prepare a diagram shape.')
+					const drawing = rawShape._type === 'pen'
+						? { ...structuredClone(rawShape), complete: true as const, time: 0 }
+						: { _type: 'create' as const, intent: state.plan.title, shape: structuredClone(rawShape), complete: true as const, time: 0 }
+					const util = this.agent.actions.getAgentActionUtil(drawing._type)
+					const action = util.sanitizeAction(drawing, helpers)
+					if (!action?.complete || (action._type !== 'create' && action._type !== 'pen')) throw new Error('Could not prepare a diagram shape.')
 					util.applyAction(action, helpers)
-					const id = action.shape.shapeId
+					const id = action._type === 'pen' ? action.shapeId : action.shape.shapeId
 					this.patch({ createdShapeIds: [...this.getState()!.createdShapeIds, id], shapeIdMap: Object.fromEntries(helpers.shapeIdMap) })
 				}
 				const shapeIds = operation.shapes.map((shape) =>

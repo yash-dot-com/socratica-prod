@@ -1,4 +1,4 @@
-import type { TLDefaultColorStyle } from 'tldraw'
+import type { TLDefaultColorStyle, TLShape } from 'tldraw'
 
 type DiagramSwatch = readonly [stroke: string, tint: string, fill: string]
 
@@ -32,3 +32,36 @@ export const diagramPalettes = {
 		'light-violet': ['#cbc0e3', '#3a3548', '#4b4260'],
 	},
 } as const satisfies Record<'light' | 'dark', Partial<Record<TLDefaultColorStyle, DiagramSwatch>>>
+
+// Marker outlines, light washes and stronger fills for tutor illustrations.
+// The standard swatches above still belong to the learner's own tools.
+const tutorMarkers = {
+	light: {
+		blue: ['#2758df', '#d0e0ff', '#92b4ff'], 'light-blue': ['#007aa9', '#bfefff', '#79daf4'],
+		green: ['#00825a', '#b8f2d7', '#68dda9'], 'light-green': ['#53820d', '#ddf6ac', '#b3e675'],
+		orange: ['#c25213', '#ffdeab', '#ffb264'], yellow: ['#966800', '#fff0a3', '#ffdc58'],
+		red: ['#cb385b', '#ffd4df', '#fc99b3'], 'light-red': ['#c34d38', '#ffd9c9', '#ffa58a'],
+		violet: ['#7751d0', '#e6d7ff', '#c4a5fd'], 'light-violet': ['#ae3fa4', '#fbd6f4', '#f1a6de'],
+	},
+	dark: {
+		blue: ['#85a8ff', '#243c72', '#344e87'], 'light-blue': ['#58d5ff', '#173e54', '#205575'],
+		green: ['#57e3ac', '#164438', '#215c48'], 'light-green': ['#b8ed68', '#31451f', '#405925'],
+		orange: ['#ffab62', '#54351e', '#704421'], yellow: ['#f7d656', '#493f1b', '#5e4d1c'],
+		red: ['#ff869f', '#532d40', '#72384c'], 'light-red': ['#ffa489', '#543327', '#714435'],
+		violet: ['#c1a0ff', '#3c2e58', '#543d79'], 'light-violet': ['#f99ce3', '#4c2d49', '#653a60'],
+	},
+} as const satisfies Record<'light' | 'dark', Partial<Record<TLDefaultColorStyle, DiagramSwatch>>>
+
+export function tutorDrawingColors(shape: TLShape, mode: 'light' | 'dark') {
+	if (shape.meta.tutorInk !== true || !('color' in shape.props)) return {}
+	const color = shape.props.color
+	const palette = tutorMarkers[mode]
+	if (!Object.hasOwn(palette, color)) return {}
+	const [stroke, tint, fill] = palette[color as keyof typeof palette]
+	const style = 'fill' in shape.props ? shape.props.fill : 'none'
+	return {
+		strokeColor: stroke, patternFillFallbackColor: tint,
+		...(style === 'solid' && { fillColor: tint }),
+		...((style === 'fill' || style === 'lined-fill') && { fillColor: fill }),
+	}
+}

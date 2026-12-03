@@ -21,7 +21,7 @@ export interface StudyPreferences {
 	approach: typeof APPROACHES[number]['id'] | 'flexible'
 	diagrams: typeof DIAGRAM_STYLES[number]['id']
 }
-export const DEFAULT_STUDY_PREFERENCES: StudyPreferences = { level: 'flexible', approach: 'flexible', diagrams: 'clean' }
+export const DEFAULT_STUDY_PREFERENCES: StudyPreferences = { level: 'flexible', approach: 'flexible', diagrams: 'sketch' }
 
 export function getDiagramDrawingStyle(diagrams = DEFAULT_STUDY_PREFERENCES.diagrams) {
 	return diagrams === 'sketch'
@@ -52,7 +52,7 @@ const approachGuidance: Record<StudyPreferences['approach'], string> = {
 	flexible: '',
 }
 const diagramGuidance: Record<StudyPreferences['diagrams'], string> = {
-	sketch: 'Use the hand-drawn font and sketch-style outlines where the shape supports them.',
+	sketch: 'Draw recognizable objects with sketch-style strokes. Give the main parts bright marker colors, keep the same color for repeated parts and leave space around ink labels.',
 	clean: 'Use straight connectors with the board’s dotted strokes and serif labels. Keep the palette mostly neutral and use one accent for the main relationship.',
 	color: 'Keep the board’s dotted strokes and serif labels. Use up to two purposeful accent colors to group related parts. Pair each color with a label or position cue and keep its role consistent across steps.',
 }
