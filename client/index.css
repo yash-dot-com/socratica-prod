@@ -173,6 +173,16 @@ html[data-embedded-lesson] .tl-background { background-color: #f3f9ff; }
 .onboarding-loading { position: fixed; inset: 0; z-index: 50; background: var(--background); }
 
 /* Notebook workspace */
+/* Both views share a document so returning to the library never waits for a board export. */
+.notebook-route-board { position: fixed; inset: 0; isolation: isolate; }
+.notebook-route-library { position: fixed; inset: 0; z-index: 1; background: var(--background); outline: none; }
+.notebook-route-save-error {
+	position: absolute; z-index: 2; inset: auto var(--space-16) var(--space-16);
+	padding: var(--space-16); border: 1px solid var(--destructive); background: var(--background); color: var(--foreground);
+}
+.notebook-route-save-error button { margin-inline-start: var(--space-8); text-decoration: underline; }
+
+
 .notebook-workspace { position: fixed; inset: 0; display: flex; overflow: hidden; background: var(--background); }
 .notebook-stage { position: relative; flex: 1; min-width: 0; height: 100%; display: flex; flex-direction: column; container: notebook / inline-size; }
 .notebook-storage-error { position: absolute; inset: 8px 16px auto; z-index: 60; }

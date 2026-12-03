@@ -4,6 +4,7 @@ import { boardKey } from './library'
 import { renderBoardPreview } from './boardPreviewImage'
 
 interface CachedPreview { revision: string; blob: Blob | null }
+const mountedBoards = new Set<string>()
 const readyEvent = 'socratica:notebook-preview-ready'
 const revisionKey = (id: string) => `socratica:board-preview:${id}:revision`
 
@@ -41,15 +42,13 @@ async function save(id: string, revision: string, blob: Blob | null) {
 	publish(id)
 }
 
-interface LivePreview { id: string; capture: () => Promise<void> }
-const live = new WeakMap<Editor, LivePreview>()
-
 // Only board edits and page switches schedule an export. Panning, zooming and selection stay cheap.
 export function watchNotebookPreview(editor: Editor, id: string) {
 	let timer: ReturnType<typeof setTimeout> | undefined
 	let dirty = false
 	let disposed = false
 	let processing: Promise<void> | undefined
+	mountedBoards.add(id)
 	let currentPage = editor.getCurrentPageId()
 	function capture(): Promise<void> {
 		clearTimeout(timer)
@@ -77,22 +76,15 @@ export function watchNotebookPreview(editor: Editor, id: string) {
 		const next = editor.getCurrentPageId()
 		if (next !== currentPage) { currentPage = next; schedule() }
 	}, { scope: 'session' })
-	live.set(editor, { id, capture })
 	// The first capture also adopts notebooks last edited in an earlier version.
 	schedule()
 	return () => {
+		mountedBoards.delete(id)
 		disposed = true
 		clearTimeout(timer)
 		offDocument()
 		offPage()
-		live.delete(editor)
 	}
-}
-
-export async function flushNotebookPreview(editor: Editor, id: string) {
-	const watcher = live.get(editor)
-	if (watcher?.id === id) return watcher.capture()
-	try { await save(id, revisionOf(id), await renderBoardPreview(editor)) } catch { /* A preview failure must not block navigation. */ }
 }
 
 async function storedBoardExists(id: string) {
@@ -107,7 +99,8 @@ let previousRender: Promise<unknown> = Promise.resolve()
 async function readPreview(id: string, signal: AbortSignal): Promise<Blob | null> {
 	const cached = await cachedPreview(id)
 	const revision = revisionOf(id)
-	if (cached?.revision === revision) return cached.blob
+	// A mounted board will publish its own preview, including edits still queued for IndexedDB.
+	if (mountedBoards.has(id) || cached?.revision === revision) return cached?.blob ?? null
 	signal.throwIfAborted()
 	if (!(await storedBoardExists(id))) return null
 	const render = previousRender.then(async () => {

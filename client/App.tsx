@@ -8,6 +8,8 @@ import {
 	DefaultQuickActionsContent,
 	DefaultSizeStyle,
 	DefaultColorStyle,
+	DefaultDashStyle,
+	DefaultFillStyle,
 	DefaultStylePanel,
 	ReadonlySharedStyleMap,
 	type TLUiStylePanelProps,
@@ -81,9 +83,10 @@ import { dockEdges } from './components/workspaceDock'
 import { ChatPanelFallback } from './components/ChatPanelFallback'
 import { ChatTitleMenu } from './components/ChatTitleMenu'
 import { ConversationLoading } from './components/ai-elements/loading'
-import { ChatSessionsContext, notebookLibraryUrl, NotebookWorkspace, NotebookEditorProps } from './components/NotebookWorkspace'
+import { WorkspaceLibraryNavigation, useNotebookNavigation, useRegisterNotebook } from './components/WorkspaceLibraryNavigation'
+import { ChatSessionsContext, NotebookWorkspace, NotebookEditorProps } from './components/NotebookWorkspace'
 import { boardKey } from './notebooks/library'
-import { flushNotebookPreview, watchNotebookPreview } from './notebooks/previews'
+import { watchNotebookPreview } from './notebooks/previews'
 import { receiveLandingBoard } from './landing/boardTransfer'
 import { isEmbeddedLesson, isSphereWorkspace } from './landing/lessonRoute'
 import { fitSpherePreview, installSphereLesson, SphereSpacingMenuItem } from './landing/LandingBoard'
@@ -203,6 +206,7 @@ function BoardCanvasContent() {
 
 function NotebookEditor({ notebook, sessionStorageKey }: NotebookEditorProps) {
 	const [app, setApp] = useState<TldrawAgentApp | null>(null)
+	useRegisterNotebook(notebook.id, app)
 	const mountBoard = useCallback((editor: Editor) => {
 		const cleanTools = initializeTools(editor)
 		const stopPreview = isSphereWorkspace ? undefined : watchNotebookPreview(editor, notebook.id)
@@ -250,7 +254,7 @@ function NotebookEditor({ notebook, sessionStorageKey }: NotebookEditorProps) {
 			Grid: BoardDotGrid,
 			OnTheCanvas: BoardCanvasContent,
 			MenuPanel: BoardMenuPanel,
-			MainMenu: () => <NotebookMainMenu app={app}/>,
+			MainMenu: NotebookMainMenu,
 			QuickActions: BoardQuickActions,
 			ActionsMenu: BoardActionsMenu,
 			StylePanel: ContextualStylePanel,
@@ -308,25 +312,17 @@ function NotebookEditor({ notebook, sessionStorageKey }: NotebookEditorProps) {
 	)
 }
 
-function NotebookMainMenu({ app }: { app: TldrawAgentApp | null }) {
+function NotebookMainMenu() {
 	const editor = useEditor()
 	const resetChatLayout = useContext(ResetChatLayoutContext)
 	const session = useContext(ChatSessionsContext)
+	const navigation = useNotebookNavigation()
 	return (
 		<DefaultMainMenu>
 			<TldrawUiMenuGroup id="basic">
-				{!isEmbeddedLesson && <TldrawUiMenuItem id="notebook-library" label="Back to notebooks" onSelect={async () => {
-					try {
-						app?.persistence.flush()
-					} catch (error) {
-						app?.options.onError(error)
-						return
-					}
-					try {
-						if (session && !isSphereWorkspace) await flushNotebookPreview(editor, session.notebook.id)
-					} finally {
-						location.assign(notebookLibraryUrl())
-					}
+				{!isEmbeddedLesson && session && navigation && <TldrawUiMenuItem id="notebook-library" label="Back to notebooks" onSelect={() => {
+					editor.blur()
+					navigation.show()
 				}}/>}
 				<TldrawUiMenuItem id="reset-board-layout" label="Reset board layout" onSelect={() => {
 					saveToolbarPosition(editor, toolbarOrigin)
@@ -451,7 +447,7 @@ function BoardColor() {
 		const color = name === customColorStyle ? custom[0] ?? penColor(editor) : getColorValue(colors, name, note ? 'noteFill' : 'solid')
 		return { note, name, mixed: shared?.type === 'mixed' || new Set(custom).size > 1, color }
 	}, [editor])
-	const trigger = <TldrawUiButton type="icon" className="board-color" title={style.note ? 'Sticky note color' : 'Color and styles'}>
+	const trigger = <TldrawUiButton type="icon" className="board-color" aria-label={style.note ? 'Sticky note color' : 'Color and styles'} title={style.note ? 'Sticky note color' : 'Color and styles'}>
 		<span className="board-color-dot" data-mixed={style.mixed} style={{backgroundColor:style.color}}/>
 		<TldrawUiButtonIcon icon="chevron-down" small/>
 	</TldrawUiButton>
@@ -471,7 +467,7 @@ function BoardColor() {
 							})
 						}}/>)}
 			</div>}
-			<BoardStylePanel />
+			<BoardStylePanel showDrawingDefaults />
 		</TldrawUiPopoverContent>
 	</TldrawUiPopover>
 }
@@ -548,11 +544,20 @@ function BoardNavigation() {
 	</div></BoardControlPod>
 }
 
-function BoardStylePanel() {
+const drawingStyles = [DefaultColorStyle, DefaultFillStyle, DefaultDashStyle, DefaultSizeStyle] as const
+
+function BoardStylePanel({ showDrawingDefaults = false }: { showDrawingDefaults?: boolean }) {
+	const editor = useEditor()
 	const relevantStyles = useRelevantStyles()
-	const styles = useMemo(() => relevantStyles && new ReadonlySharedStyleMap(
-		Array.from(relevantStyles).filter(([property]) => property.id !== GeoShapeGeoStyle.id)
-	), [relevantStyles])
+	const styles = useValue('board palette styles', () => {
+		if (relevantStyles) return new ReadonlySharedStyleMap(
+			Array.from(relevantStyles).filter(([property]) => property.id !== GeoShapeGeoStyle.id)
+		)
+		if (!showDrawingDefaults) return null
+		return new ReadonlySharedStyleMap(drawingStyles.map(property => [
+			property, { type: 'shared', value: editor.getStyleForNextShape<string>(property) },
+		]))
+	}, [editor, relevantStyles, showDrawingDefaults])
 	return <DefaultStylePanel isMobile styles={styles} />
 }
 
@@ -562,7 +567,7 @@ function ContextualStylePanel({ isMobile }: TLUiStylePanelProps) {
 
 function App() {
 	useLayoutEffect(observeCanvasAppearance, [])
-	return <NotebookWorkspace editor={NotebookEditor} />
+	return <WorkspaceLibraryNavigation><NotebookWorkspace editor={NotebookEditor} /></WorkspaceLibraryNavigation>
 }
 
 export default App

@@ -107,6 +107,11 @@
 	font: 600 clamp(2.75rem, 5vw, 4.5rem)/1.05 var(--onboarding-brand-font);
 	letter-spacing: -.045em;
 }
+.onboarding-credit {
+	margin: var(--space-8) 0 0;
+	color: var(--muted-foreground);
+	font: 500 clamp(.875rem, 1.45vw, 1.5rem)/1.4 var(--onboarding-brand-font);
+}
 .onboarding-splash-actions,
 .onboarding-actions {
 	display: flex;

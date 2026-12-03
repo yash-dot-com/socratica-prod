@@ -229,8 +229,9 @@ export default function RecordedBoard() {
 		</div>
 		{import.meta.env.MODE === 'desktop' && <dialog className="desktop-shot-preview" ref={preview}
 			aria-label="Workspace screenshot" onClick={event => { if (event.target === event.currentTarget) preview.current?.close() }}>
-			<form method="dialog"><button type="submit" autoFocus aria-label="Close screenshot">Close</button></form>
-			<img alt=""/>
+			<button type="button" aria-label="Dismiss enlarged screenshot" onClick={() => preview.current?.close()}>
+				<img alt=""/>
+			</button>
 		</dialog>}
 	</section>
 }

@@ -1,6 +1,8 @@
 Unicode true
 RequestExecutionLevel user
 
+!define MUI_ICON "${__FILEDIR__}\..\..\src-tauri\icons\icon.ico"
+!define MUI_UNICON "${MUI_ICON}"
 !include "MUI2.nsh"
 !include "LogicLib.nsh"
 !include "x64.nsh"
