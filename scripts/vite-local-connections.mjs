@@ -3,35 +3,42 @@ import { desktopSearchPath, mcpEntries, normalizeMcpServer } from './desktop-dis
 import { runLocalMcp } from './local-mcp.mjs'
 import { isObject, readObject, readOptional } from './desktop-settings.mjs'
 
-const HOST = '127.0.0.1:17437'
+const defaultDesktopPort = 17437
 const SETTINGS = new URL('../.socratica-mcp.json', import.meta.url)
 const KEYS = new URL('../.dev.vars', import.meta.url)
 const serverError = 'Could not read the MCP configuration. Check that the configuration file contains valid JSON, then refresh servers.'
-export const desktopDevOrigin = 'http://' + HOST
-export function localConnections({ codex, claude, tutor, cliConnections } = {}) {
-	const middleware = createLocalConnections({
-		origin: desktopDevOrigin,
-		getKeys: readDevKeys,
-		cliConnections,
-		getServers: readServers,
-		codex,
-		claude,
-	})
+export function localConnections({ codex, claude, tutor, cliConnections, setDevOrigin } = {}) {
+	let origin
+	function install(server) {
+		const middleware = createLocalConnections({
+			origin, getKeys: readDevKeys, getServers: readServers, cliConnections, codex, claude,
+		})
+		const host = new URL(origin).host
+		server.middlewares.use((req, res, next) => {
+			if (req.url?.split('?')[0] === '/stream' && (req.headers.host !== host || req.headers.origin !== origin)) {
+				res.writeHead(403).end('Open this connection from Socratica.')
+				return
+			}
+			next()
+		})
+		if (tutor) server.middlewares.use(tutor)
+		server.middlewares.use(middleware)
+		server.httpServer?.once('close', () => codex?.close())
+	}
 	return {
 		name: 'socratica-local-connections',
-		configureServer(server) {
-			server.middlewares.use((req, res, next) => {
-				if (req.url?.split('?')[0] === '/stream' && (req.headers.host !== HOST || req.headers.origin !== desktopDevOrigin)) {
-					res.writeHead(403).end('Open this connection from Socratica.')
-					return
-				}
-				next()
-			})
-			if (tutor) server.middlewares.use(tutor)
-			server.middlewares.use(middleware)
-			server.httpServer?.once('close', () => codex?.close())
+		apply: 'serve',
+		enforce: 'pre',
+		config(config, { isPreview }) {
+			const target = isPreview ? 'preview' : 'server'
+			const port = config[target]?.port ?? defaultDesktopPort
+			origin = 'http://127.0.0.1:' + port
+			setDevOrigin?.(origin)
+			// A port fallback would send worker callbacks to a different process.
+			return { [target]: { host: '127.0.0.1', port, strictPort: true } }
 		},
-		configurePreviewServer(server) { server.middlewares.use(middleware) },
+		configureServer: install,
+		configurePreviewServer: install,
 	}
 }
 

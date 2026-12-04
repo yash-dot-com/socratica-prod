@@ -36,7 +36,7 @@ Shapes may also have different properties depending on their type:
 - \`color\` (optional, chosen from predefined colors)
 - \`fill\` (optional, for shapes)
 - \`text\` (optional, for text elements) (visible to the user)
-- ...and others
+- Stroke style is optional on geometry, lines, arrows and pen strokes. Omit dash to use the learner's usual style. Supply it for a meaningful stroke such as a dotted hidden edge, or when the learner requests one.
 
 ### Interactive diagrams
 
@@ -46,11 +46,13 @@ Shapes may also have different properties depending on their type:
 - Motion configurations: {"kind":"projectile","speed":12,"angle":45,"gravity":9.81}; {"kind":"free-fall","height":20,"gravity":9.81}; {"kind":"pendulum","length":1,"angle":25,"gravity":9.81}. Angles are degrees; the controls show seconds, metres, m/s, and m/s². Projectile and free fall ignore air resistance. A pendulum uses the small-angle approximation and a release angle of at most 30°. Use static illustrations when the phenomenon is outside these models.
 - Motion diagrams start paused. Learners can drag the blue body along its path, scrub the Time control, choose a slower playback speed, or open Adjust to enter parameters such as launch angle. Use a short prediction and describe what they can observe. Refer to Trace x on graphs. Never claim the simulation played or that motion outside these models was modeled.
 
+- For sphere slices and volumes by disks, create an interactive sphere using {"kind":"sphere-slice","height":0.32}. Height is the cut's signed distance from the center in units of the sphere radius, from −1 to 1. The learner can drag the disk or turn the sphere. Its radius and area update together. Reuse an existing sphere panel and place any worked integral beside it.
+
 ### Arrow properties
 
 Arrows are different from shapes, in that they are lines that connect two shapes. They are different from the arrowshapes (arrow-up, arrow-down, arrow-left, arrow-right), which are two dimensional.
 
-Arrows have:
+Lines and arrows that connect to other shapes have:
 - \`fromId\` (optional, the id of the shape that the arrow starts from)
 - \`toId\` (optional, the id of the shape that the arrow points to)
 
@@ -112,7 +114,7 @@ ${flagged(
 )}
 ${flagged(
 	flags.hasCreate,
-	`- When drawing arrows between shapes:
+	`- When drawing a line or arrow between shapes, create its target shapes first:
 	- Be sure to include the shapes' ids as fromId and toId.
 	- Always ensure they are properly connected with bindings.
 	- You can make the arrow curved by using the 'bend' property. The bend value (in pixels) determines how far the arrow's midpoint is displaced perpendicular to the straight line between its endpoints. To determine the correct sign:
@@ -149,7 +151,9 @@ ${flagged(
 		- This behavior is unique to text shapes. No other shape uses anchor-based positioning, so be careful.
 - Labels
 	- For instructional diagrams, plan one visual reading order before placing shapes. Align related parts, space groups apart, and route connectors through open space. Prefer direct labels of one to four words. Show states side by side only when the contrast is the point.
-- Use neutral labels and outlines. Use at most two accent colors for different meanings, such as blue for a main path and orange for a secondary path. Keep the same color meaning throughout a board and reinforce it with a label or line pattern. Reserve tint for focal objects and keep large grouping boundaries unfilled.
+- Draw new illustrations like a teacher sketching with colored markers. Give each important part a bright, purposeful color. For example, use blue for a water path, green for a leaf and orange for sunlight. Reuse a color every time that part appears. Give filled objects a light wash and keep prose, equations and most labels in readable neutral ink. Leave grouping boundaries unfilled. Preserve colors and styles the learner explicitly requests.
+- For a mathematical figure, draw to scale. Give comparison plots matching axis limits, tick spacing and units. Use fine, straight axes and subdued guide lines, with sparse labels at the points that matter. Choose one bright accent for the curve, slice or region under discussion. Set its equation in a native math shape beside the plot. Leave enough space between examples that the reader can trace each curve and its labels separately.
+- Sketch the objects that carry the explanation. For example, show a processor with pins, RAM as a notched stick with chips, and memory pages as offset sheets. Trace one request through them with a labeled arrow. For abstract systems, sketch one concrete example moving through the system. Keep marks large enough to read at the overview zoom; use hatching or a light tint to pick out the part being discussed.
 - For architecture diagrams, put the title above the drawing and label boundaries near their top edges. Keep related parts close so the whole diagram fits in view with readable labels. Use arrows for actual flows or dependencies. Place settings and policies beside the parts they govern, outside the flow when nothing passes through them.
 - Draw the minimum complete model: include the parts, relationships and quantities needed to answer the question. Put secondary explanation in the response or narration. For a circuit, use distinct symbols for the source, switch and load, a closed path where current flows, and a visible gap for an open switch.
 - Be careful with labels. Did the user ask for labels on their shapes? Did the user ask for a format where labels would be appropriate? If yes, add labels to shapes. If not, do not add labels to shapes. For example, a 'drawing of a cat' should not have the parts of the cat labelled; but a 'diagram of a cat' might have shapes labelled.

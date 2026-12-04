@@ -1,5 +1,5 @@
 import { Dialog } from '@base-ui/react/dialog'
-import { BookOpen01Icon, PauseIcon, PlayIcon, ReloadIcon, SkipForwardIcon, Tick02Icon, VolumeHighIcon } from '@hugeicons/core-free-icons'
+import { BookOpen01Icon, PauseIcon, PlayIcon, ReloadIcon, SkipForwardIcon, Tick02Icon } from '@hugeicons/core-free-icons'
 import { HugeiconsIcon } from '@hugeicons/react'
 import { useRef, useState, type ReactNode } from 'react'
 import { useValue } from 'tldraw'
@@ -64,8 +64,8 @@ export function TeachingControls({ focusComposer }: { focusComposer(): void }) {
 	const agent = useAgent()
 	const state = useValue('current lesson step', () => agent.teaching.getState(), [agent])
 	const draft = useValue('lesson preparation', () => agent.teaching.getDraft(), [agent])
-	const readAloud = useValue('lesson read aloud', () => agent.teaching.getReadAloud(), [agent])
-	const voice = useValue('lesson voice enabled', () => agent.voice.getState().active, [agent])
+
+
 	const generating = useValue('lesson generating', () => agent.requests.isGenerating(), [agent])
 	const lesson = !draft && state?.status !== 'complete' ? state : null
 	if (!draft && !lesson) return null
@@ -126,8 +126,6 @@ export function TeachingControls({ focusComposer }: { focusComposer(): void }) {
 				{question && <Button type="button" variant="outline" size="sm" disabled={generating} onClick={() => run(() => { agent.teaching.next(); focusComposer() })}>Skip question</Button>}
 				<RestartLessonDialog disabled={generating || !agent.teaching.canRestart()}
 					onRestart={() => run(() => agent.teaching.restart())} />
-				<Button type="button" variant="outline" size="sm" disabled={voice} aria-pressed={readAloud}
-					onClick={() => run(() => agent.teaching.setReadAloud(!readAloud))}>Read aloud<HugeiconsIcon data-icon="inline-end" aria-hidden="true" icon={readAloud ? Tick02Icon : VolumeHighIcon} /></Button>
 			</div>}
 		</LessonOutline>
 		{lesson?.error && <p className="text-sm text-destructive" role="alert">{lesson.error}</p>}

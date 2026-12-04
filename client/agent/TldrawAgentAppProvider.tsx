@@ -7,7 +7,7 @@ const TldrawAgentAppContext = createContext<TldrawAgentApp | null>(null)
 
 export interface TldrawAgentAppProviderProps {
 	children?: ReactNode
-	persistenceKey?: string
+	persistenceKey?: string | null
 	/**
 	 * Callback fired when the app is created. Use this to pass the app
 	 * to components outside the Tldraw component via TldrawAgentAppContextProvider.

@@ -3,11 +3,13 @@ import { HugeiconsIcon } from '@hugeicons/react'
 import { FormEventHandler, useCallback, useEffect, useId, useRef, useState, type ReactNode } from 'react'
 import { useValue } from 'tldraw'
 import { useAgent } from '../agent/TldrawAgentAppProvider'
+import { spherePrompt } from '../landing/sphereExample'
+import { isEmbeddedLesson } from '../landing/lessonRoute'
 import { ContextItemTag } from './ContextItemTag'
 import { VoiceControls, VoiceStatus } from './VoiceControls'
 import { SelectionTag } from './SelectionTag'
 import { ContextAttachment } from './ai-elements/attachment'
-import { PromptInput, PromptInputBody, PromptInputFooter, PromptInputHeader, PromptInputSubmit, PromptInputTextarea, PromptInputTools } from './ai-elements/prompt-input'
+import { PromptInput, PromptInputFooter, PromptInputHeader, PromptInputSubmit, PromptInputTextarea, PromptInputTools } from './ai-elements/prompt-input'
 export interface ComposerDraft { id: string; text: string; append?: boolean }
 
 function appendTranscript(draft: string, transcript: string) {
@@ -22,7 +24,7 @@ export function ChatInput({ handleSubmit, inputRef, requestedDraft, onBeforeSend
 	lessonQuestion?: string
 	tools: ReactNode
 	modelPicker: ReactNode
-	onBeforeSend?(): boolean
+	onBeforeSend?(text: string): boolean
 	onBeforeTalk?(): boolean
 	handleSubmit: FormEventHandler<HTMLFormElement>
 	inputRef: React.RefObject<HTMLTextAreaElement | null>
@@ -31,7 +33,8 @@ export function ChatInput({ handleSubmit, inputRef, requestedDraft, onBeforeSend
 	const { editor } = agent
 	const inputId = useId()
 	const questionId = useId()
-	const [inputValue, setInputValue] = useState('')
+	const [inputValue, setInputValue] = useState(isEmbeddedLesson
+		? spherePrompt : '')
 	const [appliedDraft, setAppliedDraft] = useState<string>()
 	const transcript = useValue('dictated prompt', () => agent.voice.getState().partial, [agent])
 	const dictationDeadline = useValue('dictation send deadline', () => agent.voice.getState().autoSendAt, [agent])
@@ -69,7 +72,7 @@ export function ChatInput({ handleSubmit, inputRef, requestedDraft, onBeforeSend
 		}} />
 		<PromptInput onSubmit={event => {
 			if (event.target !== event.currentTarget) return
-			if (value.trim() && onBeforeSend?.() === false) { event.preventDefault(); keepDictation(); return }
+			if (value.trim() && onBeforeSend?.(value) === false) { event.preventDefault(); keepDictation(); return }
 			handleSubmit(event)
 			setInputValue('')
 		}}>
@@ -84,17 +87,15 @@ export function ChatInput({ handleSubmit, inputRef, requestedDraft, onBeforeSend
 				{contextItems.map((item, index) => <ContextItemTag editor={editor} item={item} key={index} onClick={() => agent.context.remove(item)} />)}
 				{attachments.map(item => <ContextAttachment key={item.id} name={item.label} onRemove={() => onRemoveAttachment(item.id)} />)}
 			</ComposerContext>}
-			<PromptInputBody>
+			<PromptInputFooter>
+				{tools}
 				<PromptInputTextarea ref={inputRef} id={inputId} name="input" aria-label={lessonQuestion ? 'Answer lesson question' : 'Message Socratica'} aria-describedby={lessonQuestion ? questionId : undefined}
-					placeholder={lessonQuestion ? 'Type your answer…' : 'What would you like to learn or visualize?'} autoComplete="off"
+					placeholder={lessonQuestion ? 'Your answer…' : hasSelection ? 'Ask about your selection…' : 'Ask Socratica…'} autoComplete="off"
 					value={value} onPointerDown={keepDictation} onFocus={keepDictation} onChange={event => {
 						const edited = event.currentTarget.value
 						agent.voice.takeComposerTranscript()
 						setInputValue(edited)
 					}} />
-			</PromptInputBody>
-			<PromptInputFooter>
-				<PromptInputTools>{tools}</PromptInputTools>
 				<PromptInputTools className="shrink-0">
 					{modelPicker}
 					<VoiceControls onBeforeStart={onBeforeTalk} onPreserveDraft={keepDictation} />

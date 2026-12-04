@@ -1,8 +1,6 @@
 import z from 'zod'
 import { BoardReferenceSchema } from '../types/BoardReference'
 import { TeachingPlanSchema } from '../types/Teaching'
-import { FocusedColor } from '../format/FocusedColor'
-import { FocusedFillSchema } from '../format/FocusedFill'
 import { FocusedShapeSchema, FocusedTextAnchorSchema } from '../format/FocusedShape'
 import { SimpleShapeIdSchema, TodoIdSchema } from '../types/ids-schema'
 
@@ -184,30 +182,7 @@ export const MoveAction = z
 
 export type MoveAction = z.infer<typeof MoveAction>
 
-// Pen Action
-export const PenAction = z
-	.object({
-		_type: z.literal('pen'),
-		shapeId: SimpleShapeIdSchema,
-		color: FocusedColor,
-		closed: z.boolean(),
-		fill: FocusedFillSchema,
-		intent: z.string(),
-		points: z.array(
-			z.object({
-				x: z.number(),
-				y: z.number(),
-			})
-		),
-		style: z.enum(['smooth', 'straight']),
-	})
-	.meta({
-		title: 'Pen',
-		description:
-			'The AI draws a freeform line with a pen. This is useful for drawing custom paths that are not available with the other available shapes. The "smooth" style will automatically smooth the line between points. The "straight" style will render a straight line between points. The "closed" property will determine if the drawn line gets automatically closed to form a complete shape or not. Remember that the pen will be *down* until the action is over. If you want to lift up the pen, start a new pen action.',
-	})
-
-export type PenAction = z.infer<typeof PenAction>
+export { PenAction } from './PenAction'
 
 // Place Action
 export const PlaceAction = z
@@ -266,6 +241,19 @@ export const ReviewAction = z
 	})
 
 export type ReviewAction = z.infer<typeof ReviewAction>
+
+export const SetShapeDepthAction = z.object({
+	_type: z.literal('setShapeDepth'),
+	shapeIds: z.array(SimpleShapeIdSchema).min(1),
+	mode: z.enum(['model', 'flat']),
+	intent: z.string(),
+}).meta({
+	title: 'Change drawing depth',
+	description: 'Use model when the learner asks to give existing images or drawings depth or see them in 3D. Images become rotatable textured reliefs. Use flat to return the existing shapes to 2D.',
+	_systemPromptCategory: 'edit',
+})
+
+export type SetShapeDepthAction = z.infer<typeof SetShapeDepthAction>
 
 // Rotate Action
 export const RotateAction = z

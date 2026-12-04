@@ -10,14 +10,15 @@ const stdio = { command: process.execPath, args: ['server.mjs'], type: 'stdio' }
 test('desktop discovers existing local MCP servers without starting any or importing account credentials', async () => {
 	const root = await mkdtemp(join(tmpdir(), 'socratica-mcp-config-'))
 	try {
-		await writeFile(join(root, 'codex'), '#!/bin/sh\nexit 0\n', { mode: 0o700 })
+		const codex = join(root, process.platform === 'win32' ? 'codex.exe' : 'codex')
+		await writeFile(codex, '', { mode: 0o700 })
 		await writeFile(join(root, '.claude.json'), JSON.stringify({ mcpServers: {
 			atlas: stdio, remote: { type: 'http', url: 'https://example.test' }, missing: { command: 'not-installed-here' },
 		}, projects: { elsewhere: { mcpServers: { scoped: stdio } } } }))
 		await writeFile(join(root, 'mcp.json'), JSON.stringify({ mcpServers: { direct: { command: process.execPath } } }))
 		const env = { PATH: root, OPENAI_API_KEY: 'app-secret', SERVER_HINT: 'explicit-config' }
 		const result = await discoverMcpServers(root, { home: root, env, paths: [root], call: async (bin, args, options) => {
-			assert.equal(bin, join(root, 'codex'))
+			assert.equal(bin, codex)
 			assert.deepEqual(args, ['mcp', 'list', '--json'])
 			assert.equal(options.env.OPENAI_API_KEY, undefined)
 			return { stdout: JSON.stringify([

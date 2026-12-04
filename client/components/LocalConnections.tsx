@@ -265,16 +265,16 @@ export function TutorConnection({ settings, model, view, onUseModel, onChange, c
 		settings={settings} onChange={onChange} />
 
 	if (view === 'codex') return <div className="connection-stack">
-		{!local.codex ? <p className={note}>Open the Mac app to connect the Codex CLI.</p>
-			: !local.hasCodex ? <><p className={note}><ExternalLink href="https://developers.openai.com/codex/cli">Install the Codex CLI</ExternalLink> on this Mac.</p>{checkInstall}</>
+		{!local.codex ? <p className={note}>Open the Socratica desktop app to connect the Codex CLI.</p>
+			: !local.hasCodex ? <><p className={note}><ExternalLink href="https://developers.openai.com/codex/cli">Install the Codex CLI</ExternalLink> on this computer.</p>{checkInstall}</>
 			: !connected ? connectionAction
 			: <CodexConnection onUse={useCodex} selectOnSignIn={selectCodexOnSignIn}>{connectionAction}</CodexConnection>}
 	</div>
 
 	return <div className="connection-stack">
-		{!local.claude ? <p className={note}>Open the Mac app to connect the Claude Code CLI.</p>
-			: !local.hasClaude ? <><p className={note}><ExternalLink href="https://code.claude.com/docs/en/setup">Install Claude Code</ExternalLink> on this Mac.</p>{checkInstall}</>
-			: !settings.providers.anthropic ? <ProviderKeyForm provider="anthropic" settings={settings} onChange={onChange} />
+		{!local.claude ? <p className={note}>Open the Socratica desktop app to connect the Claude Code CLI.</p>
+			: !local.hasClaude ? <><p className={note}><ExternalLink href="https://code.claude.com/docs/en/setup">Install Claude Code</ExternalLink> on this computer.</p>{checkInstall}</>
+			: !settings.providers.anthropic ? <><p className={note}>Claude Code is installed.</p><ProviderKeyForm provider="anthropic" settings={settings} onChange={onChange} /></>
 			: connectionAction}
 	</div>
 }
@@ -430,7 +430,7 @@ function ProviderKeyForm({ settings, onChange, provider: initialProvider, choice
 			</div>
 		</div> : <>
 			<p className={note}>{connected ? <>The key is configured. To change it in development, update <code>{info.variable}</code> in <code>.dev.vars</code> and restart the server.</>
-				: <>For development, set <code>{info.variable}</code> in <code>.dev.vars</code> and restart the server. The installed Mac app lets you save it here.</>}</p>
+				: <>For development, set <code>{info.variable}</code> in <code>.dev.vars</code> and restart the server. You can also save the key in the Socratica desktop app.</>}</p>
 			{keyLink}
 		</>}
 		{connected && onUseProvider && (provider === 'openai' || provider === 'anthropic' || provider === 'google') &&

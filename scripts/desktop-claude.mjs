@@ -3,17 +3,17 @@ import { mkdtemp, rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { createInterface } from 'node:readline'
-import { desktopCliEnvironment, desktopSearchPath, findExecutable } from './desktop-discovery.mjs'
+import { desktopCliEnvironment, desktopSearchPath, findTutorCli } from './desktop-discovery.mjs'
 
 export function createDesktopClaude(getKey) {
 	return {
-		async installed() { return Boolean(await findExecutable('claude', await desktopSearchPath())) },
+		async installed() { return Boolean(await findTutorCli('claude', await desktopSearchPath())) },
 		async tutor(body, signal, emit, source) {
 			const key = await getKey()
 			if (!key) throw new Error('Claude Code needs an Anthropic API key. Add one in Local connections.')
 			const paths = await desktopSearchPath()
-			const binary = await findExecutable('claude', paths)
-			if (!binary) throw new Error('Install Claude Code on this Mac, then check the installation in Local connections.')
+			const binary = await findTutorCli('claude', paths)
+			if (!binary) throw new Error('Install Claude Code, then check the installation in Local connections.')
 			const cwd = await mkdtemp(join(tmpdir(), 'socratica-claude-'))
 			try {
 				await streamClaude(binary, { cwd, env: { ...desktopCliEnvironment(paths), ANTHROPIC_API_KEY: key } }, body, signal, emit, source)
@@ -35,7 +35,7 @@ export async function streamClaude(binary, options, { system, input, webSearch }
 		...(webSearch === true ? ['--allowedTools', 'WebSearch'] : []),
 		'--strict-mcp-config', '--mcp-config', '{"mcpServers":{}}', '--disallowedTools', 'mcp__*', 'EndConversation',
 		'--system-prompt', `${system}\n\nReturn only the JSON for Socratica's canvas and tutor. ${webSearch === true ? 'Use only WebSearch.' : 'Do not use tools or run commands.'}`],
-		{ ...options, signal: run, killSignal: 'SIGKILL', stdio: ['pipe', 'pipe', 'ignore'] })
+		{ ...options, signal: run, windowsHide: true, killSignal: 'SIGKILL', stdio: ['pipe', 'pipe', 'ignore'] })
 	const closed = new Promise(resolve => {
 		child.on('error', () => {})
 		child.once('close', resolve)

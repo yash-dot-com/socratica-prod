@@ -86,11 +86,16 @@ export const PenActionUtil = registerActionUtil(
 				return
 			}
 
-			const segmentPoints = points.map((point) => ({
-				x: point.x - minX,
-				y: point.y - minY,
-				z: 0.75,
-			}))
+			const diagrams = readStudyPreferences()?.diagrams
+			const dash = action.dash ?? getDiagramDrawingStyle(diagrams).dash
+			const taper = dash === 'draw' && action.style === 'smooth' && !action.closed
+			let distance = 0
+			const segmentPoints = points.map((point, index) => {
+				if (index > 0) distance += Vec.Dist(points[index - 1], point)
+				// A marker touches down and lifts lightly. Keep the model's path and endpoints exact.
+				const pressure = taper ? .45 + .3 * Math.max(0, Math.min(1, distance / 14, (totalDistance - distance) / 14)) : .75
+				return { x: point.x - minX, y: point.y - minY, z: pressure }
+			})
 			const base64Points = b64Vecs.encodePoints(segmentPoints)
 
 			const segments: TLDrawShapeSegment[] = [
@@ -106,10 +111,11 @@ export const PenActionUtil = registerActionUtil(
 				x: minX,
 				y: minY,
 				isLocked: !action.complete,
+				meta: diagrams === 'clean' ? {} : { tutorInk: true },
 				props: {
-					color: asColor(action.color ?? 'black'),
+					color: asColor(action.color ?? (diagrams === 'clean' ? 'black' : 'blue')),
 					fill: convertFocusedFillToTldrawFill(action.fill ?? 'none'),
-					dash: getDiagramDrawingStyle(readStudyPreferences()?.diagrams).dash,
+					dash,
 					size: 's',
 					segments,
 					isComplete: action.complete,

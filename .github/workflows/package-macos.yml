@@ -1,0 +1,86 @@
+name: Package Socratica for macOS
+
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - 'codex/package-macos-*'
+
+permissions:
+  contents: read
+
+jobs:
+  package:
+    name: macOS (${{ matrix.arch }})
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - runner: macos-15
+            arch: arm64
+          - runner: macos-15-intel
+            arch: x86_64
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 60
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v6
+        with:
+          node-version: '24'
+          cache: npm
+      - run: npm ci
+      - name: Bundle the desktop app and its native sidecars
+        run: |
+          npm exec --yes --package=@tauri-apps/cli@2 -- tauri build \
+            --config src-tauri/tauri.standalone.conf.json --no-sign -- --locked
+      - name: Archive and launch the packaged app
+        id: package
+        env:
+          EXPECTED_ARCH: ${{ matrix.arch }}
+        run: |
+          app=src-tauri/target/release/bundle/macos/Socratica.app
+          version=$(/usr/libexec/PlistBuddy -c "Print :CFBundleShortVersionString" "$app/Contents/Info.plist")
+          executable=$(/usr/libexec/PlistBuddy -c "Print :CFBundleExecutable" "$app/Contents/Info.plist")
+          archive="$RUNNER_TEMP/Socratica-$version-macOS-$EXPECTED_ARCH.zip"
+          for sidecar in socratica-node socratica-workerd; do
+            binary="$app/Contents/MacOS/$sidecar"
+            if ! codesign --verify "$binary" 2>/dev/null; then
+              codesign --force --sign - "$binary"
+            fi
+          done
+          codesign --force --sign - "$app"
+          ditto -c -k --sequesterRsrc --keepParent "$app" "$archive"
+          ditto -x -k "$archive" "$RUNNER_TEMP/unpacked"
+          restored="$RUNNER_TEMP/unpacked/Socratica.app"
+          codesign --verify --deep --strict "$restored"
+          for binary in "$executable" socratica-node socratica-workerd; do
+            file="$restored/Contents/MacOS/$binary"
+            test -x "$file"
+            lipo -archs "$file" | tr ' ' '\n' | grep -Fxq "$EXPECTED_ARCH"
+          done
+          runtime="$restored/Contents/Resources/desktop-runtime"
+          for screenshot in public/workspace-shots/*.webp; do
+            cmp "$screenshot" "$runtime/client/workspace-shots/$(basename "$screenshot")"
+          done
+          "$restored/Contents/MacOS/$executable" > "$RUNNER_TEMP/socratica.log" 2>&1 &
+          app_pid=$!
+          trap 'kill "$app_pid" 2>/dev/null || true' EXIT
+          if ! curl --silent --show-error --fail --retry 18 --retry-delay 1 --retry-connrefused --max-time 3 \
+              --output "$RUNNER_TEMP/landing.html" http://127.0.0.1:17437/; then
+            cat "$RUNNER_TEMP/socratica.log"
+            exit 1
+          fi
+          cmp "$RUNNER_TEMP/landing.html" "$runtime/client/index.html"
+          kill -0 "$app_pid"
+          echo "archive=$archive" >> "$GITHUB_OUTPUT"
+      - name: Upload the macOS app archive
+        uses: actions/upload-artifact@v7
+        with:
+          path: ${{ steps.package.outputs.archive }}
+          archive: false
+          if-no-files-found: error

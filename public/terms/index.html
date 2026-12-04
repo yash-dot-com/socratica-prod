@@ -1,0 +1,56 @@
+<!doctype html>
+<html lang="en">
+<head>
+	<meta charset="utf-8">
+	<meta name="viewport" content="width=device-width, initial-scale=1">
+	<link rel="icon" href="/favicon.ico">
+	<title>Terms and Conditions · Socratica</title>
+	<style>
+		* { box-sizing: border-box; }
+		body { margin: 0; background: #fcfbf7; color: #212824; font: 1rem/1.6 system-ui, sans-serif; }
+		main { max-width: 42rem; margin: auto; padding: clamp(24px,5vw,64px) 20px; }
+		a { color: #294ec9; text-underline-offset: .2em; }
+		a:focus-visible { outline: 2px solid currentColor; outline-offset: 4px; }
+		h1, h2 { line-height: 1.15; letter-spacing: -.035em; }
+		h1 { font-size: clamp(2.2rem,6vw,3.4rem); margin: 32px 0 8px; }
+		h2 { font-size: 1.22rem; margin: 28px 0 6px; }
+		p { margin: 0 0 12px; }
+		.date { color: #535d59; font-size: .9rem; margin-bottom: 24px; }
+		html[data-theme="dark"] { color-scheme: dark; }
+		html[data-theme="dark"] body { background: #0c1631; color: #f0f4ff; }
+		html[data-theme="dark"] a { color: #9eb9ff; }
+		html[data-theme="dark"] .date { color: #b5c4e4; }
+	</style>
+	<script>
+		const linked = new URLSearchParams(location.search).get('theme')
+		let theme = linked
+		if (theme !== 'dark' && theme !== 'light') {
+			try { theme = localStorage.getItem('socratica:appearance') } catch {}
+		}
+		document.documentElement.dataset.theme = theme === 'dark' ? 'dark' : 'light'
+	</script>
+</head>
+<body>
+	<main>
+		<a href="/#team">← Back to Socratica</a>
+		<h1>Terms and Conditions</h1>
+		<p class="date">Beta terms · Updated <time datetime="2026-12-02">2 December 2026</time></p>
+		<p>These terms apply when you use the Socratica beta. If you need a parent or guardian’s permission, read these terms together before you start.</p>
+		<h2>Using the whiteboard</h2>
+		<p>Use Socratica to ask questions, draw and explore ideas. Respect other people’s work and privacy. Only add material you have permission to use.</p>
+		<h2>Your work</h2>
+		<p>You keep your rights to the drawings and questions you create. When you ask the tutor for help, you give Socratica permission to process the question and the board content needed to answer it. This can include sending that material to the AI provider your workspace uses.</p>
+		<h2>Learning with AI</h2>
+		<p>The tutor can make mistakes in a drawing or explanation. Check important answers with a teacher or another trusted source.</p>
+		<h2>During the beta</h2>
+		<p>Features may change or become unavailable. Clearing your browser’s site data can erase saved notebooks on that device. Keep a separate copy of work you want to keep.</p>
+		<h2>Questions about these terms?</h2>
+		<p>You can find the people building Socratica in the <a href="/#team">team section</a>.</p>
+	</main>
+	<script>
+		for (const link of document.querySelectorAll('a[href="/#team"]')) {
+			link.href = '/?theme=' + document.documentElement.dataset.theme + '#team'
+		}
+	</script>
+</body>
+</html>

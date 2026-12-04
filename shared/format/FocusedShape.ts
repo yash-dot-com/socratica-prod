@@ -2,6 +2,7 @@ import { z } from 'zod'
 import { SimpleShapeIdSchema } from '../types/ids-schema'
 import { InteractiveConfigSchema } from '../types/InteractiveShape'
 import { FocusedColor } from './FocusedColor'
+import { FocusedDash } from './FocusedDash'
 import { FocusedFillSchema } from './FocusedFill'
 import { FocusedFontSize } from './FocusedFontSize'
 import { FocusedGeoShapeTypeSchema } from './FocusedGeoShapeType'
@@ -24,6 +25,7 @@ export type FocusedTextAnchor = z.infer<typeof FocusedTextAnchorSchema>
 
 export const FocusedGeoShape = z.object({
 	_type: FocusedGeoShapeTypeSchema,
+	dash: FocusedDash,
 	color: FocusedColor,
 	fill: FocusedFillSchema,
 	h: z.number(),
@@ -57,6 +59,9 @@ const FocusedInteractiveShape = z.object({
 
 const FocusedLineShape = z.object({
 	_type: z.literal('line'),
+	fromId: SimpleShapeIdSchema.optional().describe('Shape attached to the first endpoint, if any.'),
+	toId: SimpleShapeIdSchema.optional().describe('Shape attached to the last endpoint, if any.'),
+	dash: FocusedDash,
 	color: FocusedColor,
 	note: z.string(),
 	shapeId: SimpleShapeIdSchema,
@@ -106,6 +111,7 @@ export type FocusedTextShapePartial = z.infer<typeof FocusedTextShapePartialSche
 
 const FocusedArrowShape = z.object({
 	_type: z.literal('arrow'),
+	dash: FocusedDash,
 	color: FocusedColor,
 	fromId: SimpleShapeIdSchema.nullable(),
 	note: z.string(),
@@ -124,6 +130,7 @@ export type FocusedArrowShape = z.infer<typeof FocusedArrowShape>
 const FocusedDrawShape = z
 	.object({
 		_type: z.literal('draw'),
+		dash: FocusedDash,
 		color: FocusedColor,
 		fill: FocusedFillSchema.optional(),
 		note: z.string(),

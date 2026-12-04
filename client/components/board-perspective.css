@@ -1,0 +1,45 @@
+.tl-canvas[data-tilt] { perspective: var(--board-distance); }
+.tl-canvas[data-tilt] > .tl-shapes {
+	translate: var(--board-position);
+	rotate: var(--board-rotation);
+	scale: 1 1 var(--board-zoom, 1);
+	transform-style: preserve-3d;
+	will-change: transform;
+}
+.tl-canvas[data-tilt] [data-board-hinge] {
+	/* The entire illustration rotates on its bottom edge before its native page transform. */
+	transform: matrix3d(
+		1,0,0,0,
+		0,0,-1,0,
+		0,1,0,0,
+		0,var(--hinge-base),var(--hinge-base),1
+	) var(--native-shape) !important;
+}
+/* In orbit, a shape outside the flat viewport can rotate into view. */
+.tl-canvas[data-tilt] .tl-shape[data-board-hinge] { display: block !important; }
+.tl-canvas[data-tilt] > .tl-grid {
+	contain: none;
+	overflow: visible;
+	transform: var(--paper-rotation);
+	transform-origin: center;
+}
+.board-dot-grid { overflow: hidden; }
+.board-dot-tile {
+	position: absolute;
+	left: calc(var(--grid-left, 0px) - var(--dot-step));
+	top: calc(var(--grid-top, 0px) - var(--dot-step));
+	width: calc(var(--grid-width, 100%) + 2 * var(--dot-step));
+	height: calc(var(--grid-height, 100%) + 2 * var(--dot-step));
+	background: radial-gradient(circle, var(--perspective-dot) .65px, transparent 1.12px);
+	background-size: var(--dot-step) var(--dot-step);
+	background-position: calc(.5px - var(--grid-left, 0px) - var(--dot-step) / 2) calc(.5px - var(--grid-top, 0px) - var(--dot-step) / 2);
+	will-change: transform;
+}
+.tl-canvas[data-tilt] .board-dot-grid {
+	--grid-left: var(--paper-left);
+	--grid-top: var(--paper-top);
+	--grid-width: var(--paper-size);
+	--grid-height: var(--paper-size);
+}
+.tl-canvas[data-tilt] > .tl-canvas-overlays,
+.tldraw-canvas:has(.tl-canvas[data-tilt]) .study-starters { visibility: hidden; }

@@ -51,7 +51,7 @@ export class TldrawAgentApp {
 	constructor(
 		editor: Editor,
 		public options: {
-			persistenceKey?: string
+			persistenceKey?: string | null
 			onError: (e: any) => void
 		}
 	) {

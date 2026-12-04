@@ -1,4 +1,6 @@
 import assert from 'node:assert/strict'
+import childProcess from 'node:child_process'
+import { syncBuiltinESMExports } from 'node:module'
 import { once } from 'node:events'
 import { mkdtemp, rm, writeFile } from 'node:fs/promises'
 import { createServer } from 'node:http'
@@ -8,11 +10,25 @@ import { test } from 'node:test'
 import { streamClaude } from '../scripts/desktop-claude.mjs'
 import { createDesktopTutorHandler } from '../scripts/desktop-tutor.mjs'
 
+// Run the fake CLI as a native Node child so its argv, pipes, exit and cancellation
+// behave the same on Windows, where the OS does not execute shebang scripts.
+function fixtureCli(t, cwd) {
+	const cli = join(cwd, 'claude.cjs')
+	const spawn = childProcess.spawn
+	const launch = t.mock.method(childProcess, 'spawn', (binary, args, options) => {
+		assert.equal(binary, cli)
+		return spawn(process.execPath, [cli, ...args], options)
+	})
+	syncBuiltinESMExports()
+	t.after(() => { launch.mock.restore(); syncBuiltinESMExports() })
+	return cli
+}
+
 test('Claude Code gets the transcript and image through stdin and streams its answer once', async (t) => {
 	const cwd = await mkdtemp(join(tmpdir(), 'claude-cli-test-'))
 	t.after(() => rm(cwd, { force: true, recursive: true }))
-	const cli = join(cwd, 'claude')
-	await writeFile(cli, `#!${process.execPath}
+	const cli = fixtureCli(t, cwd)
+	await writeFile(cli, `
 const assert = require('node:assert/strict')
 const args = process.argv.slice(2)
 assert(args.includes('--bare'))
@@ -35,7 +51,7 @@ process.stdin.on('end', () => {
   event({type: 'text_delta', text: '[]}'})
   console.log(JSON.stringify({type: 'result', subtype: 'success', result: '{"actions":[]}'}))
 })
-`, { mode: 0o700 })
+`)
 	const parts = []
 	await streamClaude(cli, { cwd, env: { ANTHROPIC_API_KEY: 'test-key' } }, { system: 'Tutor', input: [
 		{ type: 'text', text: 'user: Explain this' },
@@ -48,8 +64,8 @@ process.stdin.on('end', () => {
 test('Claude search allows WebSearch alone and keeps pre-search prose out of the tutor reply', async (t) => {
 	const cwd = await mkdtemp(join(tmpdir(), 'claude-search-test-'))
 	t.after(() => rm(cwd, { force: true, recursive: true }))
-	const cli = join(cwd, 'claude')
-	await writeFile(cli, `#!${process.execPath}
+	const cli = fixtureCli(t, cwd)
+	await writeFile(cli, `
 const assert = require('node:assert/strict')
 const args = process.argv.slice(2)
 assert.equal(args[args.indexOf('--tools') + 1], 'WebSearch')
@@ -61,7 +77,7 @@ process.stdin.on('end', () => {
   send({type:'user',tool_use_result:{content:[{content:[{title:'Source',url:'https://example.org/'}]}]}})
   send({type:'result',subtype:'success',result:'{"actions":[]}'})
 })
-`, { mode: 0o700 })
+`)
 	const text = [], sources = []
 	await streamClaude(cli, { cwd }, { webSearch: true, system: 'Tutor', input: [] }, AbortSignal.timeout(3000),
 		delta => text.push(delta), source => sources.push(source))

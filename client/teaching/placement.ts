@@ -7,13 +7,14 @@ export function lessonOffset(editor: Editor, plan: TeachingPlan, offset: VecMode
 	const operations = plan.steps.flatMap(step => step.operations)
 	const shapes = operations.flatMap(op => op.type === 'draw' ? op.shapes : [])
 	const ids = new Set(shapes.map(shape => shape.shapeId))
-	if (!shapes.length || shapes.some(shape => shape._type === 'arrow' &&
+	if (!shapes.length || shapes.some(shape => (shape._type === 'arrow' || shape._type === 'line') &&
 		((shape.fromId && !ids.has(shape.fromId)) || (shape.toId && !ids.has(shape.toId))))) return offset
 	for (const op of operations) {
 		if (op.type === 'highlight' && (op.target.type === 'area' || op.target.shapeIds.some(id => !ids.has(id)))) return offset
 		if ((op.type === 'hide' || op.type === 'reveal') && op.shapeIds.some(id => !ids.has(id))) return offset
 	}
 	const boxes = shapes.flatMap(shape => {
+		if (shape._type === 'pen') return [Box.FromPoints(shape.points)]
 		if ('x1' in shape) return [Box.FromPoints([{ x: shape.x1, y: shape.y1 }, { x: shape.x2, y: shape.y2 }])]
 		if (!('x' in shape)) return []
 		return [new Box(shape.x, shape.y, 'w' in shape ? shape.w : 1, 'h' in shape ? shape.h : 1)]

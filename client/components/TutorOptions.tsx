@@ -1,4 +1,4 @@
-import { ArrowDown01Icon, Settings02Icon, ChatGptIcon, ClaudeIcon, GoogleGeminiIcon } from '@hugeicons/core-free-icons'
+import { SlidersHorizontalIcon, Settings02Icon, ChatGptIcon, ClaudeIcon, GoogleGeminiIcon } from '@hugeicons/core-free-icons'
 import { HugeiconsIcon } from '@hugeicons/react'
 import { AGENT_MODEL_DEFINITIONS, getAgentModelDefinition, isLocalTutor, type AgentModelName } from '../../shared/models'
 import { PromptInputButton } from './ai-elements/prompt-input'
@@ -70,13 +70,11 @@ export function TutorModelPicker({ model, open, desktop, needsSetup, status, pen
 		<Button type="button" size="sm" variant="outline" onClick={onRefresh}>Retry</Button>
 	</div> : pending && !status ? <p className="composer-menu-note" role="status"><TextShimmer>Checking connections…</TextShimmer></p> : null
 
+	const pickerLabel = needsSetup ? 'Set up tutor' : `Choose model, ${tutorNames[model]}`
 	return <ComposerMenu open={open} onOpenChange={onOpenChange}
 		title="Tutor options" hideTitle align="end"
-		trigger={<PromptInputButton variant="secondary" className="composer-model"
-			aria-label={needsSetup ? 'Set up tutor' : `Choose model, ${tutorNames[model]}`}>
-			<ProviderMark provider={getAgentModelDefinition(model).provider} />
-			<span>{needsSetup ? 'Set up tutor' : tutorNames[model]}</span>
-			<HugeiconsIcon icon={ArrowDown01Icon} strokeWidth={1.8} />
+		trigger={<PromptInputButton variant="ghost" size="icon-sm" className="composer-model" aria-label={pickerLabel} title={pickerLabel}>
+			<HugeiconsIcon icon={SlidersHorizontalIcon} strokeWidth={1.8} aria-hidden="true" />
 		</PromptInputButton>}>
 		<div className="model-picker-groups">
 			<section>
@@ -91,6 +89,13 @@ export function TutorModelPicker({ model, open, desktop, needsSetup, status, pen
 					aria-label="Configure local connections" onClick={() => onConnections('codex')}>
 					<HugeiconsIcon icon={Settings02Icon} aria-hidden="true" />Settings
 				</Button>
+			</section>}
+			{!desktop && import.meta.env.DEV && ['localhost', '127.0.0.1', '[::1]'].includes(location.hostname) && <section>
+				<h3>Local connections</h3>
+				<a className="composer-option picker-choice" href="http://127.0.0.1:17437/" target="_blank" rel="noreferrer">
+					Open Codex &amp; Claude Code workspace
+				</a>
+				<p className="composer-menu-note">Start this workspace with <code>npm run desktop:dev</code>.</p>
 			</section>}
 		</div>
 	</ComposerMenu>

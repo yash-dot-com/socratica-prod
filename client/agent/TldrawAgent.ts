@@ -10,6 +10,7 @@ import { ContextItem } from '../../shared/types/ContextItem'
 import { PromptPart } from '../../shared/types/PromptPart'
 import { Streaming } from '../../shared/types/Streaming'
 import { TodoItem } from '../../shared/types/TodoItem'
+import { applyDepthCommand, depthCommand, depthContextIds } from '../components/boardDepthCommand'
 import { AgentHelpers } from '../AgentHelpers'
 import { getModeNode } from '../modes/AgentModeChart'
 import { AgentModeType } from '../modes/AgentModeDefinitions'
@@ -533,7 +534,8 @@ export class TldrawAgent {
 	 * Optionally, schedule a request.
 	 */
 	interrupt({ input, mode }: { input: AgentInput | null; mode?: AgentModeType }) {
-		const fromUser = input && this.requests.getPartialRequestFromInput(input).source === 'user'
+		const request = input === null ? undefined : this.requests.getPartialRequestFromInput(input)
+		const fromUser = request?.source === 'user'
 		if (this.voice.getState().active) {
 			if (fromUser) this.voice.supersedeRequest()
 			else this.voice.cancelReply()
@@ -542,6 +544,25 @@ export class TldrawAgent {
 		this.requests.cancel()
 		if (mode) {
 			this.mode.setMode(mode)
+		}
+		const text = fromUser && request?.userMessages?.length === 1 ? request.userMessages[0] : ''
+		const depth = text && depthCommand(text)
+		if (depth) {
+			const context = request?.contextItems ?? []
+			const selected = request?.selectedShapes ?? []
+			const targets = depthContextIds([{ type: 'shapes', shapes: selected, source: 'user' }])
+			if (!targets.length) targets.push(...depthContextIds(context))
+			const reply = applyDepthCommand(this.editor, depth, text, targets)
+			this.chat.push(
+				{type:'prompt',promptSource:'user',userFacingMessage:text,agentFacingMessage:text,contextItems:context,selectedShapes:selected},
+				{type:'action',action:{_type:'message',text:reply,complete:true,time:0},diff:{added:{},updated:{},removed:{}},acceptance:'accepted'}
+			)
+			if (this.voice.getState().active) {
+				this.voice.onAgentAction()
+				this.voice.enqueueReply(reply)
+				void this.voice.finishReply(this.voice.getTurnVersion())
+			}
+			return
 		}
 		if (input !== null) {
 			this.schedule(input)

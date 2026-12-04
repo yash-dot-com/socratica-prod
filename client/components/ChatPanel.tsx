@@ -1,25 +1,36 @@
-import { type FormEventHandler, lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { type FormEventHandler, type Ref, lazy, Suspense, useCallback, useEffect, useImperativeHandle, useMemo, useRef, useState } from 'react'
+import type { ContextItem } from '../../shared/types/ContextItem'
 import { useValue } from 'tldraw'
 import { convertTldrawShapeToFocusedShape } from '../../shared/format/convertTldrawShapeToFocusedShape'
 import { getAgentModelDefinition, isLocalTutor, type AgentModelName } from '../../shared/models'
 import { ComposerTools, type ToolPickerView } from './ComposerTools'
+import { depthCommand } from './boardDepthCommand'
+import { isSphereCommand, openSphereSlice } from './SphereSliceTools'
 import { useAgent } from '../agent/TldrawAgentAppProvider'
 import { ChatHistory } from './chat-history/ChatHistory'
+import { isEmbeddedLesson } from '../landing/lessonRoute'
+import { playSphereLesson } from '../landing/spherePlayback'
+import { playSphereMessage, spherePrompt } from '../landing/sphereExample'
+import { WireframeFigure } from './WireframeFigure'
 import { getAgentHistorySections } from './chat-history/ChatHistorySection'
 import { ChatInput, type ComposerDraft } from './ChatInput'
 import { getConnectionStatus, LocalConnections, tutorModels, type ConnectionSetup, type LocalToolResult } from './LocalConnections'
 import { TutorModelPicker, tutorNeedsSetup, type ConnectionStatus } from './TutorOptions'
 import { TooltipProvider } from './ui/tooltip'
-import { OnboardingLoading, onboardingPreviewEnabled } from './OnboardingLoading'
+import { OnboardingLoading, useOnboardingRoute } from './OnboardingLoading'
 import './tutor-workspace.css'
 
 const desktop = import.meta.env.MODE === 'desktop'
-const OnboardingPreview = onboardingPreviewEnabled
-	? lazy(() => import('./StudySetup')) : null
+const Onboarding = lazy(() => import('./StudySetup'))
 
-export function ChatPanel({ requestedDraft }: { requestedDraft?: ComposerDraft }) {
+export type AnnotationSender = (text: string, locations: ContextItem[]) => boolean
+
+export function ChatPanel({ requestedDraft, annotationSender }: { requestedDraft?: ComposerDraft; annotationSender: Ref<AnnotationSender> }) {
 	const agent = useAgent()
+	const onboarding = useOnboardingRoute()
 	const inputRef = useRef<HTMLTextAreaElement>(null)
+	const playback = useRef<((finish: boolean) => void) | null>(null)
+	useEffect(() => () => { playback.current?.(false); playback.current = null }, [agent])
 	const [toolPicker, setToolPicker] = useState<ToolPickerView>()
 	const [modelPicker, setModelPicker] = useState(false)
 	const [connection, setConnection] = useState<ConnectionSetup>()
@@ -108,11 +119,49 @@ export function ChatPanel({ requestedDraft }: { requestedDraft?: ComposerDraft }
 		return false
 	}
 
+	useImperativeHandle(annotationSender, () => (text, locations) => {
+		if (!depthCommand(text) && !requireTutor()) return false
+		agent.voice.prepareComposerQuestion(text)
+		agent.interrupt({ input: {
+			source: 'user', userMessages: [text], agentMessages: [text],
+			contextItems: locations, selectedShapes: [], bounds: agent.editor.getViewportPageBounds(),
+		} })
+		return true
+	})
+
+	useEffect(() => {
+		if (!isEmbeddedLesson) return
+		function playExample(event: MessageEvent) {
+			if (event.origin !== location.origin || event.source !== window.parent || event.data !== playSphereMessage) return
+			const input = inputRef.current
+			if (input?.value !== spherePrompt || agent.chat.getHistory().length || agent.requests.isGenerating()) return
+			input.form?.requestSubmit()
+		}
+		window.addEventListener('message', playExample)
+		return () => window.removeEventListener('message', playExample)
+	}, [agent])
+
 	const handleSubmit: FormEventHandler<HTMLFormElement> = (event) => {
 		event.preventDefault()
 		const value = String(new FormData(event.currentTarget).get('input') ?? '').trim()
 		if (!value) {
 			if (generating) agent.cancel()
+			return
+		}
+		if (isEmbeddedLesson && value === spherePrompt && !agent.chat.getHistory().length) {
+			playback.current = playSphereLesson(agent, inputRef.current?.getBoundingClientRect())
+			return
+		}
+		playback.current?.(true)
+		playback.current = null
+		if (isSphereCommand(value, agent.editor) && !depthCommand(value)) {
+			agent.voice.takeComposerTranscript()
+			const reply = openSphereSlice(agent.editor)
+			agent.chat.push(
+				{ type: 'prompt', promptSource: 'user', agentFacingMessage: value, userFacingMessage: value, contextItems: [], selectedShapes: [] },
+				{ type: 'action', action: { _type: 'message', text: reply, complete: true, time: 0 },
+					diff: { added: {}, updated: {}, removed: {} }, acceptance: 'accepted' }
+			)
 			return
 		}
 		agent.voice.prepareComposerQuestion(value)
@@ -147,10 +196,16 @@ export function ChatPanel({ requestedDraft }: { requestedDraft?: ComposerDraft }
 
 	return <TooltipProvider>
 		<aside className="app-ui chat-panel" aria-label="Tutor conversation">
-			<ChatHistory agent={agent} sections={sections} onAnswer={() => inputRef.current?.focus()} />
+			<ChatHistory agent={agent} sections={sections} onAnswer={() => inputRef.current?.focus()}>
+				{isEmbeddedLesson && !history.length && !generating && <div className="demo-chat-welcome">
+					<WireframeFigure figure="sphere" tilt={-14}/>
+					<h2>Let’s build a sphere together.</h2>
+					<p>Send the question below and we’ll use the slices on the board to see where πr³ comes from.</p>
+				</div>}
+			</ChatHistory>
 			<section className="composer-tray" aria-label="Message composer">
 				<ChatInput requestedDraft={requestedDraft} handleSubmit={handleSubmit} inputRef={inputRef}
-					lessonQuestion={lessonQuestion} onBeforeSend={requireTutor} onBeforeTalk={canStartTalking}
+					lessonQuestion={lessonQuestion} onBeforeSend={text => !!depthCommand(text) || isSphereCommand(text, agent.editor) || requireTutor()} onBeforeTalk={canStartTalking}
 					attachments={attachments} onRemoveAttachment={id => setAttachments(previous => previous.filter(item => item.id !== id))}
 					modelPicker={<TutorModelPicker model={model} open={modelPicker} desktop={desktop} needsSetup={needsSetup || statusFailed}
 						status={connectionStatus} pending={statusPending} failed={statusFailed} onOpenChange={setModelPicker}
@@ -161,7 +216,7 @@ export function ChatPanel({ requestedDraft }: { requestedDraft?: ComposerDraft }
 						onConnections={() => openConnections('mcp')} />} />
 			</section>
 		</aside>
-		{OnboardingPreview && <Suspense fallback={<OnboardingLoading />}><OnboardingPreview model={model} onUseModel={useConnectedModel}
+		{onboarding && <Suspense fallback={<OnboardingLoading />}><Onboarding model={model} onUseModel={useConnectedModel}
 			status={connectionStatus} checking={statusPending} failed={statusFailed} onChange={updateConnectionStatus}
 			refresh={() => setRefreshStatus(version => version + 1)} /></Suspense>}
 		{connection && <LocalConnections setup={connection} model={setupModel ?? model} onUseModel={connection === 'select-codex' ? selectModel : useConnectedModel} returnFocus={inputRef}

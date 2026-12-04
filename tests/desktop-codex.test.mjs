@@ -2,7 +2,18 @@ import assert from 'node:assert/strict'
 import { spawn } from 'node:child_process'
 import { once } from 'node:events'
 import { test } from 'node:test'
-import { CodexRpc } from '../scripts/desktop-codex.mjs'
+import { CodexRpc, codexSignInCommand } from '../scripts/desktop-codex.mjs'
+
+test('sign-in hands the complete allowed URL to the default browser as one argument', () => {
+	const url = 'https://auth.openai.com/authorize?state=test&redirect_uri=http%3A%2F%2F127.0.0.1'
+	assert.deepEqual(codexSignInCommand(url, 'win32', 'C:\\Windows'), [
+		'C:\\Windows\\System32\\rundll32.exe', ['C:\\Windows\\System32\\url.dll,FileProtocolHandler', url],
+	])
+	assert.deepEqual(codexSignInCommand(url, 'darwin'), ['/usr/bin/open', [url]])
+	for (const invalid of ['http://auth.openai.com/', 'https://example.org/', 'https://user@auth.openai.com/']) {
+		assert.throws(() => codexSignInCommand(invalid, 'win32'), /supported OpenAI sign-in page/)
+	}
+})
 
 const fixture = `
 import { createInterface } from 'node:readline';

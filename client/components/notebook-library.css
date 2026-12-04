@@ -1,0 +1,215 @@
+/* The notebook library uses the workspace's light and dark surfaces. */
+body:has(.nl-screen) { margin: 0; }
+.nl-screen, .nl-drawer, .nl-dialog, .nl-menu {
+	font-family: var(--font-sans);
+	color: var(--foreground);
+}
+.nl-screen, .nl-screen *, .nl-dialog *, .nl-drawer *, .nl-menu * { box-sizing: border-box; }
+.nl-screen {
+	--nl-pad: clamp(var(--space-16), 3.4vw, calc(3 * var(--space-16)));
+	display: grid;
+	grid-template-columns: clamp(13rem, 19vw, 16rem) minmax(0, 1fr);
+	height: 100dvh;
+	background: var(--background);
+}
+.nl-sidebar, .nl-drawer {
+	display: flex;
+	min-height: 0;
+	flex-direction: column;
+	align-items: stretch;
+	padding: var(--space-16);
+	background: var(--sidebar);
+	color: var(--sidebar-foreground);
+	overflow-y: auto;
+}
+.nl-sidebar { border-right: 1px solid var(--sidebar-border); }
+.nl-brand-row { display: flex; align-items: center; justify-content: space-between; margin-bottom: var(--space-16); }
+.nl-brand {
+	display: flex;
+	align-items: center;
+	min-height: var(--touch-target);
+	margin: 0 var(--space-8);
+	font-size: 1.25rem;
+	font-weight: 650;
+	letter-spacing: -.045em;
+}
+.nl-screen button, .nl-drawer button, .nl-dialog button { font-family: inherit; cursor: pointer; }
+.nl-screen svg, .nl-drawer svg, .nl-menu svg { flex-shrink: 0; }
+.nl-screen button:focus-visible, .nl-dialog :is(button, input, select):focus-visible,
+.nl-drawer button:focus-visible { outline: 2px solid var(--ring); outline-offset: -2px; }
+.nl-primary-button, .nl-secondary-button, .nl-danger-button, .nl-text-button {
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
+	gap: var(--space-8);
+	min-height: var(--touch-target);
+	border: 0;
+	border-radius: var(--space-8);
+	padding: 0 var(--space-16);
+	font-family: inherit;
+	font-size: .875rem;
+	font-weight: 600;
+}
+.nl-primary-button { color: var(--primary-foreground); background: var(--primary); }
+.nl-primary-button:hover { background: color-mix(in srgb, var(--primary) 88%, var(--background)); }
+.nl-secondary-button { background: var(--secondary); color: var(--foreground); }
+.nl-danger-button { background: var(--destructive); color: var(--danger-on-fill); }
+.nl-danger-button:hover { background: var(--danger-hover); }
+.nl-text-button { background: transparent; color: var(--foreground); text-decoration: underline; text-underline-offset: var(--space-4); }
+.nl-secondary-button:hover, .nl-text-button:hover { background: var(--accent); }
+.nl-new { justify-content: flex-start; }
+.nl-new svg, .nl-links svg, .nl-folders svg, .nl-icon svg, .nl-more svg { width: 1.125rem; height: 1.125rem; stroke-width: 1.65; }
+.nl-links, .nl-folders { display: grid; gap: var(--space-4); margin-top: var(--space-16); }
+.nl-links button, .nl-folders button, .nl-icon, .nl-more {
+	background: transparent;
+	color: inherit;
+	border: 0;
+	border-radius: var(--space-8);
+}
+.nl-links button, .nl-folders button {
+	display: flex;
+	align-items: center;
+	gap: var(--space-8);
+	padding: var(--space-8) calc(var(--space-8) + var(--space-4));
+	text-align: start;
+	min-height: var(--touch-target);
+	font-size: .875rem;
+	font-weight: 500;
+}
+.nl-links button:hover, .nl-folders button:hover, .nl-icon:hover, .nl-more:hover { background: var(--accent); }
+.nl-links button[aria-current], .nl-folders button[aria-current] {
+	background: var(--sidebar-accent);
+	color: var(--sidebar-accent-foreground);
+	font-weight: 600;
+}
+.nl-links button:active, .nl-folders button:active, .nl-new:active, .nl-more:active, .nl-icon:active { opacity: .8; }
+.nl-folders { border-top: 1px solid var(--sidebar-border); padding-top: var(--space-16); }
+.nl-folders h2 {
+	margin: 0 calc(var(--space-8) + var(--space-4)) var(--space-4);
+	color: var(--muted-foreground);
+	font-size: var(--chat-font-detail);
+	font-weight: 600;
+}
+.nl-folders button, .nl-folders button span { min-width: 0; }
+.nl-folders button span { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.nl-folders .nl-add-folder { color: var(--muted-foreground); }
+.nl-main { min-width: 0; display: flex; flex-direction: column; container-type: inline-size; }
+.nl-header {
+	display: flex;
+	align-items: center;
+	gap: var(--space-8);
+	flex-shrink: 0;
+	min-height: calc(var(--touch-target) + 2 * var(--space-16));
+	padding: var(--space-8) var(--nl-pad);
+	border-bottom: 1px solid var(--border);
+}
+.nl-header h1 {
+	min-width: 0;
+	margin: 0;
+	overflow-wrap: anywhere;
+	color: var(--foreground);
+	font-size: clamp(1.25rem, 2vw, 1.75rem);
+	font-weight: 620;
+	line-height: 1.25;
+	letter-spacing: -.035em;
+}
+.nl-header h1:focus { outline: none; }
+.nl-header .nl-sr-title { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+.nl-header[data-all=true] { min-height: 0; padding: 0; border: 0; }
+.nl-mobile-brand, .nl-header .nl-theme { display: none; }
+.nl-mobile-brand { font-size: 1.125rem; font-weight: 650; letter-spacing: -.045em; }
+.nl-icon, .nl-more { display: grid; place-items: center; width: var(--touch-target); height: var(--touch-target); flex: none; }
+.nl-theme { margin-left: auto; color: var(--muted-foreground); }
+.nl-nav-toggle { display: none; }
+.nl-content { min-height: 0; overflow-y: auto; flex: 1; padding: var(--nl-pad); }
+.nl-grid { display: grid; align-items: start; grid-template-columns: repeat(3,minmax(0,1fr)); gap: clamp(var(--space-16), 2vw, var(--size-32)); }
+.nl-card {
+	position: relative;
+	min-width: 0;
+	border: 1px solid var(--border);
+	border-radius: calc(var(--space-8) + var(--space-4));
+	overflow: hidden;
+	color: var(--card-foreground);
+	background: var(--card);
+}
+.nl-card:hover { border-color: var(--control-border); }
+.nl-card-open {
+	display: flex;
+	width: 100%;
+	min-width: 0;
+	flex-direction: column;
+	padding: 0;
+	border: 0;
+	border-radius: inherit;
+	text-align: start;
+	font: inherit;
+	color: inherit;
+	background: transparent;
+}
+.nl-card-open:active .nl-preview { opacity: .87; }
+.nl-preview {
+	display: grid;
+	width: 100%;
+	aspect-ratio: 16 / 10;
+	place-items: center;
+	overflow: hidden;
+	background-color: var(--study-paper);
+	background-image: radial-gradient(circle, var(--border) 1px, transparent 1px);
+	background-size: var(--space-16) var(--space-16);
+}
+.nl-preview img {
+	display: block;
+	width: 100%;
+	height: 100%;
+	object-fit: contain;
+	/* Board exports use the light canvas paper in either library theme. */
+	background: #f9fafc;
+}
+.nl-card-info {
+	display: flex;
+	flex-direction: column;
+	justify-content: center;
+	gap: var(--space-4);
+	width: 100%;
+	min-height: calc(var(--touch-target) + var(--space-16));
+	padding: var(--space-8) calc(var(--touch-target) + var(--space-8)) var(--space-8) var(--space-16);
+}
+.nl-card-title { display: flex; align-items: center; gap: var(--space-4); min-width: 0; font-size: .875rem; font-weight: 600; line-height: 1.4; }
+.nl-card-title span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.nl-card-title svg, .nl-card-info time { color: var(--muted-foreground); }
+.nl-card-info time { font-size: var(--chat-font-detail); line-height: 1.45; font-variant-numeric: tabular-nums; }
+.nl-more { position: absolute; bottom: var(--space-8); right: var(--space-4); color: var(--muted-foreground); }
+.nl-menu { width: max-content; min-width: 11rem; max-width: calc(100vw - 2 * var(--space-16)); background: var(--popover); border-radius: var(--space-8); }
+.nl-menu [role=menuitem] { font-size: .875rem; min-height: calc(var(--size-32) + var(--space-4)); gap: var(--space-8); }
+.nl-empty { display: grid; min-height: min(46vh, 24rem); align-content: center; justify-items: center; gap: var(--space-8); text-align: center; }
+.nl-empty > svg { color: var(--muted-foreground); width: var(--size-32); height: var(--size-32); stroke-width: 1.35; }
+.nl-empty h2 { margin: var(--space-8) 0 0; font-size: 1.25rem; letter-spacing: -.02em; font-weight: 600; }
+.nl-empty p, .nl-error { font-size: .875rem; margin: 0; }
+.nl-empty p { color: var(--muted-foreground); }
+.nl-error { color: var(--destructive); }
+.nl-content > .nl-error { display: flex; gap: var(--space-16); align-items: center; padding: var(--space-8) 0; }
+.nl-dialog, .nl-drawer { box-sizing: border-box; }
+.nl-dialog { padding: var(--space-16); border-radius: calc(var(--space-8) + var(--space-4)); }
+.nl-form { display: grid; gap: var(--space-16); }
+.nl-form [data-slot=dialog-title], .nl-drawer-head [data-slot=dialog-title] { margin: 0; font-size: 1.25rem; font-weight: 600; line-height: 1.4; letter-spacing: -.02em; }
+.nl-form [data-slot=dialog-description] { margin: 0; font-size: .875rem; }
+.nl-form label { display: grid; gap: var(--space-8); font-size: .875rem; }
+.nl-form :is(input, select) { width: 100%; min-height: var(--touch-target); border: 1px solid var(--control-border); padding: var(--space-8); border-radius: var(--space-8); font: inherit; color: var(--foreground); background: var(--background); }
+.nl-dialog-actions { display: flex; justify-content: flex-end; gap: var(--space-8); }
+.nl-form button:disabled { cursor: default; opacity: .55; }
+.nl-drawer {
+	position: fixed; inset: 0 auto 0 0; translate: none; transform: none; border-radius: 0;
+	width: min(18rem, calc(100vw - var(--touch-target))); max-width: none; max-height: 100dvh; gap: 0;
+}
+.nl-drawer-head { display: flex; align-items: center; justify-content: space-between; margin-bottom: var(--space-16); }
+@container (max-width: 52rem) { .nl-grid { grid-template-columns: repeat(2,minmax(0,1fr)); } }
+@container (max-width: 30rem) { .nl-grid { grid-template-columns: minmax(0,1fr); } }
+@media (max-width: 46rem) {
+	.nl-screen { grid-template-columns: minmax(0,1fr); }
+	.nl-sidebar { display: none; }
+	.nl-nav-toggle { display: grid; margin-inline-start: calc(-1 * var(--space-8)); }
+	.nl-header, .nl-header[data-all=true] { min-height: calc(var(--touch-target) + var(--space-16)); padding: var(--space-8) var(--nl-pad); border-bottom: 1px solid var(--border); }
+	.nl-mobile-brand { display: inline; }
+	.nl-header .nl-theme { display: grid; }
+}
+@media (pointer:coarse) { .nl-menu [role=menuitem] { min-height: var(--touch-target); } }

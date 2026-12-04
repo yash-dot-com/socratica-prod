@@ -1,5 +1,5 @@
 import { Toolbar } from '@base-ui/react/toolbar'
-import { ArrowRight01Icon, BookOpen01Icon, Cursor01Icon, GlobalIcon, ScanIcon, Settings02Icon, SlidersHorizontalIcon, VolumeHighIcon } from '@hugeicons/core-free-icons'
+import { Add01Icon, ArrowRight01Icon, BookOpen01Icon, Cursor01Icon, GlobalIcon, ScanIcon, Settings02Icon, VolumeHighIcon } from '@hugeicons/core-free-icons'
 import { HugeiconsIcon } from '@hugeicons/react'
 import { useRef } from 'react'
 import { useValue } from 'tldraw'
@@ -47,9 +47,9 @@ export function ComposerTools({ view, onViewChange, desktop, webSearch, planLess
 			requestAnimationFrame(() => target.focus({ preventScroll: true }))
 			return false
 		}}
-		trigger={<PromptInputButton className="composer-tools-trigger" variant={activeModes ? 'secondary' : 'outline'} size="sm"
+		trigger={<PromptInputButton className="composer-tools-trigger" variant="ghost" size="icon-sm" data-active={!!activeModes}
 			aria-label={toolsLabel} title={toolsLabel}>
-			<HugeiconsIcon icon={SlidersHorizontalIcon} aria-hidden="true" /><span>Tools</span>
+			<HugeiconsIcon icon={Add01Icon} strokeWidth={2} aria-hidden="true" />
 		</PromptInputButton>}>
 		{root && <Toolbar.Root orientation="vertical" aria-label="Composer tools" className="composer-options composer-tools-list">
 			<ToolRow icon={Cursor01Icon} label="Attach a shape" onClick={() => pickBoardTool('target-shape')} />

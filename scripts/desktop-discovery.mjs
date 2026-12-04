@@ -12,6 +12,7 @@ const strings = value => Array.isArray(value) && value.every(item => typeof item
 export async function desktopSearchPath(home = homedir(), env = process.env) {
 	const paths = (env.PATH ?? '').split(delimiter).filter(isAbsolute)
 	paths.push(...['.local/bin', '.cargo/bin', '.bun/bin', '.volta/bin', '.npm-global/bin', '.local/share/mise/shims', '.local/share/pnpm'].map(path => join(home, path)))
+	if (process.platform === 'win32') return [...new Set(paths)]
 	for (const folder of ['.local/share/fnm/node-versions', '.nvm/versions/node']) {
 		const root = join(home, folder)
 		const versions = await readdir(root).catch(() => [])
@@ -35,8 +36,24 @@ export async function findExecutable(command, paths) {
 	return null
 }
 
+export async function findTutorCli(name, paths) {
+	if (process.platform !== 'win32') return findExecutable(name, paths)
+	const binary = await findExecutable(name + '.exe', paths)
+	if (binary || name !== 'codex' || !process.env.SystemRoot) return binary
+	// Store installs can expose the bundled CLI to Codex itself without putting it on Explorer's PATH.
+	const powershell = join(process.env.SystemRoot, 'System32', 'WindowsPowerShell', 'v1.0', 'powershell.exe')
+	try {
+		const { stdout } = await exec(powershell, ['-NoProfile', '-NonInteractive', '-Command',
+			"(Get-AppxPackage -Name OpenAI.Codex | Where-Object PublisherId -eq '2p2nqsd0c76g0' | Select-Object -First 1).InstallLocation"],
+			{ windowsHide: true, timeout: 5000 })
+		const location = stdout.trim()
+		return isAbsolute(location) ? findExecutable(join(location, 'app', 'resources', 'codex.exe'), []) : null
+	} catch { return null }
+}
+
 export function desktopCliEnvironment(paths, env = process.env) {
 	const names = ['HOME', 'USER', 'LOGNAME', 'LANG', 'LC_ALL', 'TMPDIR', 'CODEX_HOME', 'CLAUDE_CONFIG_DIR', 'XDG_CONFIG_HOME']
+	if (process.platform === 'win32') names.push('SystemRoot', 'USERPROFILE', 'APPDATA', 'LOCALAPPDATA', 'TEMP', 'TMP')
 	return { ...Object.fromEntries(names.flatMap(name => env[name] ? [[name, env[name]]] : [])), PATH: paths.join(delimiter) }
 }
 
@@ -53,7 +70,7 @@ export async function normalizeMcpServer(config, paths, env = process.env) {
 }
 
 export function listCodexMcp(binary, cwd, env, call = exec) {
-	return call(binary, ['mcp', 'list', '--json'], { cwd, env, timeout: 4000, maxBuffer: 256 * 1024 })
+	return call(binary, ['mcp', 'list', '--json'], { cwd, env, windowsHide: true, timeout: 4000, maxBuffer: 256 * 1024 })
 		.then(({ stdout }) => {
 			const servers = JSON.parse(stdout)
 			return Array.isArray(servers) ? servers.filter(server => typeof server?.name === 'string') : []
@@ -133,7 +150,7 @@ export function createMcpServerStore(data, { searchPath = desktopSearchPath } = 
 
 export async function discoverMcpServers(data, { home = homedir(), env = process.env, paths, call = exec } = {}) {
 	paths ??= await desktopSearchPath(home, env)
-	const codex = await findExecutable('codex', paths)
+	const codex = await findTutorCli('codex', paths)
 	const claudeConfig = env.CLAUDE_CONFIG_DIR ? join(env.CLAUDE_CONFIG_DIR, '.claude.json') : join(home, '.claude.json')
 	const [local, claude, codexList] = await Promise.all([
 		readObject(join(data, 'mcp.json')),

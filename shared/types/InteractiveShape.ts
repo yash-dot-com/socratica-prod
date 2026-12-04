@@ -26,7 +26,12 @@ export const PendulumConfigSchema = z.object({
 	angle: z.number().min(5).max(30), gravity: z.number().min(1).max(25),
 })
 export const MotionConfigSchema = z.discriminatedUnion('kind', [ProjectileConfigSchema, FreeFallConfigSchema, PendulumConfigSchema])
-export const InteractiveConfigSchema = z.discriminatedUnion('kind', [GraphConfigSchema, ProjectileConfigSchema, FreeFallConfigSchema, PendulumConfigSchema])
+const SphereSliceSchema = z.object({
+	kind: z.literal('sphere-slice'), height: z.number().min(-1).max(1),
+})
+export type SphereSliceConfig = z.infer<typeof SphereSliceSchema>
+export const DEFAULT_SPHERE: SphereSliceConfig = { kind: 'sphere-slice', height: .32 }
+export const InteractiveConfigSchema = z.discriminatedUnion('kind', [GraphConfigSchema, ProjectileConfigSchema, FreeFallConfigSchema, PendulumConfigSchema, SphereSliceSchema])
 export type GraphConfig = z.infer<typeof GraphConfigSchema>
 export type MotionConfig = z.infer<typeof MotionConfigSchema>
 export type InteractiveConfig = z.infer<typeof InteractiveConfigSchema>

@@ -1,0 +1,23 @@
+.board-depth-models, .depth-model-shape, .depth-model-wall, .depth-model-wire { position: absolute; left: 0; top: 0; transform-origin: 0 0; pointer-events: none; }
+.board-depth-models, .depth-model-shape { width: 1px; height: 1px; transform-style: preserve-3d; }
+.depth-model-wall, .depth-model-wire { opacity: var(--shape-model-opacity); }
+.depth-model-wall { box-sizing: border-box; border: 0 solid color-mix(in srgb, currentColor 65%, transparent); border-bottom-width: 1px; }
+.depth-model-wire { display: block; width: 1px; height: 1px; overflow: visible; fill: none; stroke: currentColor; stroke-width: 1.15; stroke-linecap: round; }
+.depth-model-wire > * { vector-effect: non-scaling-stroke; }
+.depth-model-disk { fill: color-mix(in srgb, currentColor 21%, transparent); }
+.depth-model-relief { stroke-opacity: .65; stroke-width: .85; }
+.depth-texture { position:absolute; inset:0; transform-style:preserve-3d; pointer-events:none; }
+.depth-texture-face { position:absolute; left:0; top:0; transform-origin:0 0; background-image:var(--image-texture); background-size:var(--image-size); background-repeat:no-repeat; opacity:var(--shape-model-opacity); }
+.depth-texture ~ .depth-model-relief { stroke-opacity:.025; }
+.depth-image-error {
+	position: absolute;
+	top: 100%;
+	left: 0;
+	padding: 4px;
+	font: 12px/1.4 system-ui, sans-serif;
+	color: var(--tl-color-text);
+	background: var(--tl-color-panel);
+}
+.depth-texture-side { position: absolute; top: 0; left: 0; transform-origin: 0 0; }
+.depth-texture-side, .depth-texture-face { opacity: var(--shape-model-opacity); }
+.tl-canvas[data-tilt] .tl-shape[data-relief-source] { visibility: hidden; }

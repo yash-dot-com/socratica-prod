@@ -1,6 +1,7 @@
 import { FlashIcon } from '@hugeicons/core-free-icons'
 import { HugeiconsIcon } from '@hugeicons/react'
 import { useEffect, useRef, useState, type RefObject } from 'react'
+import { readStudyPreferences, saveStudyPreferences } from '../notebooks/studyPreferences'
 import { APPROACHES, DEFAULT_STUDY_PREFERENCES, DIAGRAM_STYLES, LEVELS, type StudyPreferences } from '../../shared/types/StudyPreferences'
 import type { Appearance } from '../appearance'
 import { getAgentModelDefinition, type AgentModelName } from '../../shared/models'
@@ -10,10 +11,8 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from './ui/tabs'
 import { OnboardingSplash } from './OnboardingSplash'
 import { GradientASCII } from './GradientASCII'
 import { Button } from './ui/button'
-import { Dialog, DialogTrigger, DialogContent, DialogDescription, DialogTitle } from './ui/dialog'
+import { Dialog, DialogContent, DialogDescription, DialogTitle } from './ui/dialog'
 import { RadioGroup, RadioGroupItem } from './ui/radio-group'
-
-import { useOnboardingPreview } from './OnboardingLoading'
 
 import './study-setup.css'
 
@@ -27,25 +26,15 @@ interface TutorSetupProps {
 	refresh(): void
 }
 
-export default function OnboardingPreview(props: TutorSetupProps) {
-	const enabled = useOnboardingPreview()
-	return enabled ? <PreviewDialog {...props} /> : null
-}
-
-function PreviewDialog(props: TutorSetupProps) {
-	const [open, setOpen] = useState(true)
+export default function Onboarding(props: TutorSetupProps) {
 	const [started, setStarted] = useState(false)
 	const title = useRef<HTMLHeadingElement>(null)
-	const changeOpen = (next: boolean) => {
-		setOpen(next)
-		if (!next) setStarted(false)
+	const close = () => {
+		window.history.replaceState(window.history.state, '', window.location.pathname + window.location.search)
+		window.dispatchEvent(new HashChangeEvent('hashchange'))
 	}
-	const close = () => changeOpen(false)
-	return <Dialog open={open} onOpenChange={changeOpen}>
-		<div className="app-ui fixed top-2 left-1/2 z-40 -translate-x-1/2">
-			<DialogTrigger render={<Button type="button" size="sm" variant="secondary" />}>Preview onboarding</DialogTrigger>
-		</div>
-		{open && <DialogContent className="app-ui onboarding-screen" showCloseButton={false} initialFocus={title}>
+	return <Dialog open onOpenChange={open => { if (!open) close() }}>
+		<DialogContent className="app-ui onboarding-screen" showCloseButton={false} initialFocus={title}>
 			<div className="onboarding-content">
 				{started
 					? <StudyQuestions {...props} title={title} onFinish={close} onBack={() => setStarted(false)} />
@@ -54,7 +43,7 @@ function PreviewDialog(props: TutorSetupProps) {
 			<div className="onboarding-art" aria-hidden="true">
 				<GradientASCII {...onboardingAtmosphere} />
 			</div>
-		</DialogContent>}
+		</DialogContent>
 	</Dialog>
 }
 
@@ -155,7 +144,7 @@ function StudyQuestions({ onFinish, onBack, title, ...tutor }: TutorSetupProps &
 	onFinish(): void; onBack(): void; title: RefObject<HTMLHeadingElement | null>
 }) {
 	const [step, setStep] = useState(0)
-	const [draft, setDraft] = useState(DEFAULT_STUDY_PREFERENCES)
+	const [draft, setDraft] = useState(() => readStudyPreferences() ?? DEFAULT_STUDY_PREFERENCES)
 	const question = questions[step]
 	const connection = step >= questions.length
 	const last = step === questions.length + 1
@@ -184,7 +173,12 @@ function StudyQuestions({ onFinish, onBack, title, ...tutor }: TutorSetupProps &
 				</div>}
 				<div className="onboarding-actions">
 					<Button variant="secondary" onClick={() => step ? setStep(step - 1) : onBack()}>Back</Button>
-					{connection && <Button onClick={() => last ? onFinish() : setStep(step + 1)}>{last ? 'Open my notebook' : 'Continue'}</Button>}
+					{connection && <Button onClick={() => {
+						if (last) {
+							saveStudyPreferences(draft)
+							onFinish()
+						} else setStep(step + 1)
+					}}>{last ? 'Open my notebook' : 'Continue'}</Button>}
 				</div>
 			</div>
 		</div>

@@ -11,6 +11,7 @@ const config :Workerd.Config = (
       (name = "AGENT_DURABLE_OBJECT", durableObjectNamespace = "AgentDurableObject"),
       (name = "DESKTOP_TUTOR", service = "native-tutor"),
       (name = "DESKTOP_TUTOR_TOKEN", fromEnvironment = "DESKTOP_TUTOR_TOKEN"),
+      (name = "DESKTOP_WORKER_TOKEN", fromEnvironment = "DESKTOP_WORKER_TOKEN"),
       (name = "OPENAI_API_KEY", fromEnvironment = "OPENAI_API_KEY"),
       (name = "ANTHROPIC_API_KEY", fromEnvironment = "ANTHROPIC_API_KEY"),
       (name = "GOOGLE_API_KEY", fromEnvironment = "GOOGLE_API_KEY"),
