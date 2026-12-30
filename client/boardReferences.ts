@@ -12,7 +12,10 @@ export function saveBoardReferences(
 	const pageId = editor.getCurrentPageId()
 	const result: SavedBoardReference[] = []
 	const seen = new Set<string>()
-	for (const value of references.slice(0, 8)) {
+	// Cap the saved references, not the raw input: invalid, duplicate, or
+	// unresolvable entries must not consume one of the 8 slots.
+	for (const value of references) {
+		if (result.length >= 8) break
 		const parsed = BoardReferenceSchema.safeParse(value)
 		if (!parsed.success) continue
 		const reference = parsed.data
