@@ -21,11 +21,18 @@ export function readLibrary(storage: StorageAdapter): NotebookLibrary {
 		const library: NotebookLibrary = { version: 1, notebooks: [
 			{ id: 'legacy', title: 'My first notebook', pinned: false, createdAt: Date.now() },
 		] }
-		storage.setItem(LIBRARY_KEY, JSON.stringify(library))
+		// Best-effort: a full/blocked storage must not brick the workspace;
+		// the in-memory legacy library can still open the existing board.
+		try { storage.setItem(LIBRARY_KEY, JSON.stringify(library)) } catch { /* retry on next write */ }
 		return library
 	}
-	const library = JSON.parse(saved) as NotebookLibrary
-	if (library.version !== 1 || !Array.isArray(library.notebooks) || !library.notebooks.length ||
+	let library: NotebookLibrary
+	try {
+		library = JSON.parse(saved) as NotebookLibrary
+	} catch {
+		throw new Error('The notebook library could not be read. Your saved data has not been changed.')
+	}
+	if (!library || library.version !== 1 || !Array.isArray(library.notebooks) || !library.notebooks.length ||
 		library.notebooks.some((n) => !n || typeof n.id !== 'string' || !n.id ||
 			typeof n.title !== 'string' || !n.title.trim() || typeof n.pinned !== 'boolean' ||
 			!Number.isFinite(n.createdAt)) ||

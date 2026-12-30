@@ -30,7 +30,13 @@ test('malformed and unsupported catalogs are preserved instead of overwritten', 
  for (const data of ['not JSON', 'null', '{"version":2,"notebooks":[]}', '{"version":1,"notebooks":[]}', JSON.stringify({version:1,notebooks:[{id:'a',title:'A',pinned:false,createdAt:1},{id:'a',title:'B',pinned:false,createdAt:2}]})]) {
   const store = storage()
   store.setItem(LIBRARY_KEY, data)
-  assert.throws(() => readLibrary(store))
+  assert.throws(() => readLibrary(store), /could not be read\. Your saved data has not been changed/)
   assert.equal(store.getItem(LIBRARY_KEY), data)
  }
+})
+
+test('first run still opens when persisting the new library fails', () => {
+ const store = { getItem: () => null, setItem: () => { throw new Error('QuotaExceededError') } }
+ const library = readLibrary(store)
+ assert.equal(library.notebooks[0].id, 'legacy')
 })
