@@ -7,20 +7,27 @@
 export function closeAndParseJson(string: string) {
 	const stackOfOpenings = []
 
-	// Track openings and closings
+	// Track openings and closings. Inside a string, a quote is escaped only
+	// when preceded by an odd run of backslashes: "x\\" ends with a literal
+	// backslash, so its closing quote is real and must close the string.
 	let i = 0
+	let escaped = false
 	while (i < string.length) {
 		const char = string[i]
 		const lastOpening = stackOfOpenings.at(-1)
 
-		if (char === '"') {
-			// Check if this quote is escaped
-			if (i > 0 && string[i - 1] === '\\') {
-				// This is an escaped quote, skip it
-				i++
-				continue
-			}
+		if (lastOpening === '"' && escaped) {
+			escaped = false
+			i++
+			continue
+		}
+		if (lastOpening === '"' && char === '\\') {
+			escaped = true
+			i++
+			continue
+		}
 
+		if (char === '"') {
 			if (lastOpening === '"') {
 				stackOfOpenings.pop()
 			} else {
