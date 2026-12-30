@@ -55,3 +55,39 @@ test('projectile returns to ground and pendulum returns to its release position 
 	close(motionAt(pendulum, period / 2).x, -motionAt(pendulum, 0).x)
 	close(motionAt(pendulum, period / 4).x, 0)
 })
+
+test('graphs break at a jump discontinuity instead of drawing a vertical segment', () => {
+	// (x - 1) / abs(x - 1) is -1 left of x=1 and +1 right of it. The jump
+	// of 2 is far below the old 65%-of-span threshold, so the two sides
+	// used to be joined by a false vertical segment.
+	for (const source of ['(x - 1) / abs(x - 1)', '5 * (x - 1) / abs(x - 1)']) {
+		const samples = plotSamples(compileExpression(source).evaluate, 1, DEFAULT_GRAPH)
+		const breakIndex = samples.findIndex(
+			(sample, i) => sample === null && samples[i - 1]?.x < 1 && samples[i + 1]?.x > 1
+		)
+		assert.notEqual(breakIndex, -1, `${source} should break at x=1`)
+		for (let i = 1; i < samples.length; i++) {
+			if (samples[i] && samples[i - 1]) {
+				assert.ok(
+					!(samples[i - 1].x < 1 && samples[i].x > 1),
+					`${source} should not connect across x=1`
+				)
+			}
+		}
+	}
+})
+
+test('steep but continuous curves stay connected', () => {
+	const domain = { xMin: -1, xMax: 1, yMin: -10, yMax: 10 }
+	for (const source of ['100 * x', 'exp(2 * x)', 'x^3', '5 / (1 + exp(-100 * x))']) {
+		const samples = plotSamples(compileExpression(source).evaluate, 1, domain)
+		// Samples far outside the y-range are clipped to null at the ends;
+		// between the first and last plotted sample there must be no break.
+		const first = samples.findIndex((sample) => sample !== null)
+		const last = samples.findLastIndex((sample) => sample !== null)
+		assert.ok(
+			samples.slice(first, last + 1).every((sample) => sample !== null),
+			`${source} should not break`
+		)
+	}
+})

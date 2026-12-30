@@ -94,14 +94,46 @@ export function plotSamples(evaluate: Evaluate, a: number, domain: { xMin: numbe
 			previous = null
 			continue
 		}
-		if (previous && Math.abs(y - previous.y) > span * 0.65) {
-			const middle = evaluate((x + previous.x) / 2, a)
-			if (!Number.isFinite(middle) || Math.abs(middle - (y + previous.y) / 2) > span * 0.15) samples.push(null)
+		if (previous && Math.abs(y - previous.y) > span * 0.02 && isJumpDiscontinuity(evaluate, a, previous, { x, y }, span)) {
+			samples.push(null)
 		}
 		previous = { x, y }
 		samples.push(previous)
 	}
 	return samples
+}
+
+/**
+ * Tell a jump discontinuity apart from a steep but continuous curve.
+ *
+ * Bisect the interval between the two samples, always following the half
+ * with the larger change in y. On a continuous curve that change shrinks
+ * towards zero as the interval narrows, however steep the curve is. At a
+ * jump it stays at the size of the jump, because one half always straddles
+ * the discontinuity. A non-finite midpoint (for example exactly on the
+ * jump) also counts as a discontinuity.
+ */
+function isJumpDiscontinuity(
+	evaluate: Evaluate,
+	a: number,
+	left: { x: number; y: number },
+	right: { x: number; y: number },
+	span: number
+) {
+	let start = left
+	let end = right
+	for (let i = 0; i < 10; i++) {
+		const middleX = (start.x + end.x) / 2
+		const middleY = evaluate(middleX, a)
+		if (!Number.isFinite(middleY)) return true
+		const middle = { x: middleX, y: middleY }
+		if (Math.abs(middleY - start.y) >= Math.abs(end.y - middleY)) {
+			end = middle
+		} else {
+			start = middle
+		}
+	}
+	return Math.abs(end.y - start.y) > span * 0.02
 }
 
 export function axisTicks(min: number, max: number, count = 7) {
