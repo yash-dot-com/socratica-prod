@@ -59,3 +59,16 @@ test('legacy conversation prefix stays backward compatible', () => {
  new AgentAppPersistenceManager(app).flush()
  assert.ok(values.has('tldraw-agent-app:state'))
 })
+
+test('a switch and subsequent disposal write an unchanged transcript only once', () => {
+ const { manager, change } = setup()
+ let writes = 0
+ localStorage.setItem = () => { writes++ }
+ manager.flush()
+ manager.flush()
+ assert.equal(writes, 1)
+ change({ chatHistory: ['new message'] })
+ manager.flush()
+ manager.dispose()
+ assert.equal(writes, 2)
+})

@@ -9,19 +9,15 @@ export const ChatHistoryPartUtil = registerPromptPartUtil(
 		static override type = 'chatHistory' as const
 
 		override async getPart(_request: AgentRequest, helpers: AgentHelpers) {
-			const history = structuredClone(this.agent.chat.getHistory())
-
-			for (const historyItem of history) {
-				if (historyItem.type !== 'prompt') continue
-
-				// Offset and round the context items of each history item
-				const contextItems = historyItem.contextItems.map((contextItem) => {
-					const offsetContextItem = helpers.applyOffsetToContextItem(contextItem)
-					return helpers.roundContextItem(offsetContextItem)
-				})
-
-				historyItem.contextItems = contextItems
-			}
+			// The worker reads action instructions, never the editor's before/after
+			// records. Keep those local to the drawing preview and persisted history.
+			const history = this.agent.chat.getHistory().map(item => {
+				if (item.type === 'action') return { ...item, diff: { added: {}, updated: {}, removed: {} } }
+				if (item.type !== 'prompt' || !item.contextItems.length) return item
+				const contextItems = structuredClone(item.contextItems).map(contextItem =>
+					helpers.roundContextItem(helpers.applyOffsetToContextItem(contextItem)))
+				return { ...item, contextItems }
+			})
 
 			return {
 				type: 'chatHistory' as const,

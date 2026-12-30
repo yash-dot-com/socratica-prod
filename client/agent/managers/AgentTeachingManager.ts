@@ -1,4 +1,6 @@
-import { atom, createShapeId, structuredClone, type TLShapeId } from 'tldraw'
+import { atom, computed, createShapeId, structuredClone, type TLShapeId } from 'tldraw'
+import { FocusedGeoShape } from '../../../shared/format/FocusedShape'
+import type { LessonProgress } from '../../../shared/types/LessonProgress'
 import { TeachingPlanSchema, type TeachingPlan, type TeachingState, type TeachingOperation, type TeachingDraft, type TeachingOperationFrame, type SavedLesson } from '../../../shared/types/Teaching'
 import { BOARD_REFERENCE_LABEL_MAX_LENGTH, BoardReferenceSchema, type SavedBoardReference } from '../../../shared/types/BoardReference'
 import { AgentHelpers } from '../../AgentHelpers'
@@ -8,6 +10,7 @@ import { balancedTokens, writeEquationRow, prepareEquationRow, type PreparedEqua
 import { prepareMathShapes, applyMathMeasurements } from '../../math/prepareMathShapes'
 import type { LessonNarrator } from '../../../shared/types/Voice'
 import { clearLessonText, lessonOffset, visibleLabelBounds } from '../../teaching/placement'
+import { diagramReview } from '../../teaching/diagramReview'
 import { checkpointHistory } from '../../teaching/checkpoint'
 import { captureLessonBoard, createLessonReplay } from '../../teaching/lessonLibrary'
 import { BaseAgentManager } from './BaseAgentManager'
@@ -20,6 +23,9 @@ export class AgentTeachingManager extends BaseAgentManager {
 	private $review = atom<{ lessonId: string; stepIndex: number } | null>('lesson question context', null)
 	private deferredLibrary: { id: string; command: 'open' | 'replay' | 'resume' | 'ask'; stepId?: string } | null = null
 	private $draft = atom<TeachingDraft | null>('lesson preparation checkpoint', null)
+	// Streaming geometry never enters a checkpoint, saved lesson or chat history.
+	private $previewShapes = atom<FocusedGeoShape[]>('first draw preview', [])
+	private streamedSteps: TeachingPlan['steps'] = []
 	private $readAloud = atom('teaching read aloud', false)
 	private $narrator = atom<LessonNarrator | null>('lesson voice narrator', null)
 	private generation = 0
@@ -33,11 +39,12 @@ export class AgentTeachingManager extends BaseAgentManager {
 	getPanel() { return this.$panel.get() }
 	getViewedLessonId() { return this.$viewed.get() }
 	getReviewContext() { return this.$review.get() }
-	getLibrary() {
+	private $currentLibrary = computed('lesson records with current progress', () => {
 		const active = this.getState()
 		return this.$library.get().map((record) => active?.libraryId !== record.id ? record
 			: active.sourceLessonId ? { ...record, replayState: active } : { ...record, state: active })
-	}
+	})
+	getLibrary() { return this.$currentLibrary.get() }
 	openLibrary(panel: 'lessons' | 'transcript' = 'lessons', id?: string) {
 		this.$viewed.set(id ?? this.$viewed.get() ?? this.getState()?.libraryId ?? this.getLibrary()[0]?.id ?? null)
 		this.$panel.set(panel)
@@ -192,18 +199,53 @@ export class AgentTeachingManager extends BaseAgentManager {
 		else this.askAboutLesson(id, step)
 	}
 
+	getPreviewShapes() { return this.$previewShapes.get() }
+
+	receiveProgress(update: LessonProgress) {
+		const draft = this.getDraft()
+		if (!draft || draft.status !== 'preparing' || draft.id !== update.planId ||
+			update.stepOffset !== this.streamedSteps.length) return
+		if (update.steps.length) {
+			const steps = [...this.streamedSteps]
+			for (const candidate of update.steps) {
+				const parsed = TeachingPlanSchema.shape.steps.element.safeParse(candidate)
+				if (!parsed.success || steps.length >= 24 || steps.some(step => step.id === parsed.data.id)) break
+				steps.push(parsed.data)
+			}
+			this.streamedSteps = steps
+			this.$previewShapes.set([])
+			// A resumed turn must catch up before replacing a saved checkpoint.
+			if (steps.length > draft.steps.length) this.$draft.set({ ...draft, steps })
+			this.agent.voice.noteLessonProgress()
+			return
+		}
+		if (draft.waitForStart || draft.steps.length || this.agent.editor.getCurrentPageShapeIds().size) return
+		const shapes = [...this.getPreviewShapes()]
+		for (const candidate of update.shapes) {
+			if (shapes.length >= 100) break
+			const result = FocusedGeoShape.safeParse(candidate)
+			if (result.success && !shapes.some(shape => shape.shapeId === result.data.shapeId)) shapes.push(result.data)
+		}
+		if (shapes.length !== this.getPreviewShapes().length) this.$previewShapes.set(shapes)
+	}
+
 	captureDraft(raw: unknown) {
 		const head = TeachingPlanSchema.pick({ id: true, title: true, strategy: true }).safeParse(raw)
 		if (!head.success || !raw || typeof raw !== 'object' || !('steps' in raw) || !Array.isArray(raw.steps)) return
 		const previous = this.getDraft()
-		const available = Math.max(0, raw.steps.length - 1)
+		const available = raw.steps.length
+		if (available === 0) {
+			this.streamedSteps = []
+			this.$previewShapes.set([])
+		}
 		if (previous?.id === head.data.id && previous.steps.length >= available) {
 			if (previous.status !== 'preparing') this.$draft.set({ ...previous, status: 'preparing' })
 			return
 		}
+		// The parser emits only structurally closed steps. Validate the prefix
+		// before previewing it, even if it shares an ID with a paused draft.
 		const steps: TeachingPlan['steps'] = []
-		// The last array member may still be streaming, even if its prefix parses.
-		for (const candidate of raw.steps.slice(0, -1)) {
+		for (const candidate of raw.steps) {
 			const step = TeachingPlanSchema.shape.steps.element.safeParse(candidate)
 			if (!step.success) break
 			steps.push(step.data)
@@ -300,7 +342,7 @@ export class AgentTeachingManager extends BaseAgentManager {
 		const historyStart = last?.type === 'action' && !last.action.complete ? history.length - 1 : history.length
 		this.$state.set({ plan: parsed, libraryId, pageId: this.agent.editor.getCurrentPageId(),
 			offset: lessonOffset(this.agent.editor, parsed, helpers.offset), stepIndex: 0, operationIndex: 0,
-			status: waitForStart ? 'paused' : 'queued', phase: 'board', shapeIdMap: {}, createdShapeIds: [],
+			reviewAtEnd: waitForStart, status: waitForStart ? 'paused' : 'queued', phase: 'board', shapeIdMap: {}, createdShapeIds: [],
 			equations: {}, highlight: null, presentedSteps: [], ownedShapeIds: [], operationFrames: {}, explainedSteps: [],
 		})
 		this.$library.update((records) => [{ id: libraryId, createdAt: Date.now(), historyStart, state: this.getState()!, transcript: [] }, ...records])
@@ -309,6 +351,8 @@ export class AgentTeachingManager extends BaseAgentManager {
 	}
 
 	pause() {
+		this.$previewShapes.set([])
+		this.streamedSteps = []
 		if (this.agent.requests.getActiveRequest()?.lessonReview) this.agent.requests.getCancelFn()?.()
 		const draft = this.getDraft()
 		if (draft?.status === 'preparing') this.$draft.set({ ...draft, status: 'paused' })
@@ -330,7 +374,13 @@ export class AgentTeachingManager extends BaseAgentManager {
 	}
 
 	reset() { this.stop(); this.$library.set([]); this.$panel.set(null); this.$draft.set(null) }
-	override dispose() { this.stop(); super.dispose() }
+	override dispose() {
+		// Persistence already captured the lesson. Avoid cloning the board into
+		// a library that is being discarded when switching chats.
+		this.pause()
+		this.clearHighlight()
+		super.dispose()
+	}
 
 	setReadAloud(value: boolean) {
 		this.$readAloud.set(value)
@@ -512,6 +562,7 @@ export class AgentTeachingManager extends BaseAgentManager {
 					this.mutate(() => {
 						applyMathMeasurements(editor, measured)
 						const captions = addedIds.filter(id => ['text', 'math'].includes(editor.getShape(id)?.type ?? ''))
+						if (!captions.length) return
 						const occupied = visibleLabelBounds(editor, new Set(captions))
 						for (const id of captions) {
 							clearLessonText(editor, [id], occupied)
@@ -575,23 +626,20 @@ export class AgentTeachingManager extends BaseAgentManager {
 
 	private async reviewDiagram(step: TeachingPlan['steps'][number], generation: number) {
 		const state = this.getState()!
-		if (state.sourceLessonId || state.reviewedDiagramSteps?.includes(step.id)) return
 		const editor = this.agent.editor
-		const stepIds = step.operations.flatMap((_, index) => state.operationFrames?.[`${step.id}:${index}`]?.addedIds ?? [])
-			.filter(id => editor.getShape(id)?.opacity)
-		// Equation tokens move together during layout. Only diagram parts can be moved independently.
-		const ids = stepIds.map(id => id.slice(6)).filter(id => state.createdShapeIds.includes(id))
-		if (!ids.length) return
-		const bounds = editor.getShapesPageBounds(stepIds)?.expandBy(48)
+		const review = diagramReview(state, id => !!editor.getShape(id)?.opacity)
+		if (!review) return
+		const bounds = editor.getShapesPageBounds(review.shapeIds)?.expandBy(48)
 		if (!bounds) return
+		const subject = state.reviewAtEnd ? `completed lesson "${state.plan.title}"` : `lesson step "${step.intent}"`
 		await this.agent.prompt({
 			source: 'self', bounds, contextItems: [{ type: 'area', source: 'agent', bounds }],
-			lessonReview: { pageId: state.pageId, movableIds: ids },
-			agentMessages: [`Inspect the rendered diagram for the lesson step "${step.intent}". Check label overlap, legibility and visual relationships. Move only misplaced parts from this step: ${ids.join(', ')}. Preserve intentional nesting such as particles inside a vessel. Return an empty actions array if the drawing reads clearly.`],
+			lessonReview: { pageId: state.pageId, movableIds: review.movableIds },
+			agentMessages: [`Inspect the rendered diagram for the ${subject}. Check label overlap, legibility and visual relationships. Move only misplaced parts from this list: ${review.movableIds.join(', ')}. Preserve intentional nesting such as particles inside a vessel. Return an empty actions array if the drawing reads clearly.`],
 		})
 		if (generation !== this.generation) return
 		if (editor.getCurrentPageId() !== state.pageId) { this.pause(); return }
-		this.patch({ reviewedDiagramSteps: [...(state.reviewedDiagramSteps ?? []), step.id] })
+		this.patch({ reviewedDiagramSteps: review.reviewedSteps })
 		if (state.highlight) this.showHighlight(state.highlight)
 	}
 
@@ -616,21 +664,21 @@ export class AgentTeachingManager extends BaseAgentManager {
 		const editor = this.agent.editor
 		switch (operation.type) {
 			case 'draw': {
+				const created = new Set(state.createdShapeIds)
+				const util = this.agent.actions.getAgentActionUtil('create')
 				for (const rawShape of operation.shapes) {
 					if (rawShape._type === 'draw' || rawShape._type === 'unknown') throw new Error('Use supported diagram shapes in a teaching step.')
 					const mapped = helpers.shapeIdMap.get(rawShape.shapeId) ?? rawShape.shapeId
-					if (this.getState()!.createdShapeIds.includes(mapped) && editor.getShape(createShapeId(mapped))) continue
-					const util = this.agent.actions.getAgentActionUtil('create')
+					if (created.has(mapped) && editor.getShape(createShapeId(mapped))) continue
 					const action = util.sanitizeAction({ _type: 'create', intent: state.plan.title,
 						shape: structuredClone(rawShape), complete: true, time: 0 }, helpers)
 					if (!action || action._type !== 'create' || !action.complete) throw new Error('Could not prepare a diagram shape.')
 					util.applyAction(action, helpers)
-					const id = action.shape.shapeId
-					this.patch({ createdShapeIds: [...this.getState()!.createdShapeIds, id], shapeIdMap: Object.fromEntries(helpers.shapeIdMap) })
+					created.add(action.shape.shapeId)
 				}
 				const shapeIds = operation.shapes.map((shape) =>
 					createShapeId(helpers.shapeIdMap.get(shape.shapeId) ?? shape.shapeId))
-				this.patch({ highlight: { type: 'shapes', label: state.plan.title, pageId: state.pageId, shapeIds } })
+				this.patch({ createdShapeIds: [...created], highlight: { type: 'shapes', label: state.plan.title, pageId: state.pageId, shapeIds } })
 				break
 			}
 			case 'equation': {

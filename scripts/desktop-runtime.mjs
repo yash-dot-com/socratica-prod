@@ -7,6 +7,7 @@ import { homedir } from 'node:os'
 import { extname, join, resolve, sep } from 'node:path'
 import { createInterface } from 'node:readline'
 import { fileURLToPath } from 'node:url'
+import { createDesktopAntigravity } from './desktop-antigravity.mjs'
 import { createDesktopClaude } from './desktop-claude.mjs'
 import { createDesktopCodex } from './desktop-codex.mjs'
 import { createMcpServerStore, discoverMcpServers } from './desktop-discovery.mjs'
@@ -27,6 +28,7 @@ const settingsFile = 'providers.json'
 const tutorToken = randomBytes(32).toString('hex')
 const workerToken = randomBytes(32).toString('hex')
 const codex = createDesktopCodex(data)
+const antigravity = createDesktopAntigravity()
 const workers = new Set()
 
 async function startWorker(settings) {
@@ -72,7 +74,7 @@ async function startWorker(settings) {
 let settings = await readObject(join(data, settingsFile))
 const claude = createDesktopClaude(() => workerEnvironment(settings).ANTHROPIC_API_KEY)
 const cliConnections = createCliConnectionStore(data)
-const tutor = createDesktopTutorHandler(tutorToken, { codex, claude }, cliConnections)
+const tutor = createDesktopTutorHandler(tutorToken, { codex, claude, antigravity }, cliConnections)
 let worker
 let keyUpdates = Promise.resolve()
 async function switchWorker(next) {
@@ -95,8 +97,9 @@ const connections = createLocalConnections({
 	cliConnections,
 	codex,
 	claude,
+	antigravity,
 	getKeys: () => workerEnvironment(settings),
-	getServers: () => discoverMcpServers(data),
+	getServers: name => discoverMcpServers(data, { name }),
 	addServer: createMcpServerStore(data),
 	saveKey(provider, key) {
 		const update = keyUpdates.then(() => switchWorker(editKey(settings, provider, key)))
@@ -205,5 +208,5 @@ async function stop(code) {
 for (const signal of ['SIGTERM', 'SIGINT']) process.once(signal, () => void stop(0))
 process.stdin.once('end', () => void stop(0))
 process.stdin.resume()
-server.once('error', () => { console.error('Socratica could not bind its loopback port.'); void stop(1) })
+server.once('error', () => { console.error(`Socratica could not open port ${parentPort}. Close the other server or choose a different port.`); void stop(1) })
 server.listen(parentPort, host, () => console.log('ready'))

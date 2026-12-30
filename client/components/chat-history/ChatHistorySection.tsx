@@ -1,9 +1,10 @@
-import type { ReactNode } from 'react'
+import { memo, type ReactNode } from 'react'
 import type { ChatHistoryActionItem, ChatHistoryContinuationItem, ChatHistoryItem, ChatHistoryPromptItem, ChatHistoryWebSearchItem } from '../../../shared/types/ChatHistoryItem'
 import { ProgressText } from '../ai-elements/loading'
 import { MessageResponse, Sources } from '../ai-elements/sources'
 import { Bubble, BubbleContent } from '../ui/bubble'
 import { Message, MessageContent, MessageGroup } from '../ui/message'
+import { ChatHistoryGroupWithDiff, isDrawingStep } from './ChatHistoryGroupWithDiff'
 import { MessageContext } from './MessageContext'
 
 export interface ChatHistorySection {
@@ -12,7 +13,7 @@ export interface ChatHistorySection {
 	startIndex: number
 }
 
-export function ChatHistorySection({ section, loading, reviewing, planning, lesson }: {
+export const ChatHistorySection = memo(function ChatHistorySection({ section, loading, reviewing, planning, lesson }: {
 	section: ChatHistorySection
 	loading: boolean
 	reviewing: boolean
@@ -27,6 +28,7 @@ export function ChatHistorySection({ section, loading, reviewing, planning, less
 		if (item.type !== 'action' || item.action._type !== 'message' || !item.action.text) return []
 		return [item.action.text]
 	})
+	const drawings = section.items.filter((item): item is ChatHistoryActionItem => item.type === 'action' && isDrawingStep(item))
 	const hasResponse = messages.some(message => message.trim())
 	const hasPlan = section.items.some(item => item.type === 'action' && item.action._type === 'teach' && item.action.complete)
 	const waiting = loading && !hasResponse && !hasPlan
@@ -47,19 +49,24 @@ export function ChatHistorySection({ section, loading, reviewing, planning, less
 		</div>
 		<div className="chat-message-block">
 			{(result || (webSearch && !reviewing)) && result?.status !== 'complete' && <Sources result={result} pending={searching} />}
+			{!!drawings.length && <ChatHistoryGroupWithDiff items={drawings}
+				loading={loading && !reviewing && section.items.at(-1) === drawings.at(-1)} />}
 			{hasResponse && <Message>
 				<MessageContent className="tutor-message">
 					{messages.filter(message => message.trim()).map((message, index) => <MessageResponse key={index} sources={result?.status === 'complete' ? result.sources : undefined}>{message}</MessageResponse>)}
 				</MessageContent>
 			</Message>}
 			{result?.status === 'complete' && <Sources result={result} pending={false} />}
-			{(reviewing || (waiting && !searching && !planning)) && <div className="reply-progress" role="status">
+			{(reviewing || (waiting && !searching && !planning && !drawings.length)) && <div className="reply-progress" role="status">
 				<ProgressText>{reviewing ? 'Reviewing the board…' : progress}</ProgressText>
 			</div>}
 			{lesson}
 		</div>
 	</MessageGroup>
-}
+}, (prev, next) => prev.loading === next.loading && prev.reviewing === next.reviewing &&
+	prev.planning === next.planning && prev.lesson === next.lesson &&
+	prev.section.prompt === next.section.prompt && prev.section.items.length === next.section.items.length &&
+	prev.section.items.every((item, index) => item === next.section.items[index]))
 
 export function getAgentHistorySections(items: ChatHistoryItem[]): ChatHistorySection[] {
 	const sections: ChatHistorySection[] = []

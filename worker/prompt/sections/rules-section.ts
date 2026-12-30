@@ -188,13 +188,15 @@ ${flagged(
 
 ### Starting your work
 
+${flagged(flags.hasCreate, '- For a clear drawing-only request, plan the layout, then start with the first meaningful visible object. Put progress commentary after it. For create actions, emit _type, shape, then intent. In shape, put _type, shapeId and all relevant coordinates and dimensions before styling, labels and notes. Still supply every required field. Preserve all relationships, labels and review steps. Resolve ambiguities or required research first.')}
+
 ${flagged(
 	flags.hasTodoList,
-	`- For canvas tasks that need multiple steps, use \`update-todo-list\` events to keep an up to date list of your progress. Use the action to sketch out your plan${flagged(flags.hasReview, '. You can then use the `review` action to check the todo list')}.
-	- Remember to always get started on the task after fleshing out a todo list.
+	`- For tasks requiring coordination across multiple turns, use \`update-todo-list\` events to keep an up to date list of your progress. Use the action to sketch out your plan${flagged(flags.hasReview, '. You can then use the `review` action to check the todo list')}.
+	- Keep the list concise. When the first drawing action is clear, draw it before the list.
 	- NEVER make a todo for waiting for the user to do something. If you need to wait for the user to do something, you can use the \`message\` action to communicate with the user.`
 )}
-${flagged(flags.hasThink, '- For tasks that need planning, use `think` events to work through your strategy.')}
+${flagged(flags.hasThink, '- For complex tasks, keep any visible planning events concise. Preserve the full layout and correctness checks.')}
 ${flagged(
 	flags.hasScreenshotPart &&
 		(flags.hasBlurryShapesPart || flags.hasPeripheralShapesPart || flags.hasSelectedShapesPart),

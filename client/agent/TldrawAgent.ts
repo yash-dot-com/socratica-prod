@@ -2,6 +2,7 @@ import { Editor, RecordsDiff, reverseRecordsDiff, structuredClone, TLRecord } fr
 import { convertTldrawShapeToFocusedShape } from '../../shared/format/convertTldrawShapeToFocusedShape'
 import { AgentModelName } from '../../shared/models'
 import { AgentAction } from '../../shared/types/AgentAction'
+import type { LessonProgress } from '../../shared/types/LessonProgress'
 import { AgentInput } from '../../shared/types/AgentInput'
 import { AgentPrompt, BaseAgentPrompt } from '../../shared/types/AgentPrompt'
 import { AgentRequest } from '../../shared/types/AgentRequest'
@@ -18,6 +19,7 @@ import { AgentActionManager } from './managers/AgentActionManager'
 import { AgentChatManager } from './managers/AgentChatManager'
 import { AgentChatOriginManager } from './managers/AgentChatOriginManager'
 import { AgentContextManager } from './managers/AgentContextManager'
+import { AgentDrawingManager } from './managers/AgentDrawingManager'
 import { AgentDebugFlags, AgentDebugManager } from './managers/AgentDebugManager'
 import { AgentLintManager } from './managers/AgentLintManager'
 import { AgentModelNameManager } from './managers/AgentModelNameManager'
@@ -94,6 +96,7 @@ export class TldrawAgent {
 
 	/** The lint manager associated with this agent. */
 	lints: AgentLintManager
+	drawing: AgentDrawingManager
 
 	/** The mode manager associated with this agent. */
 	mode: AgentModeManager
@@ -147,6 +150,7 @@ export class TldrawAgent {
 		this.context = new AgentContextManager(this)
 		this.debug = new AgentDebugManager(this)
 		this.lints = new AgentLintManager(this)
+		this.drawing = new AgentDrawingManager(this)
 		this.modelName = new AgentModelNameManager(this)
 		this.requests = new AgentRequestManager(this)
 		this.todos = new AgentTodoManager(this)
@@ -293,7 +297,9 @@ export class TldrawAgent {
 			if (this.editor.isDisposed) throw new DOMException('Editor closed.', 'AbortError')
 			const util = promptPartUtils[promptPartType]
 			if (!util) throw new Error(`Prompt part util not found for part type: ${promptPartType}`)
-			const part = await util.getPart(structuredClone(request), helpers)
+			// Only viewport and context helpers transform coordinates. Avoid cloning
+			// all selected shapes and attachments for every prompt part.
+			const part = await util.getPart({ ...request, bounds: { ...request.bounds } }, helpers)
 			if (!part) continue
 			transformedParts.push(part)
 		}
@@ -341,7 +347,11 @@ export class TldrawAgent {
 		this.requests.setIsPrompting(true)
 
 		const request = this.requests.getFullRequestFromInput(input)
-		if (request.source === 'user') this.teaching.pause()
+		if (request.source === 'user') {
+			this.teaching.pause()
+			if (request.planLesson) this.drawing.reset()
+			else this.drawing.begin()
+		}
 		const voiceTurn = !request.lessonReview && this.voice.getState().active
 			? (request.source === 'user' ? this.voice.beginAgentTurn((request.userMessages.length ? request.userMessages : request.agentMessages).join('\n')) : this.voice.getTurnVersion()) : null
 		const startingNode = this.mode.getCurrentModeNode()
@@ -382,6 +392,7 @@ export class TldrawAgent {
 					`Agent is not allowed to become inactive during the active mode: ${eventualModeType}`
 				)
 			}
+			this.drawing.finish()
 			this.requests.setIsPrompting(false)
 			this.requests.setCancelFn(null)
 			if (!request.lessonReview && (voiceTurn === null || await this.voice.finishReply(voiceTurn))) this.teaching.onRequestEnd()
@@ -554,6 +565,7 @@ export class TldrawAgent {
 	 * Cancel the agent's current prompt, if one is active.
 	 */
 	cancel() {
+		this.drawing.reset()
 		if (this.voice.getState().active) this.voice.supersedeRequest()
 		this.teaching.pause()
 		const activeRequest = this.requests.getActiveRequest()
@@ -639,6 +651,11 @@ export class TldrawAgent {
 		const requestPromise = (async () => {
 			let incompleteDiff: RecordsDiff<TLRecord> | null = null
 			const actionPromises: Promise<void>[] = []
+			const revertPreview = () => {
+				if (!incompleteDiff) return
+				editor.store.applyDiff(reverseRecordsDiff(incompleteDiff))
+				incompleteDiff = null
+			}
 			try {
 				const prompt = await this.preparePrompt(request, helpers)
 				const availableActions = prompt.mode?.actionTypes ?? modeDefinition.actions
@@ -662,9 +679,13 @@ export class TldrawAgent {
 						lastYield = performance.now()
 						if (cancelled) break
 					}
+					if ('type' in action && action.type === 'lesson-progress') {
+						if (!request.lessonReview && availableActions.includes('teach')) this.teaching.receiveProgress(action)
+						continue
+					}
 					// Preview partial JSON at most ~30fps; every complete action still runs in order.
 					if (!action.complete) {
-						if (performance.now() - lastPartial < 32) continue
+						if (action._type !== 'teach' && performance.now() - lastPartial < 32) continue
 						lastPartial = performance.now()
 					}
 
@@ -687,13 +708,7 @@ export class TldrawAgent {
 
 								// If there was a diff from an incomplete action, revert it so that we can reapply the action
 								// This must happen BEFORE sanitize so we're working with clean state
-								if (incompleteDiff) {
-									const inversePrevDiff = reverseRecordsDiff(incompleteDiff)
-									editor.store.applyDiff(inversePrevDiff)
-									// Track the inverse diff to update created shapes tracking
-									this.lints.trackShapesFromDiff(inversePrevDiff)
-									incompleteDiff = null
-								}
+								revertPreview()
 
 								// Sanitize the agent's action
 								const transformedAction = actionUtil.sanitizeAction(action, helpers)
@@ -708,12 +723,11 @@ export class TldrawAgent {
 									actionPromises.push(promise)
 								}
 
-								// Track shapes from diff for both complete and incomplete actions
-								this.lints.trackShapesFromDiff(diff)
-
-								// If the action is incomplete, save the diff so that we can revert it in the future
+								// Only committed edits participate in lint checks and
+								// unlocking on mode exit. A cancelled preview stays reversible.
 								if (transformedAction.complete) {
-									// Log completed action if debug logging is enabled
+									this.lints.trackShapesFromDiff(diff)
+									this.drawing.changed(diff)
 									this.debug.logCompletedAction(transformedAction)
 								} else {
 									incompleteDiff = diff
@@ -734,6 +748,19 @@ export class TldrawAgent {
 					return
 				}
 				throw e
+			} finally {
+				// A cancelled stream has no next action to remove its locked
+				// preview. Never rewind a record the user has since changed.
+				const pending = incompleteDiff as RecordsDiff<TLRecord> | null
+				if (pending && !editor.isDisposed && Object.keys(pending.added).length &&
+					!Object.keys(pending.updated).length && !Object.keys(pending.removed).length &&
+					Object.values(pending.added).every(record => editor.store.get(record.id) === record)) {
+					this.setIsActingOnEditor(true)
+					try {
+						editor.run(revertPreview, { ignoreShapeLock: true, history: 'ignore' })
+						this.chat.update(items => items.filter(item => item.type !== 'action' || item.diff !== pending))
+					} finally { this.setIsActingOnEditor(false) }
+				}
 			}
 		})()
 
@@ -757,12 +784,14 @@ export class TldrawAgent {
 	}: {
 		prompt: BaseAgentPrompt
 		signal: AbortSignal
-	}): AsyncGenerator<Streaming<AgentAction> | ChatHistoryWebSearchItem> {
+	}): AsyncGenerator<Streaming<AgentAction> | ChatHistoryWebSearchItem | LessonProgress> {
 		const res = await fetch('/stream', {
 			method: 'POST',
 			body: JSON.stringify(prompt),
 			headers: {
 				'Content-Type': 'application/json',
+				'X-Socratica-Lesson': this.requests.getActiveRequest()?.planLesson ||
+					this.editor.getCurrentPageShapeIds().size ? 'steps' : 'delta',
 			},
 			signal,
 		})
@@ -796,7 +825,7 @@ export class TldrawAgent {
 								throw new Error(data.error)
 							}
 
-							yield data as Streaming<AgentAction> | ChatHistoryWebSearchItem
+							yield data as Streaming<AgentAction> | ChatHistoryWebSearchItem | LessonProgress
 						} catch (err: any) {
 							throw new Error(err.message)
 						}

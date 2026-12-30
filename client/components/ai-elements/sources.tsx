@@ -1,3 +1,4 @@
+import { memo } from 'react'
 import { ArrowUpRight01Icon, GlobalIcon } from '@hugeicons/core-free-icons'
 import { HugeiconsIcon } from '@hugeicons/react'
 import Markdown from 'react-markdown'
@@ -47,7 +48,7 @@ function InlineCitation({ source }: { source: WebSearchSource }) {
 	</HoverCard>
 }
 
-export function MessageResponse({ children, sources }: { children: string; sources?: WebSearchSource[] }) {
+export const MessageResponse = memo(function MessageResponse({ children, sources }: { children: string; sources?: WebSearchSource[] }) {
 	return <div className="chat-text-body agent-action-description">
 		<Markdown remarkPlugins={[remarkTutorTables]} components={{
 			table: ({ children }) => <div className="tutor-table-scroll" role="region" aria-label="Table in tutor response" tabIndex={0}>
@@ -63,4 +64,4 @@ export function MessageResponse({ children, sources }: { children: string; sourc
 			},
 		}}>{children}</Markdown>
 	</div>
-}
+})

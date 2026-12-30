@@ -96,7 +96,7 @@ export const CreateActionUtil = registerActionUtil(
 	}
 )
 
-function getDefaultShape(shapeType: FocusedShape['_type'], complete: boolean): Partial<TLShape> {
+export function getDefaultShape(shapeType: FocusedShape['_type'], complete: boolean): Partial<TLShape> {
 	const isGeo = shapeType in FOCUSED_TO_GEO_TYPES
 	const defaultShape = isGeo
 		? SHAPE_DEFAULTS.geo

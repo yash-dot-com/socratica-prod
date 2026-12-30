@@ -56,6 +56,7 @@ export interface TeachingState {
 	equations: Record<string, TeachingEquation>
 	highlight: SavedBoardReference | null
 	presentedSteps: string[]
+	reviewAtEnd?: boolean
 	reviewedDiagramSteps?: string[]
 	error?: string
 	ownedShapeIds?: TLShapeId[]

@@ -8,7 +8,7 @@ const SETTINGS = new URL('../.socratica-mcp.json', import.meta.url)
 const KEYS = new URL('../.dev.vars', import.meta.url)
 const serverError = 'Could not read the MCP configuration. Check that the configuration file contains valid JSON, then refresh servers.'
 export const desktopDevOrigin = 'http://' + HOST
-export function localConnections({ codex, claude, tutor, cliConnections } = {}) {
+export function localConnections({ codex, claude, antigravity, tutor, cliConnections } = {}) {
 	const middleware = createLocalConnections({
 		origin: desktopDevOrigin,
 		getKeys: readDevKeys,
@@ -16,6 +16,7 @@ export function localConnections({ codex, claude, tutor, cliConnections } = {}) 
 		getServers: readServers,
 		codex,
 		claude,
+		antigravity,
 	})
 	return {
 		name: 'socratica-local-connections',
@@ -37,7 +38,7 @@ export function localConnections({ codex, claude, tutor, cliConnections } = {}) 
 
 export async function readDevKeys() { return parseEnv(await readOptional(KEYS)) }
 
-export function createLocalConnections({ origin, getKeys, getServers, saveKey, addServer, codex, claude, cliConnections }) {
+export function createLocalConnections({ origin, getKeys, getServers, saveKey, addServer, codex, claude, antigravity, cliConnections }) {
 	const host = new URL(origin).host
 	let running = false
 	return async (req, res, next) => {
@@ -54,16 +55,17 @@ export function createLocalConnections({ origin, getKeys, getServers, saveKey, a
 		if (req.method === 'GET' && ['/api/local-connections/status', '/api/local-connections/status?quick=1'].includes(req.url)) {
 			try {
 				const quick = req.url.endsWith('?quick=1')
-				const [servers, hasCodex, hasClaude, vars, cliStatus] = await Promise.all([
+				const [servers, hasCodex, hasClaude, hasAntigravity, vars, cliStatus] = await Promise.all([
 					quick ? {} : Promise.resolve().then(getServers).catch(() => null),
-					codex?.installed(), claude?.installed(), getKeys(), cliConnections?.read(),
+					codex?.installed(), claude?.installed(), antigravity?.installed(), getKeys(), cliConnections?.read(),
 				])
 				const speech = { sarvam: !!vars.SARVAM_API_KEY, gnani: !!vars.GNANI_API_KEY }
 				const selectedSpeech = new Set([vars.VOICE_STT_PROVIDER ?? 'sarvam', vars.VOICE_TTS_PROVIDER ?? 'sarvam'])
 				const missingSpeech = [...selectedSpeech].filter((provider) => (provider === 'sarvam' || provider === 'gnani') && !speech[provider])
 				reply(200, { servers: Object.keys(servers ?? {}), serverError: servers === null ? serverError : undefined,
 					cliConnections: cliStatus, canSaveKeys: !!saveKey, canAddServers: !!addServer,
-					localTutors: { codex: !!codex, claude: !!claude, hasCodex: !!hasCodex, hasClaude: !!hasClaude },
+					localTutors: { codex: !!codex, claude: !!claude, hasCodex: !!hasCodex, hasClaude: !!hasClaude,
+						...(antigravity && { antigravity: true, hasAntigravity: !!hasAntigravity }) },
 					providers: { anthropic: !!vars.ANTHROPIC_API_KEY, google: !!vars.GOOGLE_API_KEY, openai: !!vars.OPENAI_API_KEY },
 					speech, missingSpeech })
 			} catch { reply(422, { error: 'Socratica could not read its local connection settings.' }) }
@@ -72,6 +74,19 @@ export function createLocalConnections({ origin, getKeys, getServers, saveKey, a
 		if (codex && req.method === 'GET' && req.url === '/api/local-connections/codex') {
 			try { reply(200, await codex.account()) }
 			catch (cause) { reply(422, { error: cause instanceof Error ? cause.message : 'Could not open Codex.' }) }
+			return
+		}
+		if (codex && cliConnections && req.url === '/api/local-connections/codex/models' &&
+			(req.method === 'GET' || (req.method === 'POST' && req.headers.origin === origin))) {
+			try {
+				if ((await cliConnections.read()).codex === false) return reply(403, { error: 'Connect Codex first.' })
+				if (req.method === 'GET') return reply(200, await codex.models())
+				const { model } = await readRequest(req)
+				if (model !== null && !(await codex.models()).some(item => item.id === model)) {
+					return reply(422, { error: 'Choose an available Codex model.' })
+				}
+				reply(200, await cliConnections.setCodexModel(model))
+			} catch { reply(422, { error: 'Could not update Codex models. Check your Codex connection and try again.' }) }
 			return
 		}
 		if (codex && req.method === 'POST' && req.url === '/api/local-connections/codex/sign-in' && req.headers.origin === origin) {
@@ -111,8 +126,9 @@ export function createLocalConnections({ origin, getKeys, getServers, saveKey, a
 		res.on('close', () => controller.abort())
 		try {
 			const body = await readRequest(req)
-			const servers = await Promise.resolve().then(getServers).catch(() => { throw new Error(serverError) })
-			const server = typeof body.server === 'string' && Object.hasOwn(servers, body.server) && servers[body.server]
+			if (typeof body.server !== 'string' || !body.server) throw new Error('Choose a configured MCP server.')
+			const servers = await Promise.resolve().then(() => getServers(body.server)).catch(() => { throw new Error(serverError) })
+			const server = Object.hasOwn(servers, body.server) && servers[body.server]
 			if (!server) throw new Error('Choose a configured MCP server.')
 			if (body.action === 'list') {
 				const result = await runLocalMcp(server, 'tools/list', {}, controller.signal)
@@ -128,9 +144,10 @@ export function createLocalConnections({ origin, getKeys, getServers, saveKey, a
 	}
 }
 
-async function readServers() {
+async function readServers(selected) {
 	const [settings, paths] = await Promise.all([readObject(SETTINGS), desktopSearchPath()])
-	const entries = await Promise.all(mcpEntries(settings).map(async ([name, config]) => [name, await normalizeMcpServer(config, paths)]))
+	const targets = mcpEntries(settings).filter(([name]) => selected === undefined || name === selected)
+	const entries = await Promise.all(targets.map(async ([name, config]) => [name, await normalizeMcpServer(config, paths)]))
 	return Object.fromEntries(entries.filter(([, server]) => server))
 }
 

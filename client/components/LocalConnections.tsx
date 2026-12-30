@@ -1,3 +1,11 @@
+import { Switch } from '@base-ui/react/switch'
+import { LANGUAGES, useValue } from 'tldraw'
+import { APPROACHES, DEFAULT_STUDY_PREFERENCES, DIAGRAM_STYLES, LEVELS, type StudyPreferences } from '../../shared/types/StudyPreferences'
+import { VOICE_LANGUAGES, type VoiceLanguage } from '../../shared/types/Voice'
+import { useAgent } from '../agent/TldrawAgentAppProvider'
+import { readAppearance, saveAppearance } from '../appearance'
+import { readStudyPreferences, saveStudyPreferences } from '../notebooks/studyPreferences'
+import { NativeSelect, NativeSelectOption } from './ui/native-select'
 import { useCallback, useEffect, useId, useRef, useState, type ReactNode } from 'react'
 import { getAgentModelDefinition, isLocalTutor, type AgentModelName } from '../../shared/models'
 import { Button } from './ui/button'
@@ -21,8 +29,8 @@ interface Connections {
 	missingSpeech?: ('sarvam' | 'gnani')[]
 	canSaveKeys: boolean
 	canAddServers: boolean
-	cliConnections?: Partial<Record<'codex' | 'claude', boolean>>
-	localTutors: { codex: boolean; claude: boolean; hasCodex: boolean; hasClaude: boolean }
+	cliConnections?: Partial<Record<'codex' | 'claude' | 'antigravity', boolean>> & { codexModel?: string | null }
+	localTutors: { codex: boolean; claude: boolean; hasCodex: boolean; hasClaude: boolean; antigravity?: boolean; hasAntigravity?: boolean }
 }
 
 const providers = {
@@ -34,10 +42,12 @@ const providers = {
 }
 type Provider = keyof typeof providers
 export type ConnectionSetup = TutorConnectionView | 'select-codex' | 'sarvam' | 'gnani' | 'mcp'
-export type TutorConnectionView = 'codex' | 'claude-code' | 'tutor-api'
+export type TutorConnectionView = 'codex' | 'claude-code' | 'antigravity' | 'tutor-api'
 export const tutorModels = { openai: 'gpt-5.6-sol', anthropic: 'claude-sonnet-5', google: 'gemini-3.8-flash' } satisfies Record<string, AgentModelName>
-const areas = { codex: 'Codex CLI', 'claude-code': 'Claude Code', 'tutor-api': 'API keys', voice: 'Voice', mcp: 'MCP tools' } as const
+const preferences = { general: 'General', board: 'Whiteboard' } as const
+const areas = { ...preferences, codex: 'Codex CLI', 'claude-code': 'Claude Code', antigravity: 'Antigravity', 'tutor-api': 'API keys', voice: 'Voice', mcp: 'MCP tools' } as const
 type Area = keyof typeof areas
+const categories = Object.keys(import.meta.env.MODE === 'desktop' ? areas : preferences) as Area[]
 type LocalTool = { name: string; description?: string; inputSchema?: { properties?: Record<string, unknown>; required?: string[] } }
 
 const note = 'text-sm leading-5 text-muted-foreground'
@@ -58,6 +68,7 @@ async function callLocal<T>(path: string, body: object | undefined, signal: Abor
 	return data
 }
 
+export const getCodexAccount = (signal: AbortSignal) => callLocal<{ signedIn: boolean }>('codex', undefined, signal)
 export const getConnectionStatus = (signal: AbortSignal, quick = false) => callLocal<Connections>(quick ? 'status?quick=1' : 'status', undefined, signal)
 
 function message(cause: unknown, fallback: string) {
@@ -116,20 +127,112 @@ function ConnectionSection({ title, help, children }: { title: string; help?: Re
 	</section>
 }
 
+function GeneralSettings() {
+	const agent = useAgent()
+	const [appearance, setAppearance] = useState(readAppearance)
+	const [study, setStudy] = useState(() => readStudyPreferences() ?? DEFAULT_STUDY_PREFERENCES)
+	const [error, setError] = useState('')
+	const language = useValue('spoken language', () => agent.voice.getState().language, [agent])
+	const talking = useValue('in voice session', () => agent.voice.getState().active, [agent])
+
+	function save(change: () => void) {
+		try {
+			change()
+			setError('')
+		} catch {
+			setError('Couldn’t save this setting. Check your browser storage and try again.')
+		}
+	}
+
+	function studyChoice<K extends keyof StudyPreferences>(key: K, title: string,
+		options: readonly { id: StudyPreferences[K]; label: string }[]) {
+		return <ConnectionChoice title={title} value={study[key]} disabled={false}
+			options={options.map(option => option.id)} optionLabel={id => options.find(option => option.id === id)?.label ?? id}
+			onChange={id => save(() => {
+				const next = { ...study, [key]: id }
+				saveStudyPreferences(next)
+				setStudy(next)
+			})} />
+	}
+
+	return <>
+		<ConnectionChoice title="Appearance" value={appearance} options={['dark', 'light'] as const}
+			optionLabel={mode => mode === 'dark' ? 'Dark' : 'Light'} disabled={false}
+			onChange={mode => save(() => { saveAppearance(mode); setAppearance(mode) })} />
+		<ConnectionSection title="Learning preferences">
+			{studyChoice('level', 'Learning level', LEVELS)}
+			{studyChoice('approach', 'Explanation style', [{ id: 'flexible', label: 'Adapt to the question' }, ...APPROACHES])}
+			{studyChoice('diagrams', 'Diagram style', DIAGRAM_STYLES)}
+		</ConnectionSection>
+		<ConnectionChoice title="Spoken language" value={language} disabled={talking}
+			options={Object.keys(VOICE_LANGUAGES) as VoiceLanguage[]} optionLabel={code => VOICE_LANGUAGES[code]}
+			onChange={code => agent.voice.setLanguage(code)} />
+		{talking && <p className={note}>End the voice session to change its language.</p>}
+		{error && <p role="alert" className="text-destructive">{error}</p>}
+	</>
+}
+
+function BoardToggle({ title, checked, onChange }: {
+	title: string; checked: boolean; onChange(value: boolean): void
+}) {
+	return <label className="board-toggle">
+		{title}
+		<Switch.Root checked={checked} onCheckedChange={onChange} aria-label={title}><Switch.Thumb /></Switch.Root>
+	</label>
+}
+
+function BoardSettings() {
+	const { editor } = useAgent()
+	const { user } = editor
+	const board = useValue('board preferences', () => editor.getInstanceState(), [editor])
+	const prefs = useValue('drawing preferences', () => user.getUserPreferences(), [user])
+	const paste = useValue('paste at cursor', () => user.getIsPasteAtCursorMode(), [user])
+	const edge = useValue('edge scrolling', () => user.getEdgeScrollSpeed() > 0, [user])
+	return <>
+		<ConnectionSection title="Drawing">
+			<BoardToggle title="Show grid" checked={board.isGridMode} onChange={isGridMode => editor.updateInstanceState({ isGridMode })} />
+			<BoardToggle title="Snap to shapes" checked={prefs.isSnapMode} onChange={isSnapMode => user.updateUserPreferences({ isSnapMode })} />
+			<BoardToggle title="Keep tool selected" checked={board.isToolLocked} onChange={isToolLocked => editor.updateInstanceState({ isToolLocked })} />
+			<BoardToggle title="Select on wrap" checked={prefs.isWrapMode} onChange={isWrapMode => user.updateUserPreferences({ isWrapMode })} />
+			<BoardToggle title="Dynamic size" checked={prefs.isDynamicResizeMode} onChange={isDynamicSizeMode => user.updateUserPreferences({ isDynamicSizeMode })} />
+			<BoardToggle title="Paste at cursor" checked={paste} onChange={isPasteAtCursorMode => user.updateUserPreferences({ isPasteAtCursorMode })} />
+		</ConnectionSection>
+		<ConnectionSection title="Navigation">
+			<ConnectionChoice title="Input device" value={prefs.inputMode ?? 'auto'} options={['auto', 'mouse', 'trackpad'] as const}
+				optionLabel={mode => ({ auto: 'Automatic', trackpad: 'Trackpad', mouse: 'Mouse' })[mode]}
+				disabled={false} onChange={mode => user.updateUserPreferences({ inputMode: mode === 'auto' ? null : mode })} />
+			<BoardToggle title="Scroll at edges" checked={edge} onChange={enabled => user.updateUserPreferences({ edgeScrollSpeed: enabled ? 1 : 0 })} />
+			<BoardToggle title="Invert zoom" checked={prefs.isZoomDirectionInverted} onChange={isZoomDirectionInverted => user.updateUserPreferences({ isZoomDirectionInverted })} />
+			<BoardToggle title="Focus mode" checked={board.isFocusMode} onChange={isFocusMode => editor.updateInstanceState({ isFocusMode })} />
+		</ConnectionSection>
+		<ConnectionSection title="Accessibility">
+			<ConnectionChoice title="Whiteboard language" value={prefs.locale} options={LANGUAGES.map(item => item.locale)}
+				optionLabel={locale => LANGUAGES.find(item => item.locale === locale)?.label ?? locale}
+				disabled={false} onChange={locale => user.updateUserPreferences({ locale })} />
+			<BoardToggle title="Reduce motion" checked={prefs.animationSpeed === 0} onChange={reduce => user.updateUserPreferences({ animationSpeed: reduce ? 0 : 1 })} />
+			<BoardToggle title="Keyboard shortcuts" checked={prefs.areKeyboardShortcutsEnabled} onChange={areKeyboardShortcutsEnabled => user.updateUserPreferences({ areKeyboardShortcutsEnabled })} />
+			<BoardToggle title="Enhanced accessibility" checked={prefs.enhancedA11yMode} onChange={enhancedA11yMode => user.updateUserPreferences({ enhancedA11yMode })} />
+		</ConnectionSection>
+		<BoardToggle title="Debug mode" checked={board.isDebugMode} onChange={isDebugMode => editor.updateInstanceState({ isDebugMode })} />
+	</>
+}
+
 export interface LocalToolResult { label: string; text: string }
 
 type ConnectionProps = {
 	onUseResult(result: LocalToolResult): void
 	onStatusChange?(status: Connections): void
-	setup: ConnectionSetup
+	setup: ConnectionSetup | 'general'
 	model: AgentModelName
 	onUseModel(model: AgentModelName): void
 	onClose(): void
-	returnFocus: React.RefObject<HTMLTextAreaElement | null>
+	returnFocus?: React.RefObject<HTMLTextAreaElement | null>
 }
 
 export function LocalConnections({ onUseResult, onStatusChange, setup, model, onUseModel, onClose, returnFocus }: ConnectionProps) {
 	const [area, setArea] = useState<Area>(setup === 'select-codex' ? 'codex' : setup === 'sarvam' || setup === 'gnani' ? 'voice' : setup)
+	const scanServers = area === 'mcp'
+	const local = area !== 'general' && area !== 'board'
 	const [settings, setSettings] = useState<Connections>()
 	const [error, setError] = useState('')
 	const [checking, setChecking] = useState(true)
@@ -142,26 +245,26 @@ export function LocalConnections({ onUseResult, onStatusChange, setup, model, on
 		statusCallback.current?.(next)
 	}, [])
 
-	const refresh = useCallback(async (quick = area !== 'mcp') => {
+	const refresh = useCallback(async () => {
 		pending.current?.abort()
 		const controller = new AbortController()
 		pending.current = controller
 		setChecking(true)
 		setError('')
 		try {
-			const next = await getConnectionStatus(controller.signal, quick)
+			const next = await getConnectionStatus(controller.signal, !scanServers)
 			if (!controller.signal.aborted) updateStatus(next)
 		} catch (cause) {
 			if (!controller.signal.aborted) setError(message(cause, 'Could not check connections.'))
 		} finally {
 			if (!controller.signal.aborted) setChecking(false)
 		}
-	}, [area, updateStatus])
+	}, [scanServers, updateStatus])
 
 	useEffect(() => {
-		void refresh()
+		if (local) void refresh()
 		return () => pending.current?.abort()
-	}, [refresh])
+	}, [local, refresh])
 
 	const serversSaved = (name: string) => {
 		setSettings(previous => previous && ({ ...previous, servers: [...new Set([...previous.servers, name])] }))
@@ -170,21 +273,28 @@ export function LocalConnections({ onUseResult, onStatusChange, setup, model, on
 
 	return <Dialog open onOpenChange={open => { if (!open) onClose() }}>
 		<DialogContent className="app-ui connections-dialog" finalFocus={returnFocus}>
-			<DialogTitle>Local connections</DialogTitle>
+			<div className="settings-heading">
+				<DialogTitle>Settings</DialogTitle>
+				<NativeSelect aria-label="Settings category" value={area} onChange={event => setArea(event.target.value as Area)}>
+					{categories.map(id => <NativeSelectOption key={id} value={id}>{areas[id]}</NativeSelectOption>)}
+				</NativeSelect>
+			</div>
 			<Tabs orientation="vertical" value={area} onValueChange={(value) => setArea(value as Area)}>
-				<TabsList aria-label="Connection areas">
-					{(Object.keys(areas) as Area[]).map(id => <TabsTrigger key={id} value={id}>{areas[id]}</TabsTrigger>)}
+				<TabsList aria-label="Settings categories">
+					{categories.map(id => <TabsTrigger key={id} value={id}>{areas[id]}</TabsTrigger>)}
 				</TabsList>
-				<div className="connection-settings-pane">
-					{checking && !settings && <p className={note} role="status">Checking local connections…</p>}
-					{error && <div className={actions}>
+				<div className="connection-settings-pane" key={area}>
+					{area === 'general' && <TabsContent value="general"><GeneralSettings /></TabsContent>}
+					{area === 'board' && <TabsContent value="board"><BoardSettings /></TabsContent>}
+					{local && checking && !settings && <p className={note} role="status">Checking local connections…</p>}
+					{local && error && <div className={actions}>
 						<p className="text-sm text-destructive" role="alert">{error}</p>
 						<Button type="button" size="sm" variant="outline" onClick={() => void refresh()}>Try again</Button>
 					</div>}
-					{settings && <>
+					{local && settings && <>
 						{area !== 'voice' && area !== 'mcp' && <TabsContent key={area} value={area}>
 							<TutorConnection settings={settings} model={model} view={area} onUseModel={onUseModel}
-								onChange={updateStatus} checking={checking} refresh={settingsTools.refresh} selectCodexOnSignIn={setup === 'select-codex'} />
+								onChange={updateStatus} checking={checking} refresh={settingsTools.refresh} choosingCodex={setup === 'select-codex'} />
 						</TabsContent>}
 						<TabsContent value="voice">
 							<ConnectionSection title="Voice providers">
@@ -220,24 +330,23 @@ export function TutorConnectionLoading({ message }: { message: string }) {
 	</div>
 }
 
-export function TutorConnection({ settings, model, view, onUseModel, onChange, checking, refresh, selectCodexOnSignIn = true, enableApiSelection }: {
+export function TutorConnection({ settings, model, view, onUseModel, onChange, checking, refresh, choosingCodex = false, enableApiSelection }: {
 	settings: Connections; model: AgentModelName; view: TutorConnectionView; onUseModel(model: AgentModelName): void
-	onChange(status: Connections): void; checking: boolean; refresh(): void; selectCodexOnSignIn?: boolean; enableApiSelection?: boolean
+	onChange(status: Connections): void; checking: boolean; refresh(): void; choosingCodex?: boolean; enableApiSelection?: boolean
 }) {
-	const cli = view === 'codex' ? 'codex' : 'claude'
-	const cliModel = cli === 'codex' ? 'codex-cli' : 'claude-code-cli'
+	const cli = view === 'antigravity' ? 'antigravity' : view === 'codex' ? 'codex' : 'claude'
+	const cliModel = cli === 'antigravity' ? 'antigravity-cli' : cli === 'codex' ? 'codex-cli' : 'claude-code-cli'
 	const saved = settings.cliConnections?.[cli]
-	const connected = saved !== false
+	const connected = cli === 'antigravity' ? saved === true : saved !== false
 	const [changing, setChanging] = useState(false)
 	const [error, setError] = useState('')
-	const useCodex = useCallback(() => onUseModel('codex-cli'), [onUseModel])
-	async function setConnected(value: boolean) {
+	async function saveConnection(path: 'cli' | 'codex/models', body: object, select: boolean) {
 		setChanging(true)
 		setError('')
 		try {
-			const cliConnections = await callLocal<NonNullable<Connections['cliConnections']>>('cli', { provider: cli, connected: value }, AbortSignal.timeout(10000))
+			const cliConnections = await callLocal<NonNullable<Connections['cliConnections']>>(path, body, AbortSignal.timeout(15000))
 			onChange({ ...settings, cliConnections })
-			if (value) onUseModel(cliModel)
+			if (select) onUseModel(cliModel)
 		} catch (cause) {
 			setError(message(cause, 'Could not update the CLI connection. Try again.'))
 		} finally { setChanging(false) }
@@ -245,16 +354,16 @@ export function TutorConnection({ settings, model, view, onUseModel, onChange, c
 	const connectionAction = <>
 		{connected && <p className={note} role="status">Connected to Socratica</p>}
 		<div className={actions}>
-			{connected && model !== cliModel && <Button type="button" size="sm" variant="secondary" disabled={changing}
+			{connected && (model !== cliModel || (choosingCodex && cli === 'codex')) && <Button type="button" size="sm" variant="secondary" disabled={changing}
 				onClick={() => onUseModel(cliModel)}>Use for tutoring</Button>}
 			<Button type="button" size="sm" variant={connected ? 'outline' : 'default'} disabled={changing}
-				onClick={() => void setConnected(!connected)}>{connected ? 'Disconnect' : 'Connect'}</Button>
+				onClick={() => void saveConnection('cli', { provider: cli, connected: !connected }, !connected && cli !== 'codex')}>{connected ? 'Disconnect' : 'Connect'}</Button>
 		</div>
 		{error && <p role="alert" className="text-sm text-destructive">{error}</p>}
 	</>
 	const local = settings.localTutors
 	const selectedProvider = getAgentModelDefinition(model).provider
-	const apiProvider = isLocalTutor(selectedProvider) ? selectedProvider === 'claude-code' ? 'anthropic' : 'openai' : selectedProvider
+	const apiProvider = isLocalTutor(selectedProvider) ? selectedProvider === 'claude-code' ? 'anthropic' : selectedProvider === 'antigravity' ? 'google' : 'openai' : selectedProvider
 	const checkInstall = <Button type="button" size="sm" variant="outline" disabled={checking} onClick={refresh}>
 		{checking ? 'Checking…' : 'Check installation'}
 	</Button>
@@ -264,22 +373,54 @@ export function TutorConnection({ settings, model, view, onUseModel, onChange, c
 		activeProvider={selectedProvider}
 		settings={settings} onChange={onChange} />
 
+	if (view === 'antigravity') return <div className="connection-stack">
+		{!local.antigravity ? <p className={note}>Start Socratica locally to connect Antigravity.</p>
+			: !local.hasAntigravity ? <><p className={note}><ExternalLink href="https://antigravity.google/docs/cli/">Install Antigravity CLI</ExternalLink> and run <code>agy</code> to sign in.</p>{checkInstall}</>
+			: <><p className={note}>Sign in with <code>agy</code> in your terminal first. Antigravity uses its default model and receives your question and board context. Web search is unavailable.</p>{connectionAction}</>}
+	</div>
+
 	if (view === 'codex') return <div className="connection-stack">
-		{!local.codex ? <p className={note}>Open the Mac app to connect the Codex CLI.</p>
-			: !local.hasCodex ? <><p className={note}><ExternalLink href="https://developers.openai.com/codex/cli">Install the Codex CLI</ExternalLink> on this Mac.</p>{checkInstall}</>
+		{!local.codex ? <p className={note}>Start Socratica locally to connect the Codex CLI.</p>
+			: !local.hasCodex ? <><p className={note}><ExternalLink href="https://developers.openai.com/codex/cli">Install the Codex CLI</ExternalLink> on this computer.</p>{checkInstall}</>
 			: !connected ? connectionAction
-			: <CodexConnection onUse={useCodex} selectOnSignIn={selectCodexOnSignIn}>{connectionAction}</CodexConnection>}
+			: <CodexConnection>
+				<CodexModelChoice value={settings.cliConnections?.codexModel ?? ''} disabled={changing}
+					onChange={value => void saveConnection('codex/models', { model: value || null }, choosingCodex)} />
+				{connectionAction}
+			</CodexConnection>}
 	</div>
 
 	return <div className="connection-stack">
-		{!local.claude ? <p className={note}>Open the Mac app to connect the Claude Code CLI.</p>
-			: !local.hasClaude ? <><p className={note}><ExternalLink href="https://code.claude.com/docs/en/setup">Install Claude Code</ExternalLink> on this Mac.</p>{checkInstall}</>
+		{!local.claude ? <p className={note}>Start Socratica locally to connect the Claude Code CLI.</p>
+			: !local.hasClaude ? <><p className={note}><ExternalLink href="https://code.claude.com/docs/en/setup">Install Claude Code</ExternalLink> on this computer.</p>{checkInstall}</>
 			: !settings.providers.anthropic ? <ProviderKeyForm provider="anthropic" settings={settings} onChange={onChange} />
 			: connectionAction}
 	</div>
 }
 
-function CodexConnection({ onUse, selectOnSignIn, children }: { onUse(): void; selectOnSignIn: boolean; children: ReactNode }) {
+function CodexModelChoice({ value, disabled, onChange }: { value: string; disabled: boolean; onChange(value: string): void }) {
+	const [models, setModels] = useState<{ id: string; label: string }[]>()
+	const [attempt, setAttempt] = useState(0)
+	useEffect(() => {
+		const controller = new AbortController()
+		setModels(undefined)
+		void callLocal<{ id: string; label: string }[]>('codex/models', undefined, controller.signal)
+			.then(setModels, () => { if (!controller.signal.aborted) setModels([]) })
+		return () => controller.abort()
+	}, [attempt])
+	if (!models) return <TutorConnectionLoading message="Loading Codex models…" />
+	return <>
+		<ConnectionChoice title="Codex model" value={value} options={['', ...models.map(item => item.id)]}
+			optionLabel={id => id ? models.find(item => item.id === id)?.label ?? id : 'Codex default'}
+			disabled={disabled || (!models.length && !value)} onChange={onChange} />
+		{!models.length && <div className={actions}>
+			<p className={note} role="alert">Couldn’t load Codex models.</p>
+			<Button type="button" variant="outline" size="sm" onClick={() => setAttempt(attempt + 1)}>Retry</Button>
+		</div>}
+	</>
+}
+
+function CodexConnection({ children }: { children: ReactNode }) {
 	const [signedIn, setSignedIn] = useState<boolean>()
 	const [failure, setFailure] = useState<{ action: 'opening' | 'checking'; detail: string }>()
 	const [busy, setBusy] = useState<'checking' | 'opening' | null>('checking')
@@ -294,10 +435,9 @@ function CodexConnection({ onUse, selectOnSignIn, children }: { onUse(): void; s
 		setFailure(undefined)
 		try {
 			if (mode === 'checking') {
-				const result = await callLocal<{ signedIn: boolean }>('codex', undefined, controller.signal)
+				const result = await getCodexAccount(controller.signal)
 				if (controller.signal.aborted) return
 				setSignedIn(result.signedIn)
-				if (result.signedIn && selectOnSignIn) onUse()
 			} else {
 				await callLocal('codex/sign-in', {}, controller.signal)
 				setOpened(true)
@@ -310,7 +450,7 @@ function CodexConnection({ onUse, selectOnSignIn, children }: { onUse(): void; s
 		} finally {
 			if (!controller.signal.aborted) setBusy(null)
 		}
-	}, [onUse, selectOnSignIn])
+	}, [])
 	useEffect(() => {
 		void action('checking')
 		return () => pending.current?.abort()
@@ -384,7 +524,7 @@ function ProviderKeyForm({ settings, onChange, provider: initialProvider, choice
 			await callLocal('keys', { provider, key: value }, controller.signal)
 			setKey('')
 			setReplacing(false)
-			setFeedback(value ? 'Key saved on this Mac.' : 'Key deleted from this Mac.')
+			setFeedback(value ? 'Key saved on this computer.' : 'Key deleted from this computer.')
 			try { onChange(await getConnectionStatus(controller.signal, true)) }
 			catch { if (!controller.signal.aborted) setError('The key update was saved, but connection status couldn’t refresh. Reopen the settings to check it.') }
 		} catch (cause) {
@@ -406,7 +546,7 @@ function ProviderKeyForm({ settings, onChange, provider: initialProvider, choice
 				<Button type="button" size="sm" variant="outline" disabled={!!saving}
 					onClick={() => { setReplacing(true); setFeedback(''); setError('') }}>Replace key</Button>
 				<ConfirmAction key={provider} label="Delete key" keepLabel="Keep key" disabled={!!saving}
-					description={`Delete the ${info.label} API key from this Mac? You’ll need to enter it again to use it here.`}
+					description={`Delete the ${info.label} API key from this computer? You’ll need to enter it again to use it here.`}
 					onConfirm={() => void save('')} />
 			</div>
 		</> : <div className={label}>
@@ -417,7 +557,7 @@ function ProviderKeyForm({ settings, onChange, provider: initialProvider, choice
 						<HugeiconsIcon icon={InformationCircleIcon} aria-hidden="true" />
 					</PopoverTrigger>
 					<PopoverContent side="top" align="start" aria-label={`${info.label} API key help`} className="app-ui w-56 max-w-[var(--available-width)] gap-2 p-4">
-						<p className={note}>Keys are stored in a private settings file on this Mac.</p>
+						<p className={note}>Keys are stored in a private settings file on this computer.</p>
 						{keyLink}
 					</PopoverContent>
 				</Popover>
@@ -430,7 +570,7 @@ function ProviderKeyForm({ settings, onChange, provider: initialProvider, choice
 			</div>
 		</div> : <>
 			<p className={note}>{connected ? <>The key is configured. To change it in development, update <code>{info.variable}</code> in <code>.dev.vars</code> and restart the server.</>
-				: <>For development, set <code>{info.variable}</code> in <code>.dev.vars</code> and restart the server. The installed Mac app lets you save it here.</>}</p>
+				: <>For development, set <code>{info.variable}</code> in <code>.dev.vars</code> and restart the server. The local launcher lets you save it here.</>}</p>
 			{keyLink}
 		</>}
 		{connected && onUseProvider && (provider === 'openai' || provider === 'anthropic' || provider === 'google') &&
@@ -491,7 +631,7 @@ function McpConnection({ settings, checking, refresh, onAdd, onUseResult }: {
 
 	return <>
 		<ConnectionSection title="Local MCP servers" help={<>
-			<p className={note}>Listing or running tools starts the server with your Mac account’s permissions. Choose servers you trust.</p>
+			<p className={note}>Listing or running tools starts the server with your account’s permissions. Choose servers you trust.</p>
 			<p className={note}>{settings.canAddServers ? 'Socratica discovers local stdio servers from its settings, Claude Code and Codex.'
 				: <>Development reads installed servers from <code>.socratica-mcp.json</code>. Use <code>.socratica-mcp.example.json</code> as a template, then refresh.</>}</p>
 		</>}>
@@ -567,7 +707,7 @@ function AddLocalServer({ onAdd, disabled }: { onAdd(name: string): void; disabl
 				if (!controller.signal.aborted) setWorking(false)
 			}
 		}}>
-			<p className={note}>Add a server already installed on this Mac.</p>
+			<p className={note}>Add a server already installed on this computer.</p>
 			<ConnectionChoice title="Setup method" value={mode} disabled={working || disabled} options={['fields', 'json'] as const}
 				optionLabel={value => value === 'fields' ? 'Enter server details' : 'Paste JSON config'}
 				onChange={value => { setMode(value); setError(''); setTrusted(false) }} />
@@ -582,7 +722,7 @@ function AddLocalServer({ onAdd, disabled }: { onAdd(name: string): void; disabl
 			</label>}
 			<label className="flex items-start gap-2 text-sm">
 				<input className="mt-1" type="checkbox" checked={trusted} disabled={working || disabled} onChange={event => setTrusted(event.target.checked)} />
-				I installed this server and trust it to run on my Mac.
+				I installed this server and trust it to run on my computer.
 			</label>
 			{error && <p className="text-sm text-destructive" role="alert">{error}</p>}
 			<Button type="submit" size="sm" disabled={working || disabled || !trusted}>{working ? 'Saving…' : 'Save server'}</Button>

@@ -1,9 +1,9 @@
 export type AgentModelName = keyof typeof AGENT_MODEL_DEFINITIONS
-export type LocalTutorProvider = 'codex' | 'claude-code'
+export type LocalTutorProvider = 'codex' | 'claude-code' | 'antigravity'
 export type AgentModelProvider = 'openai' | 'anthropic' | 'google' | LocalTutorProvider
 
 export function isLocalTutor(provider: AgentModelProvider): provider is LocalTutorProvider {
-	return provider === 'codex' || provider === 'claude-code'
+	return provider === 'codex' || provider === 'claude-code' || provider === 'antigravity'
 }
 
 /** Adaptive-thinking mode passed to the Anthropic provider. */
@@ -125,6 +125,13 @@ export const AGENT_MODEL_DEFINITIONS = {
 		supportsPrefill: false,
 		supportsTemperature: false,
 		reasoningEffort: 'max',
+	},
+	'antigravity-cli': {
+		name: 'antigravity-cli',
+		id: 'antigravity-cli',
+		provider: 'antigravity',
+		supportsPrefill: false,
+		supportsTemperature: false,
 	},
 	'codex-cli': {
 		name: 'codex-cli',

@@ -1,0 +1,10 @@
+Set up Socratica locally on my computer and open it in my browser.
+
+Check that Node.js 22.12+ and npm (with npx) are installed. If anything is missing, tell me what to install. Don’t modify my project or install global packages.
+
+Start this command in a persistent terminal from a clean temporary directory. The first launch downloads the runtime and may take a few minutes.
+{{command}} --json
+
+Wait for the JSON event with status "ready". Verify that the URL begins with http://127.0.0.1: and returns the Socratica page. Open it in a new browser tab if possible and give me the URL. Leave the server running. If the default port 17438 is busy, the launcher will try another port. Never stop an existing process.
+
+Show me where to connect my tutor in Settings. Leave sign-in and key entry to me. Never read or print my secrets. Tell me how to stop the server with Ctrl+C and give me the restart command with --port and the actual port number so I can reopen my chats.

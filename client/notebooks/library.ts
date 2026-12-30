@@ -30,7 +30,7 @@ export function readLibrary(storage: StorageAdapter): NotebookLibrary {
 			typeof n.title !== 'string' || !n.title.trim() || typeof n.pinned !== 'boolean' ||
 			!Number.isFinite(n.createdAt)) ||
 		new Set(library.notebooks.map((n) => n.id)).size !== library.notebooks.length) {
-		throw new Error('The notebook library could not be read. Your saved data has not been changed.')
+		throw new Error('The chat library could not be read. Your saved data has not been changed.')
 	}
 	return library
 }

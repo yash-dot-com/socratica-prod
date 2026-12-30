@@ -4,11 +4,13 @@
 
 body { margin: 0; font-family: var(--font-sans); background: var(--background); color: var(--foreground); }
 .tldraw-agent-container { background: var(--background); position: relative; flex: 1; min-height: 0; display: grid; grid-template-columns: minmax(0,1fr) var(--chat-panel-width); grid-template-areas: "canvas chat"; }
-.tldraw-agent-container {
+.notebook-workspace {
  --workspace-gutter: max(var(--space-8), env(safe-area-inset-top, 0px), env(safe-area-inset-right, 0px), env(safe-area-inset-bottom, 0px), env(safe-area-inset-left, 0px));
+ --workspace-panel-radius: var(--space-8);
+}
+.tldraw-agent-container {
  --composer-button-size: var(--control-height);
  --composer-inset: var(--space-8);
- --composer-radius: calc(var(--composer-button-size) / 2 + var(--composer-inset) + 1px);
 }
 @media (pointer: coarse) {
  .tldraw-agent-container { --composer-button-size: var(--touch-target); }
@@ -59,46 +61,20 @@ body { margin: 0; font-family: var(--font-sans); background: var(--background); 
  .tldraw-agent-container { grid-template-columns: minmax(0,1fr); grid-template-rows: minmax(0,1fr) minmax(0,1fr); grid-template-areas: "canvas" "chat"; }
  .chat-panel-resizer { display: none; }
 }
-/* Diff viewer */
-
+/* Inline drawing history */
+.drawing-details { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-8); }
+.drawing-step-list { max-height: calc(8 * var(--space-16)); overflow-y: auto; scrollbar-width: thin; }
+.drawing-steps [data-slot=trace-collapsible-content] { height: auto; transition: none; }
+.drawing-steps [data-slot=trace-title] { overflow-wrap: anywhere; }
+.drawing-steps [data-slot=trace-collapsible-trigger] { min-height: var(--control-height); }
 .tldraw-viewer {
-	height: 100px;
+	height: calc(10 * var(--space-16));
 	position: relative;
+	overflow: clip;
+	border-radius: var(--control-radius);
+	background: var(--study-paper);
+	pointer-events: none;
 }
-
-.tldraw-viewer .tlui-tooltip {
-	display: none;
-}
-
-.diff-shape-create-shadow {
-	filter: drop-shadow(
-			calc(var(--tl-scale) * 1px) calc(var(--tl-scale) * 1px) 0px rgba(0, 200, 0, 50%)
-		)
-		drop-shadow(calc(var(--tl-scale) * -1px) calc(var(--tl-scale) * -1px) 0px rgba(0, 200, 0, 50%))
-		drop-shadow(calc(var(--tl-scale) * 1px) calc(var(--tl-scale) * -1px) 0px rgba(0, 200, 0, 50%))
-		drop-shadow(calc(var(--tl-scale) * -1px) calc(var(--tl-scale) * 1px) 0px rgba(0, 200, 0, 50%));
-}
-
-.diff-shape-delete-shadow {
-	filter: drop-shadow(
-			calc(var(--tl-scale) * 1px) calc(var(--tl-scale) * 1px) 0px rgba(200, 0, 0, 50%)
-		)
-		drop-shadow(calc(var(--tl-scale) * -1px) calc(var(--tl-scale) * -1px) 0px rgba(200, 0, 0, 50%))
-		drop-shadow(calc(var(--tl-scale) * 1px) calc(var(--tl-scale) * -1px) 0px rgba(200, 0, 0, 50%))
-		drop-shadow(calc(var(--tl-scale) * -1px) calc(var(--tl-scale) * 1px) 0px rgba(200, 0, 0, 50%));
-}
-
-.diff-shape-update-after-shadow {
-	filter: drop-shadow(
-			calc(var(--tl-scale) * 1px) calc(var(--tl-scale) * 1px) 0px rgba(0, 100, 255, 50%)
-		)
-		drop-shadow(
-			calc(var(--tl-scale) * -1px) calc(var(--tl-scale) * -1px) 0px rgba(0, 100, 255, 50%)
-		)
-		drop-shadow(calc(var(--tl-scale) * 1px) calc(var(--tl-scale) * -1px) 0px rgba(0, 100, 255, 50%))
-		drop-shadow(calc(var(--tl-scale) * -1px) calc(var(--tl-scale) * 1px) 0px rgba(0, 100, 255, 50%));
-}
-
 
 /* Notebook workspace */
 .notebook-workspace { position: fixed; inset: 0; display: flex; overflow: hidden; background: var(--background); }

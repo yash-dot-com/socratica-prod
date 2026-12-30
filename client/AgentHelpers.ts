@@ -300,7 +300,7 @@ export class AgentHelpers {
 
 		// If there's an existing shape with this ID, use that
 		const existingShape = editor.getShape(createShapeId(id))
-		if (existingShape) {
+		if (existingShape && editor.getCurrentPageShapeIds().has(existingShape.id)) {
 			return id
 		}
 

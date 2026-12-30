@@ -1,0 +1,12 @@
+{
+  "skills": {
+    "glyph-3d": {
+      "computedHash": "f8f96d94844702291223b2894da92eeef83c79677728ed89bbf29dd41e5fd70d",
+      "source": "rahazh.com",
+      "sourceType": "well-known",
+      "sourceUrl": "https://rahazh.com/s/glyph-3d",
+      "wellKnownDigest": "sha256:b44fd021b7041bae70e42305f8c2d0ca0a49d363eaf3640c8b323c653b9e24dd"
+    }
+  },
+  "version": 2
+}

@@ -29,8 +29,8 @@ export function captureLessonBoard(editor: Editor, state: TeachingState, referen
 
 /** Clone saved objects into a separate review page; original board edits stay intact. */
 export function createLessonReplay(editor: Editor, record: SavedLesson): TeachingState {
-	if (editor.getIsReadonly()) throw new Error('This board is read-only. Open an editable notebook to replay a lesson.')
-	if (editor.getPages().length >= editor.options.maxPages) throw new Error('This notebook has no room for another review page. Remove an unused page, then replay again.')
+	if (editor.getIsReadonly()) throw new Error('This board is read-only. Open an editable board to replay a lesson.')
+	if (editor.getPages().length >= editor.options.maxPages) throw new Error('The board limit has been reached. Open the saved lesson to read it.')
 	const original = record.state
 	const snapshot = record.board ?? captureLessonBoard(editor, original, record.transcript.flatMap((entry) => entry.references))
 	const pageId = PageRecordType.createId()
@@ -57,7 +57,7 @@ export function createLessonReplay(editor: Editor, record: SavedLesson): Teachin
 	// Only objects with recorded operations are initially hidden. Existing reference material remains visible.
 	const owned = new Set((original.ownedShapeIds ?? Object.values(original.operationFrames ?? {}).flatMap((frame) => frame.addedIds)).map(shapeId))
 	editor.run(() => {
-		editor.createPage({ id: pageId, name: `Review · ${original.plan.title}`.slice(0, 100) })
+		editor.createPage({ id: pageId, meta: editor.getCurrentPage().meta, name: `Review · ${original.plan.title}`.slice(0, 100) })
 		editor.setCurrentPage(pageId)
 		editor.createShapes(snapshot.shapes.map((shape) => ({ ...shape, id: shapeId(shape.id),
 			parentId: ids.get(shape.parentId as TLShapeId) ?? pageId,

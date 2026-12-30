@@ -1,4 +1,4 @@
-import { createContext, memo, ReactNode, useCallback, useContext, useEffect, useState } from 'react'
+import { createContext, memo, ReactNode, useCallback, useContext, useLayoutEffect, useState } from 'react'
 import { useEditor, useToasts, useValue } from 'tldraw'
 import { TldrawAgent } from './TldrawAgent'
 import { TldrawAgentApp } from './TldrawAgentApp'
@@ -77,7 +77,7 @@ export const TldrawAgentAppProvider = memo(function TldrawAgentAppProvider({
 	)
 
 	// Create the TldrawAgentApp instance
-	useEffect(() => {
+	useLayoutEffect(() => {
 		const instance = new TldrawAgentApp(editor, { onError: handleError, persistenceKey })
 
 		// Load persisted state first (this will create agents from persisted data)

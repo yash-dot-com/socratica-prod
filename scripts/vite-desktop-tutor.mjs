@@ -2,6 +2,7 @@ import { randomBytes } from 'node:crypto'
 import { fileURLToPath } from 'node:url'
 import { createCliConnectionStore } from './desktop-settings.mjs'
 import { tmpdir } from 'node:os'
+import { createDesktopAntigravity } from './desktop-antigravity.mjs'
 import { createDesktopClaude } from './desktop-claude.mjs'
 import { createDesktopCodex } from './desktop-codex.mjs'
 import { createDesktopTutorHandler } from './desktop-tutor.mjs'
@@ -11,6 +12,7 @@ export function desktopTutorDev() {
 	const token = randomBytes(32).toString('hex')
 	const cliConnections = createCliConnectionStore(fileURLToPath(new URL('../.wrangler/state/socratica/', import.meta.url)))
 	const tutors = {
+		antigravity: createDesktopAntigravity(),
 		codex: createDesktopCodex(tmpdir()),
 		claude: createDesktopClaude(async () => (await readDevKeys()).ANTHROPIC_API_KEY),
 	}

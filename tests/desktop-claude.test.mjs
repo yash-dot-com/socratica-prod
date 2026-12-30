@@ -71,9 +71,9 @@ process.stdin.on('end', () => {
 
 test('the private tutor endpoint authorizes and routes only supported providers', async (t) => {
 	const calls = []
-	const tutor = provider => ({ tutor(body, _signal, emit) { calls.push(body.provider); emit(provider) } })
-	const connections = {}
-	const handler = createDesktopTutorHandler('test-token', { codex: tutor('Codex'), claude: tutor('Claude') }, { read: () => connections })
+	const tutor = provider => ({ tutor(body, _signal, emit) { calls.push([body.provider, body.codexModel]); emit(provider) } })
+	const connections = { codexModel: 'chosen' }
+	const handler = createDesktopTutorHandler('test-token', { codex: tutor('Codex'), claude: tutor('Claude'), antigravity: tutor('Antigravity') }, { read: () => connections })
 	const server = createServer((req, res) => handler(req, res, () => res.writeHead(404).end()))
 	server.listen(0, '127.0.0.1')
 	await once(server, 'listening')
@@ -87,9 +87,12 @@ test('the private tutor endpoint authorizes and routes only supported providers'
 	assert.equal((await (await post('constructor', 'test-token')).json()).error, 'Choose a supported local tutor.')
 	assert.equal((await (await post('codex', 'test-token')).json()).text, 'Codex')
 	assert.equal((await (await post('claude-code', 'test-token')).json()).text, 'Claude')
-	connections.codex = connections.claude = false
-	for (const provider of ['codex', 'claude-code']) {
+	assert.match((await (await post('antigravity', 'test-token')).json()).error, /disconnected/)
+	connections.antigravity = true
+	assert.equal((await (await post('antigravity', 'test-token')).json()).text, 'Antigravity')
+	connections.antigravity = connections.codex = connections.claude = false
+	for (const provider of ['codex', 'claude-code', 'antigravity']) {
 		assert.match((await (await post(provider, 'test-token')).json()).error, /disconnected/)
 	}
-	assert.deepEqual(calls, ['codex', 'claude-code'])
+	assert.deepEqual(calls, [['codex', 'chosen'], ['claude-code', undefined], ['antigravity', undefined]])
 })

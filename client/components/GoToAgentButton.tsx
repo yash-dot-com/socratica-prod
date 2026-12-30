@@ -31,22 +31,19 @@ export function GoToAgentButtons() {
  */
 export function GoToAgentButton({ agent }: { agent: TldrawAgent }) {
 	const editor = useEditor()
-	const currentRequest = useValue('activeRequest', () => agent.requests.getActiveRequest(), [agent])
-	const agentViewport = currentRequest?.bounds
+	const drawing = useValue('drawing', () => agent.drawing.getBounds(), [agent])
+	const request = useValue('activeRequest', () => agent.requests.getActiveRequest(), [agent])
+	const agentViewport = drawing ?? request?.bounds
 
 	// We only show the button if the agent is offscreen
 	const agentIsOffscreen = useValue(
 		'agentIsOffscreen',
 		() => {
 			if (!agentViewport) return false
-			const screenBounds = editor.getViewportScreenBounds()
-			const agentViewportScreenCorners = Box.From(agentViewport).corners.map((corner) =>
-				editor.pageToViewport(corner)
-			)
-
-			return !Box.FromPoints(agentViewportScreenCorners).collides(screenBounds)
+			const view = editor.getViewportPageBounds()
+			return drawing ? !view.includes(drawing) : !view.collides(Box.From(agentViewport))
 		},
-		[agentViewport]
+		[agentViewport, drawing, editor]
 	)
 
 	// The button's arrow points towards the agent
@@ -54,22 +51,22 @@ export function GoToAgentButton({ agent }: { agent: TldrawAgent }) {
 		'angleToAgent',
 		() => {
 			if (!agentViewport) return
-			if (agentIsOffscreen) return
+			if (!agentIsOffscreen) return
 
 			const agentCenter = Box.From(agentViewport).center
 			const agentScreenCenter = editor.pageToViewport(agentCenter)
 			const screenBounds = editor.getViewportScreenBounds()
-			const screenCenter = Box.From(screenBounds).center
+			const screenCenter = new Vec(screenBounds.w / 2, screenBounds.h / 2)
 			const displacement = Vec.From(agentScreenCenter).sub(screenCenter)
 			return Math.atan2(displacement.y, displacement.x) * (180 / Math.PI)
 		},
-		[agentViewport]
+		[agentViewport, agentIsOffscreen, editor]
 	)
 
 	const handleClick = useCallback(() => {
 		if (agentViewport) {
 			const bounds = Box.From(agentViewport).expandBy(50)
-			editor.zoomToBounds(bounds, { animation: { duration: 220 } })
+			editor.zoomToBounds(bounds, { targetZoom: 1, animation: { duration: 220 } })
 		}
 	}, [agentViewport, editor])
 
@@ -101,7 +98,7 @@ export function GoToAgentButton({ agent }: { agent: TldrawAgent }) {
 						</svg>
 					}
 				/>
-				<TldrawUiButtonLabel>Go to {agent.id}</TldrawUiButtonLabel>
+				<TldrawUiButtonLabel>{drawing ? 'Go to drawing' : 'Go to tutor'}</TldrawUiButtonLabel>
 			</div>
 		</TldrawUiButton>
 	)

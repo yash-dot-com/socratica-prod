@@ -1,9 +1,8 @@
-import { execFile, spawn } from 'node:child_process'
+import { spawn } from 'node:child_process'
+import { tutorActivity } from './desktop-tutor.mjs'
 import { createInterface } from 'node:readline'
-import { promisify } from 'node:util'
-import { desktopCliEnvironment, desktopSearchPath, findExecutable, listCodexMcp } from './desktop-discovery.mjs'
+import { desktopCliEnvironment, desktopSearchPath, findExecutable, listCodexMcp, openBrowser } from './desktop-discovery.mjs'
 
-const exec = promisify(execFile)
 const disabled = [
 	'shell_tool', 'unified_exec', 'apps', 'plugins', 'hooks', 'in_app_browser', 'multi_agent', 'memories', 'skill_mcp_dependency_install',
 ]
@@ -19,7 +18,7 @@ export function createDesktopCodex(cwd) {
 		session ??= (async () => {
 			const paths = await desktopSearchPath()
 			const binary = await findExecutable('codex', paths)
-			if (!binary) throw new Error('Codex CLI was not found on this Mac.')
+			if (!binary) throw new Error('Codex CLI was not found on this computer.')
 			const env = desktopCliEnvironment(paths)
 			const servers = await listCodexMcp(binary, cwd, env).catch(() => {
 				throw new Error('Socratica could not check the Codex MCP configuration. Check the installed CLI.')
@@ -40,7 +39,7 @@ export function createDesktopCodex(cwd) {
 			})
 			active = rpc
 			try {
-				await rpc.call('initialize', { clientInfo: { name: 'socratica', title: 'Socratica', version: '1.0.0' }, capabilities: null })
+				await rpc.call('initialize', { clientInfo: { name: 'socratica', title: 'Socratica', version: '1.1.0' }, capabilities: null })
 				rpc.write({ method: 'initialized' })
 				return rpc
 			} catch (error) { rpc.close(); throw error }
@@ -54,6 +53,7 @@ export function createDesktopCodex(cwd) {
 			const result = await rpc.call('account/read', { refreshToken: false })
 			return { signedIn: Boolean(result?.account), usesChatGpt: result?.account?.type === 'chatgpt' }
 		},
+		async models() { return (await sessionForUser()).models() },
 		async signIn() {
 			const rpc = await sessionForUser()
 			const result = await rpc.call('account/login/start', { type: 'chatgpt' })
@@ -61,12 +61,13 @@ export function createDesktopCodex(cwd) {
 			if (url.protocol !== 'https:' || url.hostname !== 'auth.openai.com' || url.username || url.password) {
 				throw new Error('Codex did not return a supported OpenAI sign-in page.')
 			}
-			await exec('/usr/bin/open', [url.href], { timeout: 5000 })
+			await openBrowser(url.href)
 		},
-		async tutor({ system, input, webSearch }, signal, emit, source) {
+		async tutor({ system, input, webSearch, codexModel }, signal, emit, source) {
 			const rpc = await sessionForUser()
 			signal.throwIfAborted()
 			const { thread } = await rpc.call('thread/start', {
+				...(codexModel && { model: codexModel }),
 				cwd, approvalPolicy: 'never', sandbox: 'read-only', ephemeral: true,
 				config: { web_search: webSearch === true ? 'live' : 'disabled' },
 				baseInstructions: `${system}\n\nReturn only the JSON for Socratica's canvas and tutor. ${webSearch === true ? 'Use only web search.' : 'Do not use tools or run commands.'}`,
@@ -125,11 +126,29 @@ export class CodexRpc {
 		if (this.#closed) return Promise.reject(new Error('Codex disconnected.'))
 		const id = ++this.#nextId
 		return new Promise((resolve, reject) => {
-			const timer = setTimeout(() => finish(reject, new Error('Codex did not respond.')), 9000)
+			const starting = method === 'thread/start' || method === 'turn/start'
+			const timer = setTimeout(() => finish(reject, new Error('Codex did not respond.')), starting ? 60_000 : 9000)
 			const finish = (callback, value) => { clearTimeout(timer); this.#requests.delete(id); callback(value) }
 			this.#requests.set(id, { resolve: value => finish(resolve, value), reject: error => finish(reject, error) })
 			this.write({ id, method, params })
 		})
+	}
+
+	async models() {
+		const models = new Map()
+		const cursors = new Set()
+		let cursor = null
+		do {
+			const page = await this.call('model/list', { cursor, includeHidden: false })
+			for (const item of page.data) {
+				if (item.hidden || typeof item.model !== 'string' || !item.model) continue
+				models.set(item.model, { id: item.model, label: item.displayName || item.model })
+			}
+			cursor = page.nextCursor
+			if (cursor && cursors.has(cursor)) throw new Error('Could not finish loading Codex models.')
+			cursors.add(cursor)
+		} while (cursor)
+		return [...models.values()]
 	}
 
 	async turn(threadId, input, signal, emit, source) {
@@ -140,11 +159,20 @@ export class CodexRpc {
 		let resolve, reject
 		const completion = new Promise((success, failure) => { resolve = success; reject = failure })
 		void completion.catch(() => {}) // A cancellation can precede the turn/start response.
+		const activity = tutorActivity(signal)
+		let stopped = false
 		const interrupt = () => {
 			if (turnId) void this.call('turn/interrupt', { threadId, turnId }).catch(() => {})
-			reject(new Error('The tutor turn was cancelled.'))
+		}
+		const cancel = () => {
+			if (stopped) return
+			stopped = true
+			interrupt()
+			reject(signal.aborted ? signal.reason : new Error('Codex timed out after five minutes without progress. Try again.'))
 		}
 		this.#turns.set(threadId, { reject, receive({ method, params }) {
+			if (stopped || (turnId && params.turnId && params.turnId !== turnId)) return
+			if (method?.startsWith('item/') || method === 'turn/started' || method === 'thread/tokenUsage/updated') activity.progress()
 			if (source && method === 'item/completed' && params.item.type === 'webSearch') {
 				for (const item of [params.item.action, ...(params.item.results ?? [])]) {
 					if (typeof item?.url === 'string') source({ url: item.url, title: item.title })
@@ -164,17 +192,17 @@ export class CodexRpc {
 				else reject(new Error('Codex did not finish the reply. Check its sign-in or usage limits and try again.'))
 			}
 		} })
-		const timer = setTimeout(interrupt, 120000)
-		signal.addEventListener('abort', interrupt, { once: true })
+		activity.signal.addEventListener('abort', cancel, { once: true })
 		try {
 			signal.throwIfAborted()
 			const result = await this.call('turn/start', { threadId, input })
 			turnId = result.turn.id
-			if (signal.aborted) interrupt()
+			if (stopped) interrupt()
+			else activity.progress()
 			await completion
 		} finally {
-			clearTimeout(timer)
-			signal.removeEventListener('abort', interrupt)
+			activity.dispose()
+			activity.signal.removeEventListener('abort', cancel)
 			this.#turns.delete(threadId)
 		}
 	}

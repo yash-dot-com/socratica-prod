@@ -11,3 +11,7 @@ export function applyAppearance(appearance: Appearance) {
 	document.documentElement.classList.toggle('dark', appearance === 'dark')
 }
 
+export function saveAppearance(appearance: Appearance) {
+	localStorage.setItem(APPEARANCE_KEY, appearance)
+	applyAppearance(appearance)
+}

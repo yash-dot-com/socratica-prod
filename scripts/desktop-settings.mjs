@@ -56,19 +56,25 @@ export function createCliConnectionStore(directory) {
 	const filename = 'cli-connections.json'
 	const read = () => readObject(join(directory, filename))
 	let pending = Promise.resolve()
+	function update(patch) {
+		const result = pending.then(async () => {
+			const next = { ...await read(), ...patch }
+			await writePrivateObject(directory, filename, next)
+			return next
+		})
+		pending = result.catch(() => {})
+		return result
+	}
 	return {
 		read,
+		setCodexModel(model) {
+			return update({ codexModel: model })
+		},
 		set(provider, connected) {
-			if (!['codex', 'claude'].includes(provider) || typeof connected !== 'boolean') {
+			if (!['codex', 'claude', 'antigravity'].includes(provider) || typeof connected !== 'boolean') {
 				throw new Error('Choose a supported CLI connection.')
 			}
-			const update = pending.then(async () => {
-				const next = { ...await read(), [provider]: connected }
-				await writePrivateObject(directory, filename, next)
-				return next
-			})
-			pending = update.catch(() => {})
-			return update
+			return update({ [provider]: connected })
 		},
 	}
 }

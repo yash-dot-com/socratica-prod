@@ -48,8 +48,10 @@ export class AgentDurableObject extends DurableObject<Environment> {
 				const prompt = (await request.json()) as AgentPrompt
 				const query = prompt.messages?.webSearch === true && prompt.messages.requestSource === 'user'
 					&& typeof prompt.messages.agentMessages?.[0] === 'string' ? prompt.messages.agentMessages[0].trim() : ''
+				const lessons = request.headers.get('X-Socratica-Lesson')
 				for await (const change of this.service.stream(prompt, controller.signal,
-					query ? (result) => send({ type: 'web-search', result }) : undefined)) {
+					query ? (result) => send({ type: 'web-search', result }) : undefined,
+					lessons ? { previewShapes: lessons === 'delta', send } : undefined)) {
 					await send(change)
 				}
 				await writer.close()

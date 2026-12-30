@@ -9,6 +9,13 @@ import { isObject, readObject, writePrivateObject } from './desktop-settings.mjs
 const exec = promisify(execFile)
 const strings = value => Array.isArray(value) && value.every(item => typeof item === 'string')
 
+export async function openBrowser(url) {
+	const [command, ...args] = process.platform === 'win32'
+		? [join(process.env.SystemRoot || 'C:\\Windows', 'System32', 'rundll32.exe'), 'url.dll,FileProtocolHandler']
+		: [process.platform === 'darwin' ? '/usr/bin/open' : 'xdg-open']
+	await exec(command, [...args, url], { windowsHide: true, timeout: 10000 })
+}
+
 export async function desktopSearchPath(home = homedir(), env = process.env) {
 	const paths = (env.PATH ?? '').split(delimiter).filter(isAbsolute)
 	paths.push(...['.local/bin', '.cargo/bin', '.bun/bin', '.volta/bin', '.npm-global/bin', '.local/share/mise/shims', '.local/share/pnpm'].map(path => join(home, path)))
@@ -26,6 +33,13 @@ export async function findExecutable(command, paths) {
 	if (typeof command !== 'string' || !command) return null
 	const candidates = isAbsolute(command) ? [command] : /^[\w.-]+$/.test(command) ? paths.map(path => join(path, command)) : []
 	if (command === 'node') candidates.push(process.execPath)
+	if (process.platform === 'win32' && !isAbsolute(command)) {
+		return findExecutableIn(candidates.map(path => path + '.exe'))
+	}
+	return findExecutableIn(candidates)
+}
+
+async function findExecutableIn(candidates) {
 	for (const candidate of candidates) {
 		try {
 			await access(candidate, constants.X_OK)
@@ -36,7 +50,7 @@ export async function findExecutable(command, paths) {
 }
 
 export function desktopCliEnvironment(paths, env = process.env) {
-	const names = ['HOME', 'USER', 'LOGNAME', 'LANG', 'LC_ALL', 'TMPDIR', 'CODEX_HOME', 'CLAUDE_CONFIG_DIR', 'XDG_CONFIG_HOME']
+	const names = ['HOME', 'USERPROFILE', 'APPDATA', 'LOCALAPPDATA', 'SystemRoot', 'TEMP', 'TMP', 'USER', 'LOGNAME', 'LANG', 'LC_ALL', 'TMPDIR', 'CODEX_HOME', 'CLAUDE_CONFIG_DIR', 'XDG_CONFIG_HOME']
 	return { ...Object.fromEntries(names.flatMap(name => env[name] ? [[name, env[name]]] : [])), PATH: paths.join(delimiter) }
 }
 
@@ -53,7 +67,8 @@ export async function normalizeMcpServer(config, paths, env = process.env) {
 }
 
 export function listCodexMcp(binary, cwd, env, call = exec) {
-	return call(binary, ['mcp', 'list', '--json'], { cwd, env, timeout: 4000, maxBuffer: 256 * 1024 })
+	// A cold CLI start can take several seconds even with a valid local account.
+	return call(binary, ['mcp', 'list', '--json'], { cwd, env, timeout: 12000, maxBuffer: 256 * 1024 })
 		.then(({ stdout }) => {
 			const servers = JSON.parse(stdout)
 			return Array.isArray(servers) ? servers.filter(server => typeof server?.name === 'string') : []
@@ -131,14 +146,18 @@ export function createMcpServerStore(data, { searchPath = desktopSearchPath } = 
 	}
 }
 
-export async function discoverMcpServers(data, { home = homedir(), env = process.env, paths, call = exec } = {}) {
+export async function discoverMcpServers(data, { home = homedir(), env = process.env, paths, call = exec, name } = {}) {
 	paths ??= await desktopSearchPath(home, env)
-	const codex = await findExecutable('codex', paths)
+	// Re-read the selected server's config for every invocation, without booting
+	// the Codex CLI for unrelated tools. A settings refresh still discovers all.
+	const includeCodex = name === undefined || name.startsWith('Codex · ')
+	const includeClaude = name === undefined || name.startsWith('Claude Code · ')
 	const claudeConfig = env.CLAUDE_CONFIG_DIR ? join(env.CLAUDE_CONFIG_DIR, '.claude.json') : join(home, '.claude.json')
 	const [local, claude, codexList] = await Promise.all([
 		readObject(join(data, 'mcp.json')),
-		readObject(claudeConfig).catch(() => ({})),
-		codex ? listCodexMcp(codex, data, desktopCliEnvironment(paths, env), call).catch(() => []) : [],
+		includeClaude ? readObject(claudeConfig).catch(() => ({})) : {},
+		includeCodex ? findExecutable('codex', paths).then(binary =>
+			binary ? listCodexMcp(binary, data, desktopCliEnvironment(paths, env), call).catch(() => []) : []) : [],
 	])
 	const entries = [
 		...mcpEntries(local),
@@ -146,6 +165,7 @@ export async function discoverMcpServers(data, { home = homedir(), env = process
 		...codexList.filter(server => server.enabled !== false)
 			.map(server => [`Codex · ${server.name}`, server.transport]),
 	]
-	const normalized = await Promise.all(entries.map(async ([name, config]) => [name, await normalizeMcpServer(config, paths, env)]))
+	const targets = entries.filter(([key]) => name === undefined || key === name)
+	const normalized = await Promise.all(targets.map(async ([key, config]) => [key, await normalizeMcpServer(config, paths, env)]))
 	return Object.fromEntries(normalized.filter(([, config]) => config))
 }

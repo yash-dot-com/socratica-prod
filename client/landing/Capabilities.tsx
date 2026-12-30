@@ -1,9 +1,10 @@
-import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties } from 'react'
+import { useEffect, useRef, useState, type CSSProperties } from 'react'
 import { HugeiconsIcon } from '@hugeicons/react'
 import {
-	Cancel01Icon, ChartLineData01Icon, CheckmarkCircle02Icon, Cursor01Icon, File01Icon, FlaskConicalIcon,
-	Key01Icon, Mic01Icon, Notebook01Icon, Orbit01Icon, PauseIcon, PencilIcon, ZoomInIcon, ZoomOutIcon,
+	ChartLineData01Icon, CheckmarkCircle02Icon, Cursor01Icon, File01Icon, FlaskConicalIcon,
+	Key01Icon, Mic01Icon, Notebook01Icon, Orbit01Icon, PauseIcon, PencilIcon,
 } from '@hugeicons/core-free-icons'
+import { PreviewModal } from './PreviewModal'
 import { FeatureFigure } from './FeatureFigure'
 import sarvam from './logos/sarvam.svg'
 
@@ -65,46 +66,16 @@ function HeroFrame({ image, alt, frame }: { image: string; alt: string; frame: N
 
 export function LessonPreview() {
 	const dialog = useRef<HTMLDialogElement>(null)
-	const view = useRef<HTMLDivElement>(null)
-	const workspace = useRef<HTMLDivElement>(null)
-	const previousBounds = useRef<DOMRect | null>(null)
-	const [step, setStep] = useState(0)
+	const [step, setStep] = useState(2)
 	const [hovered, setHovered] = useState(false)
 	const [focused, setFocused] = useState(false)
 	const [expanded, setExpanded] = useState(false)
-	const [zoom, setZoom] = useState<{ x: number; y: number } | null>(null)
 
 	useEffect(() => {
-		if (hovered || focused || expanded) return
+		if (hovered || focused || expanded || matchMedia('(prefers-reduced-motion: reduce)').matches) return
 		const timer = window.setTimeout(() => setStep((step + 1) % lesson.length), 5000)
 		return () => window.clearTimeout(timer)
 	}, [step, hovered, focused, expanded])
-
-	function toggleZoom(x = 0.5, y = 0.5) {
-		previousBounds.current = workspace.current?.getBoundingClientRect() ?? null
-		setZoom(zoom ? null : { x, y })
-	}
-
-	useLayoutEffect(() => {
-		const viewport = view.current
-		const target = workspace.current
-		if (!viewport || !target) return
-		if (zoom) {
-			viewport.scrollLeft = zoom.x * viewport.scrollWidth - viewport.clientWidth / 2
-			viewport.scrollTop = zoom.y * viewport.scrollHeight - viewport.clientHeight / 2
-		}
-
-		// Animate from the old rectangle after the new scroll position has settled.
-		const from = previousBounds.current
-		previousBounds.current = null
-		if (!from || window.matchMedia('(prefers-reduced-motion: reduce)').matches) return
-		const to = target.getBoundingClientRect()
-		const animation = target.animate([
-			{ transform: `translate(${from.x - to.x}px, ${from.y - to.y}px) scale(${from.width / to.width})` },
-			{ transform: 'none' },
-		], { duration: 320, easing: 'cubic-bezier(.22, 1, .36, 1)' })
-		return () => animation.cancel()
-	}, [zoom])
 
 	// Only the Kubernetes exports have desktop shadows around the 2754 x 2142 window.
 	const screenshots = lesson.map(({ image, alt, crop, frame }, index) => (
@@ -139,33 +110,9 @@ export function LessonPreview() {
 				}}>
 				{screenshots}
 			</button>
-			<dialog ref={dialog} className="lesson-modal" aria-label="Lesson screenshot"
-				onClose={() => {
-					setZoom(null)
-					setExpanded(false)
-				}}
-				onClick={event => {
-					if (event.target === event.currentTarget || event.target === view.current) event.currentTarget.close()
-				}}>
-				<div ref={view} className={zoom ? 'lesson-view zoomed' : 'lesson-view'}>
-					<div className="workspace" ref={workspace} onClick={event => {
-						const rect = event.currentTarget.getBoundingClientRect()
-						toggleZoom((event.clientX - rect.left) / rect.width, (event.clientY - rect.top) / rect.height)
-					}}>
-						{screenshots}
-					</div>
-				</div>
-				<div className="lesson-controls">
-					{switcher}
-					<button className="lesson-tool" onClick={() => toggleZoom()}
-						aria-label={zoom ? 'Fit to screen' : 'Zoom in'}>
-						<HugeiconsIcon icon={zoom ? ZoomOutIcon : ZoomInIcon} size={20} aria-hidden="true" />
-					</button>
-					<button className="lesson-tool" onClick={() => dialog.current?.close()} aria-label="Close preview">
-						<HugeiconsIcon icon={Cancel01Icon} size={20} aria-hidden="true" />
-					</button>
-				</div>
-			</dialog>
+			<PreviewModal dialog={dialog} label="Lesson screenshot" controls={switcher} onClose={() => setExpanded(false)}>
+				{screenshots}
+			</PreviewModal>
 			<figcaption>{switcher}</figcaption>
 		</figure>
 	)
@@ -205,12 +152,12 @@ const workspace = [
 	{
 		shape: 'models', icon: Key01Icon,
 		title: 'Choose your AI model.',
-		description: 'Use your own API key for OpenAI’s GPT, Claude, or Gemini in the Mac app.',
+		description: 'Connect Codex, Claude Code or Antigravity, or use an OpenAI, Anthropic or Google API key.',
 	},
 	{
 		shape: 'resume', icon: Notebook01Icon,
 		title: 'Keep your work together.',
-		description: 'Save diagrams and conversations in multi-page notebooks on your Mac.',
+		description: 'Reopen a chat to pick up the conversation and its whiteboard on the same device.',
 	},
 ] as const
 
@@ -236,7 +183,7 @@ export function Capabilities() {
 	return (
 		<>
 			<section className="container section" id="capabilities" aria-labelledby="capabilities-title">
-				<h2 id="capabilities-title">Draw, ask, and edit on the same board.</h2>
+				<h2 id="capabilities-title">Working with your tutor</h2>
 				<div className="feature-list">
 					{workspace.map(({ shape, icon, title, description }) => (
 						<article key={shape}>
@@ -250,8 +197,7 @@ export function Capabilities() {
 				</div>
 			</section>
 			<section className="container section" id="coming-soon" aria-labelledby="roadmap-title">
-				<h2 id="roadmap-title">More ways to understand.</h2>
-				<p>What we’re building next for your notebook.</p>
+				<h2 id="roadmap-title">In development</h2>
 				<div className="roadmap">
 					{roadmap.map(({ shape, icon, title, description }) => (
 						<article key={shape}>

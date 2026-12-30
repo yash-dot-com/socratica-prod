@@ -1,0 +1,567 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Glyph 3D playground</title>
+<link rel="icon" href="favicon.svg" type="image/svg+xml">
+<style>
+  /* One scale for everything. Spacing 4 8 12 16 20; controls 36 tall;
+     corners 8 on controls, 4 inside a padded track, 24 on the panel
+     (= 8 + its 16 padding); type 11 label, 13 body, 16 field. */
+  :root {
+    --s1: 4px; --s2: 8px; --s3: 12px; --s4: 16px; --s5: 20px; --s6: 24px;
+    --h: 36px; --h-sm: 28px; --h-touch: 40px;
+    /* room the shape chips take at the bottom: their offset, height, air */
+    --prompt-room: calc(var(--s5) + var(--h-sm) + var(--s6));
+    --r: 8px; --r-sm: 6px; --r-in: 4px; --r-panel: 24px; /* --r-sm: tiles narrower than 32px */
+    --t-label: 11px; --t-body: 13px; --t-field: 16px;
+    --panel-w: 280px;
+    --bg: #0c0b0a;
+    --fg: #f2f2ef;
+    --muted: rgba(242, 242, 239, 0.5);
+    --panel: rgba(22, 22, 20, 0.76);
+    --line: rgba(255, 255, 255, 0.1);
+    --chip: rgba(255, 255, 255, 0.06);
+    --chip-on: rgba(255, 255, 255, 0.14);
+    --ease: cubic-bezier(0.23, 1, 0.32, 1);
+    color-scheme: dark;
+  }
+  :root[data-ground="light"] {
+    --fg: #1b1b19;
+    --muted: rgba(27, 27, 25, 0.5);
+    --panel: rgba(255, 255, 255, 0.8);
+    --line: rgba(0, 0, 0, 0.1);
+    --chip: rgba(0, 0, 0, 0.045);
+    --chip-on: rgba(0, 0, 0, 0.1);
+    color-scheme: light;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; }
+  body {
+    background: var(--bg); color: var(--fg);
+    font: var(--t-body)/1.25 ui-sans-serif, -apple-system, "SF Pro Text", "Inter", system-ui, sans-serif;
+    -webkit-font-smoothing: antialiased; overflow: hidden;
+    transition: background-color 300ms var(--ease);
+  }
+  button, input { font: inherit; color: inherit; }
+  button { border: 0; padding: 0; background: none; cursor: pointer; -webkit-tap-highlight-color: transparent; }
+  :focus { outline: none; }
+  :focus-visible { outline: 2px solid var(--fg); outline-offset: 2px; }
+
+  /* figure: the area left of the panel and above the shape chips */
+  #stage {
+    position: fixed; top: 0; left: 0;
+    width: calc(100% - var(--panel-w) - 2 * var(--s4)); height: calc(100% - var(--prompt-room));
+    display: block; touch-action: pan-y;
+  }
+
+  /* shape chips along the bottom */
+  .prompt {
+    position: fixed; bottom: var(--s5);
+    left: calc((100% - var(--panel-w) - 2 * var(--s4)) / 2);
+    transform: translateX(-50%);
+    width: calc(100% - var(--panel-w) - 4 * var(--s4));
+    display: grid; gap: var(--s2); justify-items: center;
+  }
+  /* centred when they fit, scroll from the first chip when they do not */
+  .quick { display: flex; flex-wrap: nowrap; gap: var(--s1); width: 100%; overflow-x: auto; scrollbar-width: none; }
+  .quick::-webkit-scrollbar { display: none; }
+  .quick > :first-child { margin-left: auto; }
+  .quick > :last-child { margin-right: auto; }
+  .pill {
+    height: var(--h-sm); padding: 0 var(--s3); border-radius: 999px; white-space: nowrap; flex: none;
+    background: var(--panel); backdrop-filter: blur(16px); -webkit-backdrop-filter: blur(16px);
+    transition: background-color 160ms var(--ease), box-shadow 160ms var(--ease), transform 160ms var(--ease);
+  }
+  .pill:hover { box-shadow: inset 0 0 0 1px var(--line); }
+  .pill:active { transform: scale(0.96); }
+  .pill[aria-pressed="true"] { box-shadow: inset 0 0 0 1px var(--muted); }
+
+  /* panel */
+  .panel {
+    position: fixed; top: var(--s4); right: var(--s4); width: var(--panel-w); max-height: calc(100% - 2 * var(--s4));
+    background: var(--panel); backdrop-filter: blur(18px); -webkit-backdrop-filter: blur(18px);
+    border-radius: var(--r-panel); padding: var(--s4);
+    display: grid; gap: var(--s5); align-content: start;
+    overflow-y: auto; scrollbar-width: none;
+  }
+  .panel::-webkit-scrollbar { display: none; }
+  .section { display: grid; gap: var(--s2); }
+  .label {
+    height: 16px; display: flex; align-items: center; justify-content: space-between;
+    color: var(--muted); font-size: var(--t-label); letter-spacing: 0.02em;
+  }
+  /* fixed width so 6 -> 14 or 0.5 -> 1.25 never moves anything */
+  .label output { font-variant-numeric: tabular-nums; min-width: 4ch; text-align: right; }
+
+  /* one look for every square control */
+  .ctl {
+    height: var(--h); border-radius: var(--r); background: var(--chip);
+    display: grid; place-items: center; position: relative;
+    transition: background-color 160ms var(--ease), box-shadow 160ms var(--ease), transform 160ms var(--ease);
+  }
+  .ctl:hover { background: var(--chip-on); }
+  .ctl:active { transform: scale(0.96); }
+  .ctl[aria-pressed="true"] { background: var(--chip-on); box-shadow: inset 0 0 0 1px var(--muted); }
+
+  .primary {
+    height: var(--h); border-radius: var(--r); background: var(--fg); color: var(--bg); font-weight: 600;
+    display: flex; align-items: center; justify-content: center; gap: var(--s2);
+    transition: transform 160ms var(--ease), opacity 160ms var(--ease);
+  }
+  .primary:hover { opacity: 0.9; }
+  .primary:active { transform: scale(0.98); }
+  .spin-icon { transition: transform 360ms var(--ease); }
+  .rolled .spin-icon { transform: rotate(90deg); }
+
+  .row6 { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: var(--s1); }
+  .row5 { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: var(--s1); }
+  .row3 { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--s1); }
+  .row2 { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--s1); }
+
+  /* your signs: one tray of six slots, so it reads as what you have, not as buttons */
+  .tray {
+    height: calc(var(--h) + 3 * var(--s1)); display: grid; grid-template-columns: repeat(6, minmax(0, 1fr));
+    gap: var(--s1); padding: var(--s1); background: var(--chip);
+    border-radius: calc(var(--r-sm) + var(--s1));
+  }
+  #tiles .tile { height: auto; background: transparent; border-radius: var(--r-sm); }
+  #tiles .tile:hover { background: var(--chip); }
+  #tiles .tile[aria-pressed="true"] { background: var(--chip-on); }
+  .tile canvas, .strip canvas { width: 22px; height: 22px; display: block; }
+  #tiles .tile { transition: opacity 160ms var(--ease), background-color 160ms var(--ease), box-shadow 160ms var(--ease), transform 160ms var(--ease); }
+  /* a locked sign shows a lock, like Coolors */
+  .tile .pin { position: absolute; top: 3px; right: 3px; color: var(--fg); opacity: 0; transition: opacity 160ms var(--ease); }
+  .tile .pin svg { display: block; }
+  .tile[aria-pressed="true"] .pin { opacity: 1; }
+  /* fixed slot: the text changes, the box does not */
+  #hint { flex: 1; min-width: 0; height: 16px; line-height: 16px; margin-left: var(--s3); text-align: right; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  /* sign styles: labelled cards, Random is one of them (Leonardo, Canva) */
+  .styles { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--s1); }
+  .style { height: calc(var(--h) + var(--s4)); display: flex; flex-direction: column; align-items: center; justify-content: center; gap: var(--s1); }
+  .style canvas, .style svg { display: block; }
+  .style .name { font-size: var(--t-label); color: var(--muted); }
+  .style[aria-pressed="true"] .name { color: var(--fg); }
+  .style .aa { font-size: var(--t-body); font-weight: 600; line-height: 18px; }
+  /* the chosen style's details, one slot: random signs + regenerate, a preview strip, or the letters field */
+  .detail { height: calc(var(--h) + 3 * var(--s1)); display: grid; }
+  .detail > * { grid-area: 1 / 1; }
+  .detail[data-mode="random"] .strip, .detail[data-mode="random"] #letters,
+  .detail[data-mode="preset"] .randomrow, .detail[data-mode="preset"] #letters,
+  .detail[data-mode="letters"] .randomrow, .detail[data-mode="letters"] .strip { visibility: hidden; }
+  #letters { height: 100%; }
+  .randomrow { display: grid; grid-template-columns: minmax(0, 1fr) var(--h); gap: var(--s1); }
+  .randomrow #dice { height: 100%; }
+  .strip { pointer-events: none; }
+  .strip .cell { display: grid; place-items: center; }
+  .preset canvas { display: block; }
+  .preset .aa { font-size: var(--t-body); font-weight: 600; }
+
+  .text {
+    height: var(--h); width: 100%; border: 0; border-radius: var(--r); background: var(--chip);
+    padding: 0 var(--s3); font-size: var(--t-body);
+    transition: box-shadow 160ms var(--ease), background-color 160ms var(--ease);
+  }
+  .text::placeholder { color: var(--muted); }
+  .text:focus, .text.on { background: var(--chip-on); box-shadow: inset 0 0 0 1px var(--muted); }
+  .text:focus-visible { outline: none; }
+
+  .seg { height: var(--h); display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); padding: var(--s1); border-radius: var(--r); background: var(--chip); }
+  .seg button {
+    border-radius: var(--r-in); display: grid; place-items: center; color: var(--muted);
+    transition: background-color 160ms var(--ease), color 160ms var(--ease);
+  }
+  .seg button[aria-pressed="true"] { background: var(--chip-on); color: var(--fg); }
+  /* background: a pill of two dots, dark and white; the chosen half fills */
+  .gpill { height: var(--h); display: grid; grid-template-columns: 1fr 1fr; padding: var(--s1); border-radius: 999px; background: var(--chip); }
+  .gpill button { border-radius: 999px; display: grid; place-items: center; transition: background-color 160ms var(--ease); }
+  .gpill button:hover { background: var(--chip-on); }
+  .gpill button[aria-pressed="true"] { background: var(--chip-on); box-shadow: inset 0 0 0 1px var(--muted); }
+  .gdot { width: 14px; height: 14px; border-radius: 999px; box-shadow: 0 0 0 1px var(--muted); }
+  .gdot.dark { background: #0c0b0a; }
+  .gdot.white { background: #ffffff; }
+
+  /* one row whatever the count: palettes plus the dice, each swatch fills its column up to 28 */
+  .swatches { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: var(--s1); }
+  .swatch {
+    justify-self: center; width: 100%; max-width: var(--h-sm); aspect-ratio: 1; height: auto; border-radius: 999px;
+    box-shadow: inset 0 0 0 1px var(--line);
+    display: grid; place-items: center; background: var(--chip);
+    transition: transform 160ms var(--ease), box-shadow 160ms var(--ease);
+  }
+  .swatch:active { transform: scale(0.92); }
+  .swatch[aria-pressed="true"] { box-shadow: 0 0 0 2px var(--bg), 0 0 0 3px var(--fg); }
+  /* dot and label centred as one group, so the label never runs into the edge */
+  .well { display: flex; align-items: center; justify-content: center; gap: var(--s2); padding: 0 var(--s2); font-size: var(--t-body); white-space: nowrap; }
+  .well input { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; cursor: pointer; border: 0; padding: 0; }
+  .well .dot { width: 10px; height: 10px; border-radius: 999px; flex: none; box-shadow: 0 0 0 1px var(--muted); }
+
+  .sliders { display: grid; grid-template-columns: 1fr 1fr; gap: var(--s3) var(--s4); }
+  .slider { display: grid; gap: var(--s1); transition: opacity 160ms var(--ease); }
+  .slider.off { opacity: 0.35; }
+  input[type="range"] { -webkit-appearance: none; appearance: none; width: 100%; height: 16px; background: transparent; margin: 0; cursor: pointer; }
+  input[type="range"]:disabled { cursor: default; }
+  input[type="range"]::-webkit-slider-runnable-track { height: 4px; border-radius: 999px; background: var(--chip-on); }
+  input[type="range"]::-moz-range-track { height: 4px; border-radius: 999px; background: var(--chip-on); }
+  input[type="range"]::-webkit-slider-thumb { -webkit-appearance: none; width: 16px; height: 16px; border-radius: 999px; background: var(--fg); margin-top: -6px; border: 0; }
+  input[type="range"]::-moz-range-thumb { width: 16px; height: 16px; border-radius: 999px; background: var(--fg); border: 0; }
+
+  .tune { display: none; }
+
+  @media (max-width: 760px) {
+    #stage { width: 100%; height: calc(100% - var(--prompt-room)); }
+    .prompt { left: 50%; width: calc(100% - 2 * var(--s4)); bottom: max(var(--s4), env(safe-area-inset-bottom)); }
+    .panel {
+      top: auto; left: var(--s2); right: var(--s2); bottom: var(--s2); width: auto; max-height: 60vh;
+      transform: translateY(calc(100% + var(--s4))); transition: transform 380ms var(--ease);
+      padding-bottom: max(var(--s4), env(safe-area-inset-bottom));
+    }
+    .panel.open { transform: translateY(0); }
+    .tune {
+      display: grid; place-items: center; position: fixed; top: max(var(--s3), env(safe-area-inset-top)); right: var(--s3);
+      width: var(--h-touch); height: var(--h-touch); border-radius: 999px;
+      background: var(--panel); backdrop-filter: blur(16px); -webkit-backdrop-filter: blur(16px);
+    }
+    .prompt { transition: opacity 200ms var(--ease); }
+    body.tuning .prompt { opacity: 0; pointer-events: none; }
+  }
+  /* phones zoom into fields under 16px */
+  @media (pointer: coarse) { .text { font-size: var(--t-field); } }
+  @media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
+</style>
+</head>
+<body>
+<canvas id="stage" aria-label="3D figure drawn with glyphs"></canvas>
+
+<nav class="prompt" id="prompt" aria-label="Shapes">
+  <div class="quick" id="quick"></div>
+</nav>
+
+<button class="tune" id="tune" aria-label="Controls" aria-expanded="false">
+  <svg width="18" height="18" viewBox="0 0 18 18" fill="none" aria-hidden="true"><path d="M3 5h12M3 13h12" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/><circle cx="7" cy="5" r="2" fill="var(--panel)" stroke="currentColor" stroke-width="1.6"/><circle cx="11" cy="13" r="2" fill="var(--panel)" stroke="currentColor" stroke-width="1.6"/></svg>
+</button>
+
+<aside class="panel" id="panel" aria-label="Controls">
+  <section class="section">
+    <div class="label"><span>Signs</span><span id="hint"></span></div>
+    <div class="styles" id="signs"></div>
+    <div class="detail" id="detail">
+      <div class="randomrow">
+        <div class="tray" id="tiles"></div>
+        <button class="ctl" id="dice" type="button" aria-label="New random signs" title="New random signs"><svg class="spin-icon" width="16" height="16" viewBox="0 0 16 16" fill="none" aria-hidden="true"><path d="M13 8a5 5 0 1 1-1.5-3.6M13 2.5v3h-3" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
+      </div>
+      <div class="tray strip" id="strip" aria-hidden="true"></div>
+      <input class="text" id="letters" placeholder="Type letters, like RAHA" spellcheck="false" autocomplete="off" aria-label="Your letters">
+    </div>
+  </section>
+  <section class="section">
+    <div class="label">Grid</div>
+    <div class="seg" id="grid">
+      <button data-v="hex" aria-label="Hex grid" title="Hex"><svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><path d="M8 1.5l5.6 3.25v6.5L8 14.5l-5.6-3.25v-6.5z" fill="none" stroke="currentColor" stroke-width="1.5"/></svg></button>
+      <button data-v="square" aria-label="Square grid" title="Square"><svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><rect x="2.5" y="2.5" width="11" height="11" rx="1" fill="none" stroke="currentColor" stroke-width="1.5"/></svg></button>
+      <button data-v="brick" aria-label="Brick grid" title="Brick"><svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><path d="M1.75 3.25h12.5v4.5H1.75zM1.75 7.75h12.5v4.5H1.75zM8 3.25v4.5M4.9 7.75v4.5M11.1 7.75v4.5" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/></svg></button>
+      <button data-v="diamond" aria-label="Diamond grid" title="Diamond"><svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><path d="M8 1.75L14.25 8 8 14.25 1.75 8z" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/></svg></button>
+      <button data-v="triangle" aria-label="Triangle grid" title="Triangle"><svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><path d="M1.5 13L5 3l3.5 10zM8.5 13L12 3l3.5 10M5 3h7" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round"/></svg></button>
+      <button data-v="radial" aria-label="Radial grid" title="Radial"><svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><g fill="currentColor"><circle cx="13.50" cy="8.00" r="1.2"/><circle cx="11.89" cy="11.89" r="1.2"/><circle cx="8.00" cy="13.50" r="1.2"/><circle cx="4.11" cy="11.89" r="1.2"/><circle cx="2.50" cy="8.00" r="1.2"/><circle cx="4.11" cy="4.11" r="1.2"/><circle cx="8.00" cy="2.50" r="1.2"/><circle cx="11.89" cy="4.11" r="1.2"/><circle cx="8" cy="8" r="1.6"/></g></svg></button>
+      <button data-v="scatter" aria-label="Scatter grid" title="Scatter"><svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><g fill="currentColor"><circle cx="3.5" cy="4" r="1.4"/><circle cx="10.5" cy="3" r="1.4"/><circle cx="7" cy="8.5" r="1.4"/><circle cx="13" cy="10" r="1.4"/><circle cx="4" cy="12.5" r="1.4"/><circle cx="9.5" cy="13.5" r="1.4"/></g></svg></button>
+    </div>
+  </section>
+  <section class="section">
+    <div class="label">Color</div>
+    <div class="swatches" id="palettes"></div>
+    <div class="row3" id="wells">
+      <div class="gpill" id="groundPill" role="group" aria-label="Background">
+        <button type="button" data-v="#0c0b0a" aria-label="Dark background" title="Dark background"><span class="gdot dark"></span></button>
+        <button type="button" data-v="#ffffff" aria-label="White background" title="White background"><span class="gdot white"></span></button>
+      </div>
+      <label class="ctl well"><input type="color" data-k="shadow" aria-label="Shadow color"><span class="dot"></span><span>Shadow</span></label>
+      <label class="ctl well"><input type="color" data-k="light" aria-label="Light color"><span class="dot"></span><span>Light</span></label>
+    </div>
+  </section>
+  <div class="sliders" id="sliders"></div>
+  <div class="row2">
+    <button class="ctl" id="replay" type="button">Replay</button>
+    <button class="ctl" id="copy" type="button">Copy</button>
+  </div>
+</aside>
+
+<script type="module">
+import { mount, DEFAULTS, PALETTES, GLYPH_SETS, drawGlyphs, resolveShape, shuffleRecipe, signsFromRecipe, paletteOf, colorsOf, randomColors } from '../engine/glyph3d.js';
+
+const $ = (id) => document.getElementById(id);
+const QUICK = ['Earth', 'Golden Gate', 'Mount Fuji', 'Saturn', 'Torus', 'Heart', 'Atom', 'Hello'];
+const PRESETS = ['orbit', 'dots', 'rings', 'squares', 'binary'];
+const SLIDERS = [
+  { key: 'cell', label: 'Sign size', min: 5, max: 24, step: 0.5 },
+  { key: 'zoom', label: 'Zoom', min: 0.4, max: 1.6, step: 0.01 },
+  { key: 'spin', label: 'Spin', min: 0, max: 2, step: 0.05 },
+  { key: 'bright', label: 'Bright', min: 0.4, max: 3, step: 0.05 },
+  { key: 'glow', label: 'Glow', min: 0, max: 2, step: 0.05 },
+  { key: 'variation', label: 'Random', min: 0, max: 1, step: 0.01 },
+];
+
+// --- state from the URL hash, so a look can be bookmarked or shared
+function readHash() {
+  const out = {};
+  const q = new URLSearchParams(location.hash.slice(1));
+  for (const [k, v] of q) {
+    if (!(k in DEFAULTS)) continue;
+    const d = DEFAULTS[k];
+    out[k] = typeof d === 'number' ? Number(v) : typeof d === 'boolean' ? v === '1' : v;
+  }
+  return out;
+}
+const GROUND = '#0c0b0a';
+function writeHash(cfg) {
+  const q = new URLSearchParams();
+  for (const [k, v] of Object.entries(cfg)) {
+    if (v === DEFAULTS[k] || k === 'seed' || (k === 'ground' && v === GROUND)) continue;
+    q.set(k, typeof v === 'boolean' ? (v ? '1' : '0') : String(v));
+  }
+  history.replaceState(null, '', q.toString() ? '#' + q : location.pathname);
+}
+
+// The playground keeps one background unless you change Ground yourself:
+// presets and the colour dice only recolour the figure.
+const start = { ...DEFAULTS, ground: GROUND, ...readHash() };
+const fig = mount($('stage'), start);
+window.fig = fig;
+let cfg = fig.config;
+
+function apply(patch) {
+  const ok = fig.set(patch);
+  cfg = fig.config;
+  writeHash(cfg);
+  sync();
+  return ok;
+}
+
+// --- quick chips
+for (const word of QUICK) {
+  const b = document.createElement('button');
+  b.type = 'button'; b.className = 'pill'; b.textContent = word; b.dataset.word = word;
+  b.onclick = () => apply({ shape: word, formula: '' });
+  $('quick').append(b);
+}
+
+const ink = () => getComputedStyle(document.documentElement).getPropertyValue('--fg').trim() || '#fff';
+const DICE = $('dice').querySelector('svg').outerHTML;
+
+// --- signs. Pick a style; Random is one of them. Under the cards, the
+// chosen style's details: Random shows your signs (tap to lock) and a
+// regenerate button, a preset shows its signs, Letters shows a field.
+const locked = new Set();
+const STYLES = [['shuffle', 'Random'], ['orbit', 'Orbit'], ['dots', 'Dots'], ['rings', 'Rings'], ['squares', 'Squares'], ['letters', 'Letters']];
+const LOCK_ICON = '<svg width="10" height="10" viewBox="0 0 10 10" aria-hidden="true"><rect x="1.5" y="4.5" width="7" height="5" rx="1" fill="currentColor"/><path d="M3 4.5V3a2 2 0 0 1 4 0v1.5" fill="none" stroke="currentColor" stroke-width="1.3"/></svg>';
+const RANDOM_ICON = '<svg width="18" height="18" viewBox="0 0 18 18" fill="none" aria-hidden="true"><rect x="2.5" y="2.5" width="13" height="13" rx="3" stroke="currentColor" stroke-width="1.6"/><circle cx="6.3" cy="6.3" r="1.2" fill="currentColor"/><circle cx="9" cy="9" r="1.2" fill="currentColor"/><circle cx="11.7" cy="11.7" r="1.2" fill="currentColor"/></svg>';
+const ICON = { orbit: 2, dots: 3, rings: 3, squares: 3 };
+if (!cfg.recipe || /[A-Za-z]\d/.test(cfg.recipe.split('-')[1] || '')) { fig.set({ recipe: shuffleRecipe('') }); cfg = fig.config; }
+function paintStyles() {
+  $('signs').innerHTML = '';
+  for (const [v, name] of STYLES) {
+    const b = document.createElement('button');
+    b.type = 'button'; b.className = 'ctl style'; b.dataset.v = v; b.setAttribute('aria-label', name + ' signs');
+    if (v === 'shuffle') b.insertAdjacentHTML('beforeend', RANDOM_ICON);
+    else if (v === 'letters') b.insertAdjacentHTML('beforeend', '<span class="aa">Aa</span>');
+    else {
+      const cv = document.createElement('canvas');
+      drawGlyphs(cv, { glyphs: [GLYPH_SETS[v].glyphs[ICON[v]]] }, 36, ink());
+      cv.style.width = cv.style.height = '18px';
+      b.append(cv);
+    }
+    const label = document.createElement('span'); label.className = 'name'; label.textContent = name;
+    b.append(label);
+    b.onclick = () => {
+      if (v === 'letters') { apply({ signs: 'letters' }); $('letters').focus(); return; }
+      apply({ signs: v });
+    };
+    $('signs').append(b);
+  }
+}
+function paintTiles() {
+  const set = signsFromRecipe(cfg.recipe);
+  $('tiles').innerHTML = '';
+  $('tiles').dataset.recipe = cfg.recipe;
+  set.glyphs.forEach((glyph, i) => {
+    const token = String(set.seeds[i]);
+    const b = document.createElement('button');
+    b.type = 'button'; b.className = 'ctl tile'; b.dataset.token = token;
+    b.setAttribute('aria-label', 'Lock this sign');
+    const cv = document.createElement('canvas');
+    drawGlyphs(cv, { glyphs: [glyph] }, 44, ink());
+    const pin = document.createElement('span'); pin.className = 'pin'; pin.innerHTML = LOCK_ICON;
+    b.append(cv, pin);
+    b.onclick = () => { locked.has(token) ? locked.delete(token) : locked.add(token); syncTiles(); };
+    $('tiles').append(b);
+  });
+  syncTiles();
+}
+function paintStrip() {
+  $('strip').innerHTML = '';
+  if (!GLYPH_SETS[cfg.signs]) return;
+  const g = GLYPH_SETS[cfg.signs].glyphs;
+  const idx = g.length > 6 ? Array.from({ length: 6 }, (_, i) => Math.round((i * (g.length - 1)) / 5)) : g.map((_, i) => i);
+  for (const i of idx) {
+    const cell = document.createElement('div'); cell.className = 'cell';
+    const cv = document.createElement('canvas');
+    drawGlyphs(cv, { glyphs: [g[i]] }, 44, ink());
+    cell.append(cv);
+    $('strip').append(cell);
+  }
+}
+function syncTiles() {
+  for (const b of $('tiles').children) b.setAttribute('aria-pressed', String(locked.has(b.dataset.token)));
+  const n = [...$('tiles').children].filter((b) => locked.has(b.dataset.token)).length;
+  $('hint').textContent = cfg.signs === 'shuffle' ? (n ? `${n} locked` : 'Tap a sign to lock it') : '';
+}
+$('dice').onclick = () => {
+  apply({ signs: 'shuffle', recipe: shuffleRecipe(cfg.recipe, [...locked]) });
+  $('dice').classList.toggle('rolled');
+};
+$('letters').addEventListener('input', (e) => { if (e.target.value.trim()) apply({ signs: 'letters', letters: e.target.value }); });
+
+// --- background: one tap for dark or white; the figure's colours adapt
+for (const b of $('groundPill').children) b.onclick = () => apply({ ground: b.dataset.v });
+
+// --- grid
+for (const b of $('grid').children) b.onclick = () => apply({ grid: b.dataset.v });
+
+// --- colours: presets and the dice recolour the figure; only Ground changes the background
+for (const [name, p] of Object.entries(PALETTES)) {
+  const b = document.createElement('button');
+  b.type = 'button'; b.className = 'swatch'; b.dataset.v = name; b.setAttribute('aria-label', name + ' colors');
+  // a sign palette shows its colours as a pie (what you see on the figure,
+  // brightest first); a shade palette shows its ramp from shadow to light
+  if (p.byGlyph) {
+    const g = p.byGlyph, cols = [...new Set([g[6], g[5], g[2], g[1], g[0]])].slice(0, 4);
+    const step = 100 / cols.length;
+    b.style.background = `conic-gradient(${cols.map((c, i) => `${c} ${i * step}% ${(i + 1) * step}%`).join(', ')})`;
+  } else {
+    const st = p.ink ? [...p.stops].reverse() : p.stops;
+    b.style.background = `linear-gradient(135deg, ${st.slice(0, 4).join(', ')})`;
+  }
+  b.onclick = () => apply({ palette: name });
+  $('palettes').append(b);
+}
+const colorDice = document.createElement('button');
+colorDice.type = 'button'; colorDice.className = 'swatch'; colorDice.id = 'colorDice';
+colorDice.setAttribute('aria-label', 'Shuffle colors'); colorDice.innerHTML = DICE;
+$('palettes').append(colorDice);
+
+function setColor(k, v) {
+  if (k === 'ground') return apply({ ground: v });
+  const c = colorsOf(cfg);
+  // a multi-colour palette stays multi-colour: Shadow is its body, Light its brightest sign
+  if (c.signs) {
+    const five = [...c.signs];
+    five[k === 'shadow' ? 0 : 4] = v;
+    return apply({ palette: 'custom', colors: five.join(',') });
+  }
+  c[k] = v;
+  apply({ palette: 'custom', colors: [c.shadow, c.light].join(',') });
+}
+for (const input of $('wells').querySelectorAll('input')) input.addEventListener('input', () => setColor(input.dataset.k, input.value));
+colorDice.onclick = () => {
+  // five contrasting colours, one per sign, picked for the ground you have
+  apply({ palette: 'custom', colors: randomColors(colorsOf(cfg).ground) });
+  colorDice.classList.toggle('rolled');
+};
+
+// --- sliders, two per row
+for (const s of SLIDERS) {
+  const wrap = document.createElement('label');
+  wrap.className = 'slider'; wrap.dataset.key = s.key;
+  wrap.innerHTML = `<span class="label"><span>${s.label}</span><output></output></span>`;
+  const input = document.createElement('input');
+  Object.assign(input, { type: 'range', min: s.min, max: s.max, step: s.step });
+  input.dataset.key = s.key;
+  input.oninput = () => apply({ [s.key]: Number(input.value) });
+  wrap.append(input);
+  $('sliders').append(wrap);
+}
+
+// --- actions
+$('replay').onclick = () => fig.replay();
+$('copy').onclick = async () => {
+  const opts = {};
+  for (const [k, v] of Object.entries(cfg)) {
+    if (k === 'recipe' && cfg.signs !== 'shuffle') continue;
+    if (k === 'letters' && cfg.signs !== 'letters') continue;
+    if (k === 'colors' && cfg.palette !== 'custom') continue;
+    if (k === 'formula' || k === 'seed') continue;
+    if (v !== DEFAULTS[k] || k === 'shape') opts[k] = v;
+  }
+  const snippet = `<canvas id="figure" style="width:100%;height:520px"></canvas>
+<script type="module">
+  import { mount } from './glyph3d.js';
+  mount(document.getElementById('figure'), ${JSON.stringify(opts, null, 2).replace(/\n/g, '\n  ')});
+<\/script>`;
+  let ok = true;
+  try { await navigator.clipboard.writeText(snippet); } catch { ok = false; }
+  $('copy').textContent = ok ? 'Copied' : 'Blocked';
+  setTimeout(() => ($('copy').textContent = 'Copy'), 1200);
+};
+
+// --- phone sheet
+function closeSheet() {
+  $('panel').classList.remove('open'); document.body.classList.remove('tuning');
+  $('tune').setAttribute('aria-expanded', 'false');
+}
+$('tune').onclick = () => {
+  const open = $('panel').classList.toggle('open');
+  document.body.classList.toggle('tuning', open);
+  $('tune').setAttribute('aria-expanded', String(open));
+};
+$('stage').addEventListener('click', () => { if ($('panel').classList.contains('open')) closeSheet(); });
+
+// --- reflect state (only states change here; layout never does)
+let painted = '', tilesKey = '';
+function sync() {
+  const pal = paletteOf(cfg);
+  const ground = pal.ink ? 'light' : 'dark';
+  document.documentElement.dataset.ground = ground;
+  document.documentElement.style.setProperty('--bg', pal.bg);
+  if (ground !== painted) { paintStyles(); painted = ground; tilesKey = ''; }
+  const tk = [ground, cfg.recipe, cfg.signs].join('|');
+  if (tk !== tilesKey) { paintTiles(); paintStrip(); tilesKey = tk; } else syncTiles();
+  $('detail').dataset.mode = cfg.signs === 'shuffle' ? 'random' : cfg.signs === 'letters' ? 'letters' : 'preset';
+  for (const b of $('signs').children) b.setAttribute('aria-pressed', String(b.dataset.v === cfg.signs));
+  if (document.activeElement !== $('letters')) $('letters').value = cfg.signs === 'letters' ? cfg.letters : '';
+  for (const b of $('grid').children) b.setAttribute('aria-pressed', String(b.dataset.v === cfg.grid));
+  const gnow = colorsOf(cfg).ground.toLowerCase();
+  for (const b of $('groundPill').children) b.setAttribute('aria-pressed', String(b.dataset.v === gnow));
+  for (const b of $('palettes').children) if (b.dataset.v) b.setAttribute('aria-pressed', String(b.dataset.v === cfg.palette));
+  const cols = colorsOf(cfg);
+  for (const input of $('wells').querySelectorAll('input')) {
+    const v = cols[input.dataset.k];
+    if (document.activeElement !== input) input.value = v;
+    input.nextElementSibling.style.background = v;
+  }
+  for (const input of $('sliders').querySelectorAll('input')) {
+    const k = input.dataset.key, v = cfg[k];
+    if (document.activeElement !== input) input.value = v;
+    input.parentElement.querySelector('output').textContent = Number.isInteger(v) ? v : v.toFixed(2);
+    if (k === 'glow') { input.disabled = !!pal.ink; input.parentElement.classList.toggle('off', !!pal.ink); }
+  }
+  const shape = resolveShape(cfg.shape);
+  for (const b of $('quick').children) b.setAttribute('aria-pressed', String(resolveShape(b.dataset.word).key === shape.key && (shape.key !== 'text' || b.dataset.word.toLowerCase() === String(cfg.shape).toLowerCase())));
+}
+writeHash(cfg);
+sync();
+
+// --- live reload while working locally: serve.py reports when any file
+// changes and the page reloads itself (the look survives, it is in the URL)
+if (/^(localhost|127\.0\.0\.1)$/.test(location.hostname)) {
+  let seen = null;
+  setInterval(async () => {
+    try {
+      const v = await (await fetch('/__version', { cache: 'no-store' })).text();
+      if (seen && v !== seen) location.reload();
+      seen = v;
+    } catch {}
+  }, 1500);
+}
+</script>
+</body>
+</html>

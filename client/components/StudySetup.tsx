@@ -3,7 +3,7 @@ import { HugeiconsIcon } from '@hugeicons/react'
 import { useEffect, useRef, useState, type RefObject } from 'react'
 import { APPROACHES, DEFAULT_STUDY_PREFERENCES, DIAGRAM_STYLES, LEVELS, type StudyPreferences } from '../../shared/types/StudyPreferences'
 import type { Appearance } from '../appearance'
-import { getAgentModelDefinition, type AgentModelName } from '../../shared/models'
+import { getAgentModelDefinition, isLocalTutor, type AgentModelName } from '../../shared/models'
 import { type ConnectionStatus } from './TutorOptions'
 import { DevelopmentApiSetup, TutorConnection, TutorConnectionLoading, VoiceConnection, type TutorConnectionView } from './LocalConnections'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from './ui/tabs'
@@ -181,7 +181,7 @@ function StudyQuestions({ onFinish, onBack, title, ...tutor }: TutorSetupProps &
 				</div>}
 				<div className="onboarding-actions">
 					<Button variant="secondary" onClick={() => step ? setStep(step - 1) : onBack()}>Back</Button>
-					{connection && <Button onClick={() => last ? onFinish() : setStep(step + 1)}>{last ? 'Open my notebook' : 'Continue'}</Button>}
+					{connection && <Button onClick={() => last ? onFinish() : setStep(step + 1)}>{last ? 'Open Socratica' : 'Continue'}</Button>}
 				</div>
 			</div>
 		</div>
@@ -190,13 +190,14 @@ function StudyQuestions({ onFinish, onBack, title, ...tutor }: TutorSetupProps &
 
 const connectionChoices = [
 	{ id: 'codex', label: 'Codex CLI' },
-	{ id: 'claude-code', label: 'Claude Code CLI' },
+	{ id: 'claude-code', label: 'Claude Code' },
+	{ id: 'antigravity', label: 'Antigravity' },
 	{ id: 'tutor-api', label: 'API key' },
 ] as const
 
 function OnboardingConnection({ model, status, onUseModel, onChange, checking, failed, refresh, voice }: TutorSetupProps & { voice: boolean }) {
 	const provider = getAgentModelDefinition(model).provider
-	const [view, setView] = useState<TutorConnectionView>(provider === 'codex' || provider === 'claude-code' ? provider : 'tutor-api')
+	const [view, setView] = useState<TutorConnectionView>(isLocalTutor(provider) ? provider : 'tutor-api')
 	const cliLabel = connectionChoices.find(choice => choice.id === view && choice.id !== 'tutor-api')?.label
 	const loadingTutor = checking && !voice && (cliLabel || !status)
 	const content = import.meta.env.MODE !== 'desktop'
@@ -210,7 +211,7 @@ function OnboardingConnection({ model, status, onUseModel, onChange, checking, f
 			{voice && checking && !status && <p role="status">Checking local connections…</p>}
 			{status && !loadingTutor && (voice ? <VoiceConnection settings={status} onChange={onChange} />
 				: <TutorConnection view={view} settings={status} model={model} onChange={onChange}
-					onUseModel={onUseModel} checking={checking} refresh={refresh} selectCodexOnSignIn={false} enableApiSelection />)}
+					onUseModel={onUseModel} checking={checking} refresh={refresh} enableApiSelection />)}
 		</>
 	if (voice) return content
 	return <Tabs className="onboarding-tutor-tabs" value={view} onValueChange={setView}>
@@ -223,7 +224,7 @@ function OnboardingConnection({ model, status, onUseModel, onChange, checking, f
 
 function WebSetupGuide({ view }: { view: TutorConnectionView }) {
 	if (view !== 'tutor-api') return <p className="text-sm text-muted-foreground">
-		Open Socratica’s desktop preview to connect {view === 'codex' ? 'Codex CLI' : 'Claude Code CLI'} on this Mac.
+		Start Socratica locally to connect {connectionChoices.find(choice => choice.id === view)?.label}.
 	</p>
 	return <DevelopmentApiSetup />
 }

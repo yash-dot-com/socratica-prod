@@ -13,3 +13,5 @@ dist/
 /src-tauri/gen/schemas/
 /src-tauri/binaries/
 /src-tauri/desktop-runtime/
+
+/.browser-dist/

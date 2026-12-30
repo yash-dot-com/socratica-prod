@@ -1,5 +1,4 @@
-import { Atom, atom, RecordsDiff, TLRecord } from 'tldraw'
-import type { TldrawAgent } from '../TldrawAgent'
+import { squashRecordDiffs, type RecordsDiff, type TLRecord, type TLShapeId } from 'tldraw'
 import { BaseAgentManager } from './BaseAgentManager'
 
 /**
@@ -7,10 +6,14 @@ import { BaseAgentManager } from './BaseAgentManager'
  * This allows the agent to be aware of changes the user makes between prompts.
  */
 export class AgentUserActionTracker extends BaseAgentManager {
-	/**
-	 * An atom that stores document changes made by the user since the previous request.
-	 */
-	private $userActionHistory: Atom<RecordsDiff<TLRecord>[]>
+	// Only the net board changes reach the next prompt. Coalesce drag and pen
+	// events immediately instead of retaining every intermediate shape.
+	private changes = new Map<TLShapeId, RecordsDiff<TLRecord>>()
+
+	private track(id: TLShapeId, change: RecordsDiff<TLRecord>) {
+		const previous = this.changes.get(id)
+		this.changes.set(id, previous ? squashRecordDiffs([previous, change]) : change)
+	}
 
 	/**
 	 * A function that stops recording user actions.
@@ -18,20 +21,11 @@ export class AgentUserActionTracker extends BaseAgentManager {
 	private stopRecordingFn: (() => void) | null = null
 
 	/**
-	 * Creates a new user action tracker for the given agent.
-	 * Initializes with an empty action history.
-	 */
-	constructor(agent: TldrawAgent) {
-		super(agent)
-		this.$userActionHistory = atom('userActionHistory', [])
-	}
-
-	/**
 	 * Reset the user action tracker to its initial state.
 	 * Clears the action history but does not stop recording.
 	 */
 	reset(): void {
-		this.$userActionHistory.set([])
+		this.clearHistory()
 	}
 
 	/**
@@ -51,7 +45,7 @@ export class AgentUserActionTracker extends BaseAgentManager {
 					updated: {},
 					removed: {},
 				}
-				this.$userActionHistory.update((prev) => [...prev, change])
+				this.track(shape.id, change)
 				return
 			}
 		)
@@ -66,7 +60,7 @@ export class AgentUserActionTracker extends BaseAgentManager {
 					updated: {},
 					removed: { [shape.id]: shape },
 				}
-				this.$userActionHistory.update((prev) => [...prev, change])
+				this.track(shape.id, change)
 				return
 			}
 		)
@@ -81,7 +75,7 @@ export class AgentUserActionTracker extends BaseAgentManager {
 					updated: { [prev.id]: [prev, next] },
 					removed: {},
 				}
-				this.$userActionHistory.update((prev) => [...prev, change])
+				this.track(prev.id, change)
 				return
 			}
 		)
@@ -110,7 +104,7 @@ export class AgentUserActionTracker extends BaseAgentManager {
 	 * Does not affect recording status.
 	 */
 	clearHistory() {
-		this.$userActionHistory.set([])
+		this.changes.clear()
 	}
 
 	/**
@@ -118,7 +112,7 @@ export class AgentUserActionTracker extends BaseAgentManager {
 	 * @returns An array of record diffs representing user changes.
 	 */
 	getHistory() {
-		return this.$userActionHistory.get()
+		return [...this.changes.values()]
 	}
 
 	/**

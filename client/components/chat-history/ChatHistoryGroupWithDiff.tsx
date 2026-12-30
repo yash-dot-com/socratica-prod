@@ -1,138 +1,102 @@
-import { useCallback, useMemo, useState } from 'react'
-import { ArrowRight01Icon } from '@hugeicons/core-free-icons'
-import { HugeiconsIcon } from '@hugeicons/react'
-import { reverseRecordsDiff, squashRecordDiffs } from 'tldraw'
-import { AgentIcon, AgentIconType } from '../../../shared/icons/AgentIcon'
-import { ChatHistoryActionItem } from '../../../shared/types/ChatHistoryItem'
+import { PencilEdit02Icon } from '@hugeicons/core-free-icons'
+import { memo, useDeferredValue, useLayoutEffect, useMemo, useRef } from 'react'
+import { isRecordsDiffEmpty, squashRecordDiffs, type RecordsDiff, type TLRecord } from 'tldraw'
+import type { ChatHistoryActionItem } from '../../../shared/types/ChatHistoryItem'
+import type { SavedLesson, TeachingOperationFrame } from '../../../shared/types/Teaching'
 import { useAgent } from '../../agent/TldrawAgentAppProvider'
-import { ChatHistoryGroup } from './ChatHistoryGroup'
-import { getActionInfo } from './getActionInfo'
+import { Activity, QueueStep } from '../ai-elements/activity'
+import { Trace } from '../ui/trace'
 import { TldrawDiffViewer } from './TldrawDiffViewer'
-import { Button } from '../ui/button'
-import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '../ui/collapsible'
+import { getActionInfo } from './getActionInfo'
 
-export function ChatHistoryGroupWithDiff({ group }: { group: ChatHistoryGroup }) {
+const drawingTools = new Set(['create', 'update', 'move', 'pen', 'label', 'delete', 'resize',
+	'align', 'distribute', 'stack', 'rotate', 'place', 'sendToBack', 'bringToFront', 'clear'])
+
+export function isDrawingStep({ action, diff }: ChatHistoryActionItem) {
+	return action._type === 'review' || (drawingTools.has(action._type ?? '') &&
+		(!action.complete || (diff && !isRecordsDiffEmpty(diff))))
+}
+
+type Step = { title: string; complete: boolean; diff?: RecordsDiff<TLRecord>; frame?: TeachingOperationFrame }
+
+export const ChatHistoryGroupWithDiff = memo(function ChatHistoryGroupWithDiff({ items, loading }: {
+	items: ChatHistoryActionItem[]
+	loading: boolean
+}) {
 	const agent = useAgent()
-	const { items } = group
-	const { editor } = agent
-	const [open, setOpen] = useState(false)
-	const diff = useMemo(() => open ? squashRecordDiffs(items.map((item) => item.diff)) : null, [items, open])
+	const steps = items.map(({ action, diff }) => {
+		const title = action._type === 'review' ? action.intent || 'Review the board'
+			: getActionInfo(action, agent).description || action._type || 'Draw'
+		return { title, complete: action.complete, diff }
+	})
+	return <DrawingSteps steps={steps} running={loading} />
+}, (a, b) => a.loading === b.loading && a.items.length === b.items.length && a.items.every((item, i) => item === b.items[i]))
 
-	// Accept all changes from this group
-	const handleAccept = useCallback(() => {
-		agent.chat.update((currentChatHistoryItems) => {
-			const newItems = [...currentChatHistoryItems]
-			for (const item of items) {
-				const index = newItems.findIndex((v) => v === item)
-
-				// Mark the item as accepted
-				if (index !== -1) {
-					newItems[index] = { ...item, acceptance: 'accepted' }
-				}
-
-				// Apply the diff if needed
-				if (item.acceptance === 'rejected') {
-					editor.store.applyDiff(item.diff)
-				}
-			}
-			return newItems
+// Lesson playback bypasses chat actions. Use recorded operations, never future plan steps.
+export const LessonDrawingSteps = memo(function LessonDrawingSteps({ record }: { record: SavedLesson }) {
+	const state = record.replayState ?? record.state
+	const steps: Step[] = []
+	for (const step of state.plan.steps) {
+		step.operations.forEach((operation, index) => {
+			if (state.sourceLessonId && (state.plan.steps[state.stepIndex] === step
+				? index >= state.operationIndex : !state.presentedSteps.includes(step.id))) return
+			const frame = state.operationFrames?.[`${step.id}:${index}`]
+			if (!frame?.addedIds.length) return
+			const count = frame.addedIds.length
+			const title = operation.type === 'draw' ? `Draw ${count} ${count === 1 ? 'shape' : 'shapes'}`
+				: operation.type === 'balance-equation' ? 'Balance equation' : 'Write equation'
+			steps.push({ title: `${title} · ${step.intent}`, complete: true, frame })
 		})
-	}, [items, editor, agent.chat])
+	}
+	return steps.length ? <DrawingSteps steps={steps} record={record}
+		running={state.status === 'playing' && state.phase === 'board'} /> : null
+})
 
-	// Reject all changes from this group
-	const handleReject = useCallback(() => {
-		agent.chat.update((currentChatHistoryItems) => {
-			const newItems = [...currentChatHistoryItems]
-			for (const item of items) {
-				const index = newItems.findIndex((v) => v === item)
+function DrawingSteps({ steps, running, record }: { steps: Step[]; running: boolean; record?: SavedLesson }) {
+	const last = steps.at(-1)!
+	return <div className="drawing-steps">
+		<Activity icon={PencilEdit02Icon} title={running ? last.title : 'Drawing steps'}
+			description={String(steps.length)} status={running ? 'running' : undefined}>
+			<DrawingDetails steps={steps} running={running} record={record} />
+		</Activity>
+	</div>
+}
 
-				// Mark the item as rejected
-				if (index !== -1) {
-					newItems[index] = { ...item, acceptance: 'rejected' }
+// Activity mounts its contents only when expanded. No editor or shape snapshots for closed turns.
+function DrawingDetails({ steps, running, record }: { steps: Step[]; running: boolean; record?: SavedLesson }) {
+	const { editor } = useAgent()
+	const list = useRef<HTMLDivElement>(null)
+	const following = useRef(true)
+	// The list opens at the end. Paint the latest rows before mounting older ones.
+	const firstRow = useDeferredValue(0, Math.max(0, steps.length - 8))
+	useLayoutEffect(() => {
+		const element = list.current
+		if (element && following.current) element.scrollTop = element.scrollHeight
+	}, [steps, firstRow])
+	const diff = useMemo(() => {
+		if (!record) return squashRecordDiffs(steps.flatMap(step => step.complete && step.diff ? [step.diff] : []))
+		const board = record.replayState ? undefined : record.board
+		const saved = new Map(board?.shapes.map(shape => [shape.id, shape]))
+		const result: RecordsDiff<TLRecord> = { added: {}, updated: {}, removed: {} }
+		for (const step of steps) {
+			for (const id of step.frame?.addedIds ?? []) {
+				const shape = saved.get(id) ?? editor.getShape(id)
+				if (shape) result.added[id] = shape
+				if (!board && shape?.type === 'arrow') {
+					for (const binding of editor.getBindingsFromShape(id, 'arrow')) result.added[binding.id] = binding
 				}
-
-				// Reverse the diff if needed
-				if (item.acceptance !== 'rejected') {
-					const reverseDiff = reverseRecordsDiff(item.diff)
-					editor.store.applyDiff(reverseDiff)
-				}
-			}
-			return newItems
-		})
-	}, [items, editor, agent.chat])
-
-	// Get the acceptance status of the group
-	// If all items are accepted, the group is accepted
-	// If all items are rejected, the group is rejected
-	// Otherwise, the group is pending
-	const acceptance = useMemo<ChatHistoryActionItem['acceptance']>(() => {
-		if (items.length === 0) return 'pending'
-		const acceptance = items[0].acceptance
-		for (let i = 1; i < items.length; i++) {
-			if (items[i].acceptance !== acceptance) {
-				return 'pending'
 			}
 		}
-		return acceptance
-	}, [items])
-
-	const steps = useMemo(
-		() => items.map((item) => getActionInfo(item.action, agent)),
-		[items, agent]
-	)
-
-	return (
-		<Collapsible open={open} onOpenChange={setOpen} className="min-w-0">
-			<CollapsibleTrigger render={<Button variant="ghost" size="sm" className="chat-disclosure-trigger text-muted-foreground" />}>
-					<HugeiconsIcon icon={ArrowRight01Icon} strokeWidth={2} aria-hidden="true" className={`size-4 shrink-0 transition-transform motion-reduce:transition-none ${open ? 'rotate-90' : ''}`} />
-					<span>Board changes</span>
-					<span className="font-normal">· {items.length} {items.length === 1 ? 'change' : 'changes'}</span>
-					{acceptance !== 'pending' && <span className="font-normal">· {acceptance === 'accepted' ? 'Accepted' : 'Rejected'}</span>}
-				</CollapsibleTrigger>
-			<CollapsibleContent>
-				<div className="ml-2 space-y-2 border-l pl-2 pt-1">
-					<div className="flex flex-wrap items-center gap-2">
-						<Button size="xs" variant="outline" onClick={handleReject} disabled={acceptance === 'rejected'}>
-							{acceptance === 'rejected' ? 'Rejected' : 'Reject'}
-						</Button>
-						<Button size="xs" onClick={handleAccept} disabled={acceptance === 'accepted'}>
-							{acceptance === 'accepted' ? 'Accepted' : 'Accept'}
-						</Button>
-					</div>
-					<DiffSteps steps={steps} />
-					{open && diff && <div className="overflow-hidden rounded-lg border"><TldrawDiffViewer diff={diff} /></div>}
-				</div>
-			</CollapsibleContent>
-		</Collapsible>
-	)
-
-}
-
-interface DiffStep {
-	icon: AgentIconType | null
-	description: string | null
-}
-
-function DiffSteps({ steps }: { steps: DiffStep[] }) {
-	let previousDescription = ''
-	return (
-		<div className="chat-text-detail max-h-36 space-y-2 overflow-y-auto">
-			{steps.map((step, i) => {
-				if (!step.description) return null
-
-				if (step.description === previousDescription) return null
-				previousDescription = step.description
-				return (
-					<div className="flex items-start gap-2" key={'intent-' + i}>
-						{step.icon && (
-							<span className="chat-action-icon shrink-0 [&_svg]:size-3">
-								<AgentIcon type={step.icon} />
-							</span>
-						)}
-						{step.description}
-					</div>
-				)
-			})}
+		for (const binding of board?.bindings ?? []) result.added[binding.id] = binding
+		return result
+	}, [steps, record, editor])
+	return <div className="drawing-details">
+		{!isRecordsDiffEmpty(diff) && <TldrawDiffViewer diff={diff} />}
+		<div className="drawing-step-list" ref={list} onScroll={({ currentTarget: el }) => {
+			following.current = el.scrollHeight - el.scrollTop - el.clientHeight <= 2
+		}}>
+			<Trace>{steps.slice(firstRow).map((step, index) => <QueueStep key={firstRow + index} title={step.title}
+				status={step.complete ? 'done' : running ? 'running' : 'pending'} />)}</Trace>
 		</div>
-	)
+	</div>
 }

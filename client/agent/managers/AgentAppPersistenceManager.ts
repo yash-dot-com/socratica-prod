@@ -29,6 +29,7 @@ export class AgentAppPersistenceManager extends BaseAgentAppManager {
 	private isLoadingState = false
 	private loadError: unknown = null
 	private saveErrorReported = false
+	private lastSaved: PersistedAppState | null = null
 	private saveTimer: ReturnType<typeof setTimeout> | null = null
 
 	/**
@@ -176,9 +177,19 @@ export class AgentAppPersistenceManager extends BaseAgentAppManager {
 	flush() {
 		if (this.saveTimer !== null) clearTimeout(this.saveTimer)
 		this.saveTimer = null
-		if (this.loadError) throw new Error('The saved conversation could not be loaded. Reload before switching notebooks.')
+		if (this.loadError) throw new Error('The saved conversation could not be loaded. Reload before switching chats.')
 		if (this.isLoadingState || this.app.agents.getAgents().length === 0) return
-		this.saveValue('state', this.serializeState())
+		// Snapshot fields come from immutable atoms. Navigation followed by
+		// disposal should not stringify the same transcript twice.
+		const state = this.serializeState()
+		const previous = this.lastSaved?.agents
+		if (previous && Object.keys(previous).length === Object.keys(state.agents).length &&
+			Object.entries(state.agents).every(([id, agent]) => {
+				const saved = previous[id]
+				return saved && (Object.keys(agent) as (keyof PersistedAgentState)[]).every(key => agent[key] === saved[key])
+			})) return
+		this.saveValue('state', state)
+		this.lastSaved = state
 	}
 
 	/** Coalesce token/step updates; persistence never runs inside reactive reads. */
@@ -222,6 +233,7 @@ export class AgentAppPersistenceManager extends BaseAgentAppManager {
 	 */
 	reset() {
 		this.stopAutoSave()
+		this.lastSaved = null
 		this.isLoadingState = false
 	}
 

@@ -12,7 +12,7 @@
 	height: var(--control-height);
 	min-width: var(--control-height);
 	padding-inline: var(--space-8);
-	border-radius: var(--control-radius);
+	border-radius: var(--space-4);
 }
 .tldraw-canvas .tlui-button:focus-visible { outline: 2px solid var(--ring); outline-offset: 2px; }
 .tldraw-canvas .tlui-button[data-testid$=".delete"]:not(:disabled) { color: var(--destructive); }
@@ -30,8 +30,7 @@
 	padding: 0;
 	margin: 0;
 }
-.tldraw-canvas .tlui-main-toolbar__tools[role=toolbar],
-.tldraw-canvas .tlui-main-toolbar__tools[role=toolbar] button { border-radius: var(--radius-pill); }
+.tldraw-canvas .tl-container .tlui-main-toolbar .tlui-button__tool:focus-visible { border-radius: var(--space-4); }
 .tldraw-canvas .tlui-main-toolbar__tools[role=toolbar] > :is(.tlui-row, .tlui-column, .tlui-popover) { margin: 0; padding: 0; }
 .tldraw-canvas :is(.tlui-main-toolbar__tools[role=toolbar], .tlui-main-toolbar__overflow-content) { padding: var(--space-4); }
 .tldraw-canvas :is(.tlui-main-toolbar__tools, .tlui-main-toolbar__overflow-content) {

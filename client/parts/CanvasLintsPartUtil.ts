@@ -12,19 +12,15 @@ export const CanvasLintsPartUtil = registerPromptPartUtil(
 			const { editor, agent } = this
 			if (!editor) return { type: 'canvasLints', lints: [] }
 
-			const shapes = editor.getCurrentPageShapesSorted()
+			// Working mode already tracks the shapes that need inspection.
 			const contextBoundsBox = Box.From(request.bounds)
-			const shapesInBounds = shapes.filter((shape) => {
-				const bounds = editor.getShapeMaskedPageBounds(shape)
-				if (!bounds) return false
-				return contextBoundsBox.includes(bounds)
-			})
-
-			// Use created shapes when in working mode, otherwise use shapes in request bounds
 			const shapesToCheck =
 				agent.mode.getCurrentModeType() === 'working'
 					? agent.lints.getCreatedShapes()
-					: shapesInBounds
+					: editor.getCurrentPageShapesSorted().filter(shape => {
+						const bounds = editor.getShapeMaskedPageBounds(shape)
+						return bounds && contextBoundsBox.includes(bounds)
+					})
 
 			// Get unsurfaced lints and mark them as surfaced
 			const lints = agent.lints.getUnsurfacedLintsForShapes(shapesToCheck)

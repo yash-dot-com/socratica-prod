@@ -108,7 +108,7 @@ export class AgentHighlightOverlayUtil extends OverlayUtil<AgentHighlightOverlay
 			const activeContextItems = activeRequest?.contextItems ?? []
 
 			if (
-				activeRequest?.bounds &&
+				activeRequest?.bounds && !agent.drawing.getBounds() &&
 				!this.isEquivalentToPendingContextArea(activeRequest.bounds, activeContextItems)
 			) {
 				overlays.push({

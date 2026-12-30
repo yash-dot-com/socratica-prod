@@ -1,4 +1,5 @@
 import { BoxModel, JsonValue } from 'tldraw'
+import { boardRows, createGroup } from './compactBoardContext'
 import { BlurryShape } from '../format/BlurryShape'
 import { FocusedShape } from '../format/FocusedShape'
 import { PeripheralShapeCluster } from '../format/PeripheralShapesCluster'
@@ -134,6 +135,8 @@ export const BlurryShapesPartDefinition: PromptPartDefinition<BlurryShapesPart> 
 	priority: -70,
 	buildContent: ({ shapes }) => {
 		if (shapes.length === 0) return ['There are no shapes in your view at the moment.']
+		const table = boardRows(shapes)
+		if (table) return ['Visible shapes in order, one per row. Each row uses the listed fields. Use object form in your response.', table]
 		return [`These are the shapes you can currently see:`, JSON.stringify(shapes)]
 	},
 }
@@ -208,6 +211,14 @@ export const ChatHistoryPartDefinition: PromptPartDefinition<ChatHistoryPart> = 
 
 		for (let i = 0; i < end; i++) {
 			const item = history[i]
+			if (item.type === 'action' && item.action._type === 'create') {
+				const group = createGroup(history, i)
+				if (group) {
+					messages.push({ role: 'assistant', content: [{ type: 'text', text: group.text }], priority: CHAT_HISTORY_PRIORITY })
+					i += group.count - 1
+					continue
+				}
+			}
 			const message = buildHistoryItemMessage(item, CHAT_HISTORY_PRIORITY)
 			if (message) messages.push(message)
 		}

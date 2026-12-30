@@ -2,6 +2,7 @@ import { HelpCircleIcon } from '@hugeicons/core-free-icons'
 import { HugeiconsIcon } from '@hugeicons/react'
 import { FormEventHandler, useCallback, useEffect, useId, useRef, useState, type ReactNode } from 'react'
 import { useValue } from 'tldraw'
+import { ScreenshotPartUtil } from '../parts/ScreenshotPartUtil'
 import { useAgent } from '../agent/TldrawAgentAppProvider'
 import { ContextItemTag } from './ContextItemTag'
 import { VoiceControls, VoiceStatus } from './VoiceControls'
@@ -15,7 +16,8 @@ function appendTranscript(draft: string, transcript: string) {
 	return draft.trim() ? `${draft}\n\n${transcript}` : transcript
 }
 
-export function ChatInput({ handleSubmit, inputRef, requestedDraft, onBeforeSend, onBeforeTalk, tools, modelPicker, lessonQuestion, attachments, onRemoveAttachment }: {
+export function ChatInput({ initialText, handleSubmit, inputRef, requestedDraft, onBeforeSend, onBeforeTalk, tools, modelPicker, lessonQuestion, attachments, onRemoveAttachment }: {
+	initialText?: string
 	requestedDraft?: ComposerDraft
 	attachments: { id: string; label: string }[]
 	onRemoveAttachment(id: string): void
@@ -31,7 +33,16 @@ export function ChatInput({ handleSubmit, inputRef, requestedDraft, onBeforeSend
 	const { editor } = agent
 	const inputId = useId()
 	const questionId = useId()
-	const [inputValue, setInputValue] = useState('')
+	const [inputValue, setInputValue] = useState(initialText ?? '')
+	const composing = Boolean(inputValue.trim())
+	useEffect(() => {
+		if (!composing) return
+		const timer = setTimeout(() => {
+			const screenshot = agent.promptPartUtils.screenshot
+			if (screenshot instanceof ScreenshotPartUtil && !editor.inputs.getIsPointing()) screenshot.warm()
+		}, 250)
+		return () => clearTimeout(timer)
+	}, [agent, editor, composing])
 	const [appliedDraft, setAppliedDraft] = useState<string>()
 	const transcript = useValue('dictated prompt', () => agent.voice.getState().partial, [agent])
 	const dictationDeadline = useValue('dictation send deadline', () => agent.voice.getState().autoSendAt, [agent])
@@ -94,8 +105,8 @@ export function ChatInput({ handleSubmit, inputRef, requestedDraft, onBeforeSend
 					}} />
 			</PromptInputBody>
 			<PromptInputFooter>
-				<PromptInputTools>{tools}</PromptInputTools>
-				<PromptInputTools className="shrink-0">
+				<PromptInputTools className="shrink-0">{tools}</PromptInputTools>
+				<PromptInputTools>
 					{modelPicker}
 					<VoiceControls onBeforeStart={onBeforeTalk} onPreserveDraft={keepDictation} />
 					<PromptInputSubmit stopping={stop} pausingPlan={preparingPlan} answering={!!lessonQuestion} autoSendAt={autoSendAt}

@@ -72,7 +72,7 @@ export async function runLocalMcp(server, method, params, signal) {
 	try {
 		const version = '2025-06-18'
 		const ready = await request('initialize', {
-			protocolVersion: version, capabilities: {}, clientInfo: { name: 'Socratica', version: '1.0.0' },
+			protocolVersion: version, capabilities: {}, clientInfo: { name: 'Socratica', version: '1.1.0' },
 		})
 		if (![version, '2025-03-26', '2024-11-05'].includes(ready?.protocolVersion) || !ready?.capabilities?.tools) {
 			throw new Error('This MCP server does not offer tools over a supported stdio protocol.')

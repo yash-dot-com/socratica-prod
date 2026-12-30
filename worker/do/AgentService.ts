@@ -20,7 +20,7 @@ import { Environment } from '../environment'
 import { buildMessages } from '../prompt/buildMessages'
 import { buildSystemPrompt } from '../prompt/buildSystemPrompt'
 import { getModelName } from '../prompt/getModelName'
-import { closeAndParseJson } from './closeAndParseJson'
+import { parseActionStream, type PublishLesson } from './streamActions'
 import { streamDesktopTutor } from './desktopTutor'
 import { streamSearchText, type PublishSearch } from './searchWeb'
 
@@ -51,14 +51,14 @@ export class AgentService {
 		}
 	}
 
-	async *stream(prompt: AgentPrompt, signal?: AbortSignal, publishSearch?: PublishSearch): AsyncGenerator<Streaming<AgentAction>> {
+	async *stream(prompt: AgentPrompt, signal?: AbortSignal, publishSearch?: PublishSearch, publishLesson?: PublishLesson): AsyncGenerator<Streaming<AgentAction>> {
 		const questionId = prompt.voice?.questionId
 		const startedAt = Date.now()
 		const trace = (event: string) => { if (questionId) console.info('[voice]', { event, questionId, at: new Date().toISOString(), elapsedMs: Date.now() - startedAt }) }
 		trace('model_started')
 		let first = true
 		try {
-			for await (const event of this.streamActions(prompt, signal, publishSearch)) {
+			for await (const event of this.streamActions(prompt, signal, publishSearch, publishLesson)) {
 				if (first) { first = false; trace('first_model_action') }
 				yield event
 			}
@@ -69,7 +69,7 @@ export class AgentService {
 		} finally { trace(signal?.aborted ? 'model_cancelled' : 'model_stream_closed') }
 	}
 
-	private async *streamActions(prompt: AgentPrompt, signal?: AbortSignal, publishSearch?: PublishSearch): AsyncGenerator<Streaming<AgentAction>> {
+	private async *streamActions(prompt: AgentPrompt, signal?: AbortSignal, publishSearch?: PublishSearch, publishLesson?: PublishLesson): AsyncGenerator<Streaming<AgentAction>> {
 		const modelName = getModelName(prompt)
 		const modelDefinition = getAgentModelDefinition(modelName)
 		const tutor = isLocalTutor(modelDefinition.provider) ? modelDefinition.provider : undefined
@@ -151,63 +151,7 @@ export class AgentService {
 			const canForceResponseStart =
 				(provider === 'anthropic.messages' || provider === 'google.generative-ai') &&
 				modelDefinition.supportsPrefill && !publishSearch
-			let buffer = canForceResponseStart ? '{"actions": [{"_type":' : ''
-			let cursor = 0
-			let maybeIncompleteAction: AgentAction | null = null
-			let lastPartialYield = 0
-
-			let startTime = Date.now()
-			for await (const text of textStream) {
-				buffer += text
-				const partialObject = closeAndParseJson(buffer)
-				if (!partialObject) continue
-
-				const actions = partialObject.actions
-				if (!Array.isArray(actions)) continue
-				if (actions.length === 0) continue
-
-				// If the events list is ahead of the cursor, we know we've completed the current event
-				// We can complete the event and move the cursor forward
-				while (actions.length > cursor) {
-					const action = actions[cursor - 1] as AgentAction
-					if (action) {
-						yield {
-							...action,
-							complete: true,
-							time: Date.now() - startTime,
-						}
-						maybeIncompleteAction = null
-					}
-					cursor++
-				}
-
-				// Now let's check the (potentially new) current event
-				// And let's yield it in its (potentially incomplete) state
-				const action = actions[cursor - 1] as AgentAction
-				if (action) {
-					// If we don't have an incomplete event yet, this is the start of a new one
-					if (!maybeIncompleteAction) {
-						startTime = Date.now()
-					}
-
-					maybeIncompleteAction = action
-
-					// Bound growing JSON snapshots on the wire as well as in the UI.
-					if (Date.now() - lastPartialYield >= 50) {
-						lastPartialYield = Date.now()
-						yield { ...action, complete: false, time: Date.now() - startTime }
-					}
-				}
-			}
-
-			// If we've finished receiving events, but there's still an incomplete event, we need to complete it
-			if (maybeIncompleteAction) {
-				yield {
-					...maybeIncompleteAction,
-					complete: true,
-					time: Date.now() - startTime,
-				}
-			}
+			yield* parseActionStream(textStream, canForceResponseStart ? '{"actions": [{"_type":' : '', publishLesson)
 		} catch (error: any) {
 			console.error('streamActions error:', error)
 			throw error
@@ -244,6 +188,7 @@ function getProviderOptions(definition: AgentModelDefinition): StreamTextProvide
 				} satisfies OpenAIResponsesProviderOptions,
 			}
 		case 'codex':
+		case 'antigravity':
 		case 'claude-code':
 			return {}
 	}

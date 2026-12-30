@@ -1,6 +1,8 @@
-import { ArrowDown01Icon, Settings02Icon, ChatGptIcon, ClaudeIcon, GoogleGeminiIcon } from '@hugeicons/core-free-icons'
+import { ArrowDown01Icon, Settings02Icon, CommandLineIcon, ChatGptIcon, ClaudeIcon } from '@hugeicons/core-free-icons'
 import { HugeiconsIcon } from '@hugeicons/react'
 import { AGENT_MODEL_DEFINITIONS, getAgentModelDefinition, isLocalTutor, type AgentModelName } from '../../shared/models'
+// Gemini mark from https://svgl.app/library/gemini.svg
+import geminiMark from './gemini.svg'
 import { PromptInputButton } from './ai-elements/prompt-input'
 import { getConnectionStatus, type ConnectionSetup } from './LocalConnections'
 import { TextShimmer } from './ui/text-shimmer'
@@ -18,19 +20,22 @@ export const tutorNames: Record<AgentModelName, string> = {
 	'gpt-5.6-luna': 'GPT-5.6 Luna',
 	'gemini-3.8-flash': 'Gemini 3.8 Flash',
 	'codex-cli': 'Codex',
+	'antigravity-cli': 'Antigravity CLI',
 	'claude-code-cli': 'Claude Code',
 }
 
 function ProviderMark({ provider }: { provider: ReturnType<typeof getAgentModelDefinition>['provider'] }) {
+	if (provider === 'google') return <img alt="" className="provider-mark shrink-0 size-4" src={geminiMark} />
 	const claude = provider === 'anthropic' || provider === 'claude-code'
 	return <HugeiconsIcon className="provider-mark" data-brand={claude ? 'claude' : provider}
-		icon={claude ? ClaudeIcon : provider === 'google' ? GoogleGeminiIcon : ChatGptIcon}
+		icon={provider === 'antigravity' ? CommandLineIcon : claude ? ClaudeIcon : ChatGptIcon}
 		strokeWidth={1.7} aria-hidden="true" />
 }
 
 export function tutorNeedsSetup(model: AgentModelName, status?: ConnectionStatus) {
 	if (!status) return false
 	const { provider } = getAgentModelDefinition(model)
+	if (provider === 'antigravity') return !status.cliConnections?.antigravity || !status.localTutors.hasAntigravity
 	if (provider === 'codex') return status.cliConnections?.codex === false || !status.localTutors.codex || !status.localTutors.hasCodex
 	if (provider === 'claude-code') return status.cliConnections?.claude === false || !status.localTutors.claude || !status.localTutors.hasClaude || !status.providers.anthropic
 	return !status.providers[provider]
@@ -45,6 +50,7 @@ export function TutorModelPicker({ model, open, desktop, needsSetup, status, pen
 	onRefresh(): void
 }) {
 	const models = Object.values(AGENT_MODEL_DEFINITIONS)
+	const codexModel = model === 'codex-cli' ? status?.cliConnections?.codexModel : null
 	function modelList(label: string, local: boolean) {
 		return <ul aria-label={label}>
 			{models.filter(item => isLocalTutor(item.provider) === local).map(item => {
@@ -55,7 +61,7 @@ export function TutorModelPicker({ model, open, desktop, needsSetup, status, pen
 						aria-pressed={item.name === model && !setup} aria-description={hint}
 						onClick={() => {
 							if (item.provider === 'codex') onConnections('select-codex')
-							else if (item.provider === 'claude-code' && (!status || setup || failed)) onConnections('claude-code')
+							else if (isLocalTutor(item.provider) && (!status || setup || failed)) onConnections(item.provider)
 							else onModelChange(item.name)
 						}}>
 						<ProviderMark provider={item.provider} /><span className="composer-option-label">{tutorNames[item.name]}</span>
@@ -73,9 +79,9 @@ export function TutorModelPicker({ model, open, desktop, needsSetup, status, pen
 	return <ComposerMenu open={open} onOpenChange={onOpenChange}
 		title="Tutor options" hideTitle align="end"
 		trigger={<PromptInputButton variant="secondary" className="composer-model"
-			aria-label={needsSetup ? 'Set up tutor' : `Choose model, ${tutorNames[model]}`}>
+			aria-label={needsSetup ? 'Set up tutor' : `Choose model, ${tutorNames[model]}${codexModel ? `, ${codexModel}` : ''}`}>
 			<ProviderMark provider={getAgentModelDefinition(model).provider} />
-			<span>{needsSetup ? 'Set up tutor' : tutorNames[model]}</span>
+			<span>{needsSetup ? 'Set up tutor' : codexModel ?? tutorNames[model]}</span>
 			<HugeiconsIcon icon={ArrowDown01Icon} strokeWidth={1.8} />
 		</PromptInputButton>}>
 		<div className="model-picker-groups">

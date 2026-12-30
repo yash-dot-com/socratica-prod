@@ -8,7 +8,7 @@ A visual AI tutor with an editable whiteboard. Ask a question, watch the tutor d
 
 *An AWS networking walkthrough on the board, with the explanation beside it.*
 
-[Run locally](#run-locally) · [Install on macOS](#macos) · [License](#license)
+[Run in browser](#browser-launcher) · [Run locally](#run-locally) · [Install on macOS](#macos) · [License](#license)
 
 ## Learn on the board
 
@@ -30,6 +30,28 @@ A visual AI tutor with an editable whiteboard. Ask a question, watch the tutor d
 
 </details>
 
+## Browser launcher
+
+With Node.js 22.12 or later, install the launcher in a project and open the whiteboard:
+
+```sh
+npm install socratica
+npx socratica
+```
+
+For a one-time launch, use `npx --yes socratica`. The [website](https://socratica-v0.vercel.app/#browser) also has a setup prompt for a local coding agent.
+
+From a fresh checkout, run these commands to build and launch the browser workspace.
+
+```sh
+npm ci
+npm start
+```
+
+Use `npm run browser` for subsequent launches of the prepared workspace. Add `-- --json` for a machine-readable local URL without opening a tab.
+
+`npm run build` builds the browser distribution and the site together. Serve `dist/client` at the root of the site, including `/socratica.tgz` and `/llms.txt`. For a local landing-page dev server, run `npm run browser:pack` before testing its download link. See the [browser guide](docs/browser.md).
+
 ## Run locally
 
 Use Node.js 22.12 or later and npm. Run these commands from a fresh clone.
@@ -44,7 +66,7 @@ Open the [landing page](http://localhost:5173/) or go directly to [the whiteboar
 
 ### macOS
 
-On an Apple silicon Mac, download the [Socratica v1.0.0 disk image](https://github.com/yash-dot-com/socratica-prod/releases/download/v1.0.0/Socratica_1.0.0_aarch64.dmg). Open the disk image, drag **Socratica.app** into **Applications**, then launch Socratica from there.
+On an Apple silicon Mac, download the [Socratica v1.1.0 disk image](https://github.com/yash-dot-com/socratica-prod/releases/download/v1.1.0/Socratica_1.1.0_aarch64.dmg). Open the disk image, drag **Socratica.app** into **Applications**, then launch Socratica from there.
 
 This build uses an ad hoc signature and has not been notarized by Apple. If macOS blocks it, review [Apple’s guidance on opening apps](https://support.apple.com/en-us/102445) or use the local development preview below.
 

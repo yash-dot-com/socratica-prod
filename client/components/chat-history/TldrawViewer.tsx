@@ -7,7 +7,7 @@ import {
 	Editor,
 	StateNode,
 	tipTapDefaultExtensions,
-	TLComponents,
+	TLBinding,
 	TldrawEditor,
 	TldrawUiContextProvider,
 	TLShape,
@@ -19,10 +19,10 @@ const viewerShapeUtils = [...defaultShapeUtils, ...customShapeUtils]
 
 export function TldrawViewer({
 	shapes,
-	components = {},
+	bindings,
 }: {
 	shapes: TLShape[]
-	components?: TLComponents
+	bindings: TLBinding[]
 }) {
 	const [editor, setEditor] = useState<Editor | null>(null)
 	const [isVisible, setIsVisible] = useState(false)
@@ -46,34 +46,45 @@ export function TldrawViewer({
 	}, [])
 
 	useEffect(() => {
-		if (!editor || !isVisible) return
-		editor.updateInstanceState({ isReadonly: false })
-		editor.setCameraOptions({ isLocked: false })
-		editor.deleteShapes(editor.getCurrentPageShapes())
-		editor.createShapes(shapes)
-		editor.updateInstanceState({ isReadonly: true })
-		editor.selectAll()
-		const bounds = editor.getSelectionPageBounds()
-		if (bounds) {
-			editor.zoomToBounds(bounds, { inset: 30 })
+		if (!editor || editor.isDisposed || !isVisible) return
+		const pageId = editor.getCurrentPageId()
+		const ids = new Set(shapes.map(shape => shape.id))
+		// The miniature has a separate page and never writes to the learner's board.
+		editor.run(() => {
+			editor.updateInstanceState({ isReadonly: true })
+			const records = [
+				...shapes.map(shape => ids.has(shape.parentId as TLShape['id']) ? shape : { ...shape, parentId: pageId }),
+				...bindings.filter(binding => ids.has(binding.fromId) && ids.has(binding.toId)),
+			]
+			const next = new Set(records.map(record => record.id))
+			const stale = editor.store.allRecords().flatMap(record =>
+				(record.typeName === 'shape' || record.typeName === 'binding') && !next.has(record.id) ? [record.id] : [])
+			editor.store.remove(stale)
+			editor.store.put(records)
+		}, { history: 'ignore' })
+		const fit = () => {
+			if (editor.isDisposed) return
+			const bounds = editor.getCurrentPageBounds()
+			if (bounds) editor.zoomToBounds(bounds, { inset: 32, immediate: true })
 		}
-		editor.selectNone()
-		editor.setCameraOptions({ isLocked: true })
-	}, [shapes, editor, isVisible])
+		fit()
+		const observer = new ResizeObserver(fit)
+		observer.observe(editor.getContainer())
+		return () => observer.disconnect()
+	}, [shapes, bindings, editor, isVisible])
 
 	if (!isVisible) {
 		return <div ref={containerRef} className="tldraw-viewer" />
 	}
 
 	return (
-		<div ref={containerRef} className="tldraw-viewer">
+		<div ref={containerRef} className="tldraw-viewer" inert aria-hidden="true">
 			<TldrawUiContextProvider>
 				<TldrawEditor
 					licenseKey={import.meta.env.VITE_TLDRAW_LICENSE_KEY}
 					themes={canvasThemes}
 					user={canvasUser}
 					autoFocus={false}
-					components={components ?? {}}
 					onMount={setEditor}
 					shapeUtils={viewerShapeUtils}
 					bindingUtils={defaultBindingUtils}

@@ -1,13 +1,12 @@
-import { type FormEventHandler, lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { type FormEventHandler, lazy, Suspense, useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { useValue } from 'tldraw'
 import { convertTldrawShapeToFocusedShape } from '../../shared/format/convertTldrawShapeToFocusedShape'
 import { getAgentModelDefinition, isLocalTutor, type AgentModelName } from '../../shared/models'
 import { ComposerTools, type ToolPickerView } from './ComposerTools'
 import { useAgent } from '../agent/TldrawAgentAppProvider'
 import { ChatHistory } from './chat-history/ChatHistory'
-import { getAgentHistorySections } from './chat-history/ChatHistorySection'
 import { ChatInput, type ComposerDraft } from './ChatInput'
-import { getConnectionStatus, LocalConnections, tutorModels, type ConnectionSetup, type LocalToolResult } from './LocalConnections'
+import { getCodexAccount, getConnectionStatus, LocalConnections, tutorModels, type ConnectionSetup, type LocalToolResult } from './LocalConnections'
 import { TutorModelPicker, tutorNeedsSetup, type ConnectionStatus } from './TutorOptions'
 import { TooltipProvider } from './ui/tooltip'
 import { onboardingPreviewEnabled, useOnboardingPreview } from './onboardingPreview'
@@ -20,7 +19,17 @@ const onboardingModule = onboardingPreviewEnabled && window.location.hash === '#
 void onboardingModule?.catch(() => {})
 const OnboardingPreview = lazy(() => onboardingModule ?? import('./StudySetup'))
 
-export function ChatPanel({ requestedDraft }: { requestedDraft?: ComposerDraft }) {
+export interface ChatDraft {
+	text: string
+	attachments: (LocalToolResult & { id: string })[]
+	webSearch: boolean
+	planLesson: boolean
+}
+
+export function ChatPanel({ requestedDraft, drafts, chatKey, settingsOpen, onCloseSettings }: {
+	settingsOpen: boolean; onCloseSettings(): void
+	requestedDraft?: ComposerDraft; drafts: Map<string, ChatDraft>; chatKey: string
+}) {
 	const agent = useAgent()
 	const showOnboarding = useOnboardingPreview()
 	const inputRef = useRef<HTMLTextAreaElement>(null)
@@ -32,10 +41,19 @@ export function ChatPanel({ requestedDraft }: { requestedDraft?: ComposerDraft }
 	const [statusPending, setStatusPending] = useState(desktop)
 	const [connectionStatus, setConnectionStatus] = useState<ConnectionStatus>()
 	const [statusFailed, setStatusFailed] = useState(false)
-	const [webSearch, setWebSearch] = useState(false)
-	const [planLesson, setPlanLesson] = useState(false)
-	const [attachments, setAttachments] = useState<(LocalToolResult & { id: string })[]>([])
-	const history = useValue('tutor conversation history', () => agent.chat.getHistory(), [agent])
+	const [saved] = useState(() => drafts.get(chatKey))
+	const [webSearch, setWebSearch] = useState(saved?.webSearch ?? false)
+	const [planLesson, setPlanLesson] = useState(saved?.planLesson ?? false)
+	const [attachments, setAttachments] = useState<ChatDraft['attachments']>(saved?.attachments ?? [])
+	// Keep unfinished prompts in memory only. Never write tool results to the chat index.
+	useLayoutEffect(() => {
+		const input = inputRef.current
+		return () => {
+			const text = input?.value ?? ''
+			if (text || attachments.length || webSearch || planLesson) drafts.set(chatKey, { text, attachments, webSearch, planLesson })
+			else drafts.delete(chatKey)
+		}
+	}, [chatKey, drafts, attachments, webSearch, planLesson])
 	const generating = useValue('tutor response progress', () => agent.requests.isGenerating(), [agent])
 	const lessonQuestion = useValue('lesson awaiting an answer', () => {
 		const state = agent.teaching.getState()
@@ -45,7 +63,6 @@ export function ChatPanel({ requestedDraft }: { requestedDraft?: ComposerDraft }
 		return undefined
 	}, [agent])
 	const model = useValue('connected tutor model', () => agent.modelName.getModelName(), [agent])
-	const sections = useMemo(() => getAgentHistorySections(history), [history])
 	const needsSetup = tutorNeedsSetup(model, connectionStatus)
 
 	useEffect(() => {
@@ -66,6 +83,16 @@ export function ChatPanel({ requestedDraft }: { requestedDraft?: ComposerDraft }
 		return () => controller.abort()
 	}, [agent, refreshStatus])
 
+	// On reopening a Codex chat, start the local CLI while the learner types.
+	// The account check and the first turn share the same in-flight CLI session.
+	const warmCodex = desktop && model === 'codex-cli' && !!connectionStatus && !needsSetup
+	useEffect(() => {
+		if (!warmCodex) return
+		const controller = new AbortController()
+		void getCodexAccount(controller.signal).catch(() => {}) // Normal request errors still surface on send.
+		return () => controller.abort()
+	}, [warmCodex])
+
 	const selectModel = useCallback((name: AgentModelName) => {
 		agent.modelName.setModelName(name)
 		setModelPicker(false)
@@ -79,6 +106,7 @@ export function ChatPanel({ requestedDraft }: { requestedDraft?: ComposerDraft }
 	}, [agent])
 
 	function closeConnections() {
+		if (settingsOpen) onCloseSettings()
 		setConnection(undefined)
 		setSetupModel(undefined)
 	}
@@ -151,9 +179,9 @@ export function ChatPanel({ requestedDraft }: { requestedDraft?: ComposerDraft }
 
 	return <TooltipProvider>
 		<aside className="app-ui chat-panel" aria-label="Tutor conversation">
-			<ChatHistory agent={agent} sections={sections} onAnswer={() => inputRef.current?.focus({ preventScroll: true })} />
+			<ChatHistory agent={agent} onAnswer={() => inputRef.current?.focus({ preventScroll: true })} />
 			<section className="composer-tray" aria-label="Message composer">
-				<ChatInput requestedDraft={requestedDraft} handleSubmit={handleSubmit} inputRef={inputRef}
+				<ChatInput initialText={saved?.text} requestedDraft={requestedDraft} handleSubmit={handleSubmit} inputRef={inputRef}
 					lessonQuestion={lessonQuestion} onBeforeSend={requireTutor} onBeforeTalk={canStartTalking}
 					attachments={attachments} onRemoveAttachment={id => setAttachments(previous => previous.filter(item => item.id !== id))}
 					modelPicker={<TutorModelPicker model={model} open={modelPicker} desktop={desktop} needsSetup={needsSetup || statusFailed}
@@ -168,7 +196,7 @@ export function ChatPanel({ requestedDraft }: { requestedDraft?: ComposerDraft }
 		{showOnboarding && <Suspense fallback={null}><OnboardingPreview model={model} onUseModel={useConnectedModel}
 			status={connectionStatus} checking={statusPending} failed={statusFailed} onChange={updateConnectionStatus}
 			refresh={() => setRefreshStatus(version => version + 1)} /></Suspense>}
-		{connection && <LocalConnections setup={connection} model={setupModel ?? model} onUseModel={connection === 'select-codex' ? selectModel : useConnectedModel} returnFocus={inputRef}
+		{(settingsOpen || connection) && <LocalConnections setup={connection ?? 'general'} model={setupModel ?? model} onUseModel={connection === 'select-codex' ? selectModel : useConnectedModel} returnFocus={settingsOpen ? undefined : inputRef}
 			onStatusChange={updateConnectionStatus} onClose={closeConnections} onUseResult={result => {
 				setAttachments(previous => [...previous, { ...result, id: crypto.randomUUID() }])
 				closeConnections()

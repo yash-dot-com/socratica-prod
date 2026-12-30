@@ -84,10 +84,13 @@ test('desktop saves one trusted stdio server without starting it, then lists and
 	].join('\n'))
 	const paths = [root]
 	const addServer = createMcpServerStore(root, { searchPath: () => paths })
+	let scans = 0
+	await writeFile(join(root, 'codex'), '#!/bin/sh\nexit 1\n', { mode: 0o700 })
 	const request = await openConnections(t, {
 		addServer,
 		getKeys: () => ({ ANTHROPIC_API_KEY: 'fixture-placeholder' }),
-		getServers: () => discoverMcpServers(root, { home: root, paths, env: {} }),
+		getServers: name => discoverMcpServers(root, { home: root, paths, env: {}, name,
+			call: async () => { scans++; return { stdout: '[]' } } }),
 	})
 	const trusted = { trusted: true, name: 'Fixture', command: process.execPath, args: [script] }
 	const config = JSON.stringify({ mcpServers: { 'Fixture JSON': { type: 'stdio', command: process.execPath, args: [script], cwd: root } } })
@@ -107,6 +110,9 @@ test('desktop saves one trusted stdio server without starting it, then lists and
 	const result = await request('mcp', { action: 'call', server: 'Fixture JSON', tool: 'echo', args: { text: 'A local result' } })
 	assert.deepEqual(result.body.result, { content: [{ type: 'text', text: 'A local result' }], providerKeyInherited: false })
 	assert.equal((await request('mcp', { action: 'list', server: 'missing' })).status, 422)
+	assert.equal(scans, 1, 'only full discovery should query Codex for a local tool')
+	await rm(join(root, 'mcp.json'))
+	assert.equal((await request('mcp', { action: 'call', server: 'Fixture JSON', tool: 'echo', args: {} })).status, 422)
 })
 
 test('server registration rejects remote URLs, credentials, malformed JSON, multiple servers and command launchers', async t => {
@@ -125,4 +131,22 @@ test('server registration rejects remote URLs, credentials, malformed JSON, mult
 	await assert.rejects(post({ name: 'inline', command: process.execPath, args: ['-e', 'true'] }), /full path to an installed server script/)
 	await assert.rejects(post({ name: 'missing', command: 'no-such-socratica-test-binary' }), /Executable not found/)
 	await assert.rejects(access(join(root, 'mcp.json')), { code: 'ENOENT' })
+})
+
+test('Codex selection uses installed models, survives a restart and can revert to the CLI default', async t => {
+	const root = await mkdtemp(join(tmpdir(), 'socratica-codex-model-'))
+	t.after(() => rm(root, { recursive: true, force: true }))
+	const models = [{ id: 'model-one', label: 'One' }, { id: 'model-two', label: 'Two' }]
+	const cliConnections = createCliConnectionStore(root)
+	const request = await openConnections(t, { cliConnections, codex: { installed: () => true, models: () => models } })
+	assert.deepEqual((await request('codex/models')).body, models)
+	assert.equal((await request('codex/models', { model: 'model-two' })).status, 200)
+	assert.equal((await request('codex/models', { model: 'other' })).status, 422)
+	assert.equal((await request('codex/models', { model: null }, { origin: 'https://example.org' })).status, 403)
+	assert.equal((await createCliConnectionStore(root).read()).codexModel, 'model-two')
+	assert.equal((await request('status?quick=1')).body.cliConnections.codexModel, 'model-two')
+	assert.equal((await request('codex/models', { model: null })).body.codexModel, null)
+	await cliConnections.set('codex', false)
+	assert.equal((await request('codex/models')).status, 403)
+	assert.equal((await request('codex/models', { model: 'model-one' })).status, 403)
 })
