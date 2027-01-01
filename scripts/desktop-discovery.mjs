@@ -18,7 +18,7 @@ export async function openBrowser(url) {
 
 export async function desktopSearchPath(home = homedir(), env = process.env) {
 	const paths = (env.PATH ?? '').split(delimiter).filter(isAbsolute)
-	paths.push(...['.local/bin', '.cargo/bin', '.bun/bin', '.volta/bin', '.npm-global/bin', '.local/share/mise/shims', '.local/share/pnpm'].map(path => join(home, path)))
+	paths.push(...['.local/bin', '.cargo/bin', '.bun/bin', '.volta/bin', '.npm-global/bin', '.local/share/mise/shims', '.local/share/pnpm', 'Library/pnpm', '.claude/local', '.asdf/shims', '.yarn/bin'].map(path => join(home, path)))
 	for (const folder of ['.local/share/fnm/node-versions', '.nvm/versions/node']) {
 		const root = join(home, folder)
 		const versions = await readdir(root).catch(() => [])
@@ -26,7 +26,7 @@ export async function desktopSearchPath(home = homedir(), env = process.env) {
 			paths.push(join(root, version, folder.includes('fnm') ? 'installation/bin' : 'bin'))
 		}
 	}
-	return [...new Set([...paths, '/opt/homebrew/bin', '/usr/local/bin', '/usr/bin', '/bin'])]
+	return [...new Set([...paths, '/opt/homebrew/bin', '/opt/local/bin', '/usr/local/bin', '/usr/bin', '/bin'])]
 }
 
 export async function findExecutable(command, paths) {
